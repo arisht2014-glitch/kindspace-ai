@@ -17,17 +17,17 @@ The application does not create student accounts or persist chat history. The ex
 
 ## Run locally
 1. Install Python 3.10 or later.
-2. Install dependencies: `python -m pip install -r requirements.txt`
+2. Install dependencies with `python -m pip install -r requirements.txt`.
 3. Set `GEMINI_API_KEY`, or create `.streamlit/secrets.toml` containing:
    ```toml
    GEMINI_API_KEY = "your_real_key_here"
    ```
-4. Start: `streamlit run app.py`
+4. Start the app with `streamlit run app.py`.
 
 Never commit a real API key or local secrets file.
 
 ## Tests
-Run: `python -m unittest discover -s tests -v`
+Run `python -m unittest discover -s tests -v`.
 
 ## AI response and safety design
 Task-specific instructions live in `kindspace_core.py`, separately from the Streamlit interface. Student text is length-checked, JSON-quoted, and explicitly treated as untrusted content rather than instructions. The model is asked to use cautious language, avoid unsupported assumptions, and prioritise trusted-adult support for urgent safety concerns.
@@ -40,6 +40,6 @@ Use `app.py` as the Streamlit main file and add `GEMINI_API_KEY` in Streamlit ap
 ## Safety and privacy limitations
 KindSpace can make mistakes and cannot reliably identify every instance of bullying, misinformation, distress, abuse, or danger. It does not contact an adult, report content, block users, or provide emergency support. For serious situations, students should tell a trusted adult immediately; if someone is in immediate danger, get an adult and contact local emergency services.
 
-Do not enter real student names, contact details, school names, passwords, private conversations, images, or other sensitive information. Review Google's current Gemini API terms and data-use policies before using the app with real student information. `store=False` requests that an interaction not be stored as an Interaction resource; it does not override provider terms or guarantee that no service logs exist.
+Do not enter real student names, contact details, school names, passwords, private conversations, images, or other sensitive information. Review Google's current Gemini API terms and data-use policies before using the app with real student information. The `store=False` setting requests that an interaction not be stored as an Interaction resource; it does not override provider terms or guarantee that no service logs exist.
 
 The eight-request cap is per browser session only, not a security-grade rate limiter. This is a classroom/demo prototype, not a production safeguarding system.
