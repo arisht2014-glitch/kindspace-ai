@@ -20,7 +20,7 @@ def get_api_key():
 
 @st.cache_resource(show_spinner=False)
 def get_gemini_client(api_key: str):
-    return genai.Client(api_key=api_key)
+    return genai.Client(\n        api_key=api_key,\n        http_options=genai.types.HttpOptions(timeout=REQUEST_TIMEOUT_SECONDS * 1000),\n    )
 
 def generate_kindspace_response(client, task: str, user_text: str) -> str:
     interaction = client.interactions.create(
