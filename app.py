@@ -1,6 +1,7 @@
 import os
 import streamlit as st
 from google import genai
+from google.genai import types
 from kindspace_core import MAX_INPUT_CHARS, SYSTEM_INSTRUCTION, TASKS, build_prompt, extract_output_text
 
 st.set_page_config(page_title="KindSpace AI", page_icon="💛", layout="centered")
@@ -20,7 +21,10 @@ def get_api_key():
 
 @st.cache_resource(show_spinner=False)
 def get_gemini_client(api_key: str):
-    return genai.Client(\n        api_key=api_key,\n        http_options=genai.types.HttpOptions(timeout=REQUEST_TIMEOUT_SECONDS * 1000),\n    )
+    return genai.Client(
+        api_key=api_key,
+        http_options=types.HttpOptions(timeout=REQUEST_TIMEOUT_SECONDS * 1000),
+    )
 
 def generate_kindspace_response(client, task: str, user_text: str) -> str:
     interaction = client.interactions.create(
@@ -29,7 +33,6 @@ def generate_kindspace_response(client, task: str, user_text: str) -> str:
         input=build_prompt(task, user_text),
         store=False,
         generation_config={"temperature": 0.35, "max_output_tokens": 850},
-        timeout=REQUEST_TIMEOUT_SECONDS,
     )
     answer = extract_output_text(interaction)
     if not answer:
