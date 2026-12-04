@@ -27,7 +27,7 @@ The application does not create student accounts or persist chat history. The ex
 Never commit a real API key or local secrets file.
 
 ## Tests
-Run `python -m unittest discover -s tests -v`.
+Run `python -m unittest -v test_prompts`.
 
 ## AI response and safety design
 Task-specific instructions live in `kindspace_core.py`, separately from the Streamlit interface. Student text is length-checked, JSON-quoted, and explicitly treated as untrusted content rather than instructions. The model is asked to use cautious language, avoid unsupported assumptions, and prioritise trusted-adult support for urgent safety concerns.
