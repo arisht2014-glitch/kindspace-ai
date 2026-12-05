@@ -1,0 +1,27 @@
+[
+  {
+    "topic": "Gaming Toxicity",
+    "keywords": ["noob", "trash", "uninstall", "game", "loser", "quit"],
+    "guidance": "Competitive games can get heated. Remind the user to mute toxic players, take a breather, and focus on teamwork rather than insults."
+  },
+  {
+    "topic": "Group Chat Exclusion",
+    "keywords": ["ignored", "left out", "group chat", "nobody likes", "excluded", "kicked"],
+    "guidance": "Being left out hurts. Validate feelings, suggest checking in privately with one trusted friend, and remind them that online groups don't define their worth."
+  },
+  {
+    "topic": "Misinformation & Rumors",
+    "keywords": ["forward", "rumor", "fake", "secret", "viral", "share this", "gossip"],
+    "guidance": "Encourage pausing before forwarding. Teach the SIFT check: Stop, Investigate the source, Find better coverage, and don't spread unverified rumors about classmates."
+  },
+  {
+    "topic": "Cyberbullying & Name-Calling",
+    "keywords": ["ugly", "stupid", "hate", "bully", "dumb", "weirdo", "shut up"],
+    "guidance": "Never retaliate with more insults. Advise taking a screenshot as evidence, blocking/reporting the account, and telling a parent or teacher."
+  },
+  {
+    "topic": "Bystander & Animal/Peer Kindness",
+    "keywords": ["hit", "hurt", "dog", "animal", "fight", "teasing", "laughing"],
+    "guidance": "Safety comes first—never intervene physically alone. Encourage being an upstander by getting a trusted adult, teacher, or building manager involved immediately."
+  }
+]
