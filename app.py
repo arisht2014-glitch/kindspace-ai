@@ -1,9 +1,13 @@
 import json
 import sqlite3
 from datetime import datetime
+from google import genai
 import streamlit as st
 
 st.set_page_config(page_title="Kind Space", layout="wide")
+
+api_key = st.secrets.get("GEMINI_API_KEY")
+client = genai.Client(api_key=api_key) if api_key else None
 
 # --- 1. DATABASE SETUP (Stores chat history permanently) ---
 conn = sqlite3.connect("chat_history.db", check_same_thread=False)
@@ -77,7 +81,6 @@ with st.sidebar:
     for sess_id, title in sessions:
         col1, col2 = st.columns([0.82, 0.18])
         with col1:
-            # Highlight the active chat
             is_active = sess_id == st.session_state.current_session_id
             label = f"💬 {title}" if is_active else title
             if st.button(label, key=f"load_{sess_id}", use_container_width=True):
@@ -102,20 +105,33 @@ for msg in st.session_state.messages:
         st.markdown(msg["content"])
 
 if prompt := st.chat_input("Type your message here..."):
-    # Append and display user message
     st.session_state.messages.append({"role": "user", "content": prompt})
     with st.chat_message("user"):
         st.markdown(prompt)
 
-    # Generate your response (Replace this block with your existing AI/logic code)
-    reply = f"Here is a thoughtful response to: **{prompt}**"
-
-    # Append and display assistant response
-    st.session_state.messages.append({"role": "assistant", "content": reply})
     with st.chat_message("assistant"):
+        if not client:
+            reply = "Please add `GEMINI_API_KEY` in Streamlit Cloud **Settings > Secrets**."
+        else:
+            try:
+                transcript = "\n".join(
+                    f"{m['role']}: {m['content']}"
+                    for m in st.session_state.messages
+                )
+                response = client.models.generate_content(
+                    model="gemini-3.8-flash",
+                    contents=(
+                        "You are Kind Space, a warm, supportive, and helpful assistant.\n\n"
+                        f"{transcript}"
+                    ),
+                )
+                reply = response.text
+            except Exception as e:
+                reply = f"Error generating response: {e}"
         st.markdown(reply)
 
-    # Auto-title the chat using the first 30 characters of the first prompt
+    st.session_state.messages.append({"role": "assistant", "content": reply})
+
     chat_title = st.session_state.messages[0]["content"][:30] + (
         "..." if len(st.session_state.messages[0]["content"]) > 30 else ""
     )
