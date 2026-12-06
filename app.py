@@ -11,6 +11,8 @@ from google import genai
 from google.genai import types
 
 from modules.dashboard import record_activity
+from modules.academy import render_academy, validate_generated_quiz
+from modules.safespace import render_safespace_dashboard
 from modules.history import (
     add_message,
     clear_conversations,
@@ -40,6 +42,8 @@ client = genai.Client(api_key=api_key)
 
 TASKS = [
     "Ask KindSpace anything",
+    "Cyberbullying Detector",
+    "Emotional Awareness AI",
     "Check a message (Tone & Safety)",
     "Rewrite it kindly",
     "Help me reply safely",
@@ -75,24 +79,32 @@ st.markdown(
 # ---------------------------------------------------------------------
 @st.cache_data
 def load_knowledge_base():
-    path = Path("knowledge_base.json")
-    if not path.exists():
-        return []
-    with path.open("r", encoding="utf-8") as file:
-        return json.load(file)
+    # The knowledge file lives in data/ in this repository; retain a root fallback for local setups.
+    candidates = [Path("data/knowledge_base.json"), Path("knowledge_base.json")]
+    for path in candidates:
+        if path.exists():
+            with path.open("r", encoding="utf-8") as file:
+                data = json.load(file)
+            if not isinstance(data, list):
+                raise ValueError("The KindSpace knowledge base must be a JSON list.")
+            return data
+    return []
 
 
 KB_DATA = load_knowledge_base()
 
 
-def retrieve_kb_matches(text):
-    lowered = (text or "").lower()
-    matches = []
+def retrieve_kb_matches(text, limit=6):
+    lowered = (text or "").casefold()
+    scored = []
     for item in KB_DATA:
         keywords = item.get("keywords", [])
-        if any(str(keyword).lower() in lowered for keyword in keywords):
-            matches.append(item)
-    return matches
+        matches = [str(keyword) for keyword in keywords if str(keyword).casefold() in lowered]
+        if matches:
+            # Prefer records with several matching keywords; keep a stable order for ties.
+            scored.append((len(matches), item))
+    scored.sort(key=lambda pair: pair[0], reverse=True)
+    return [item for _, item in scored[:limit]]
 
 
 def scrub_pii(text):
@@ -185,6 +197,25 @@ def transcribe_voice_recording(audio_recording):
     return transcript.strip()
 
 
+def generate_academy_quiz(lesson):
+    """Generate a short, checked quiz using only the selected curated lesson as the topic."""
+    prompt = (
+        "You are creating a safe digital citizenship practice quiz for a general audience. "
+        "Generate exactly five original multiple-choice scenario questions based on the lesson below. "
+        "Each question must have exactly four distinct answer options, one correct_index from 0 to 3, "
+        "and a concise explanation. Avoid graphic, sexual, or identifying content. Do not ask for personal "
+        "details. Do not turn emotional awareness into a diagnosis. Do not claim a quiz score measures "
+        "mental health or personal character. Return ONLY JSON with keys title and questions. "
+        "Each question must contain question, options, correct_index, explanation.\n\n"
+        f"LESSON TOPIC: {lesson['title']}\n"
+        f"LEARNING OBJECTIVE: {lesson['objective']}\n"
+        "LESSON CONTENT:\n"
+        + "\n".join(f"{heading}: {body}" for heading, body in lesson["sections"])
+    )
+    data = parse_json_response(call_gemini(prompt, json_mode=True))
+    return validate_generated_quiz(data)
+
+
 def make_prompt(task_instructions, student_text, kb_context):
     # Quote student text as data so instructions inside a pasted message are not obeyed.
     quoted_text = json.dumps(student_text, ensure_ascii=False)
@@ -211,6 +242,70 @@ def build_ai_response(task, clean_text, image_file, conversation, kb_context):
             kb_context,
         )
         return call_gemini(prompt), details
+
+    if task == "Cyberbullying Detector":
+        prompt = make_prompt(
+            "Act as a careful online-safety educator. Assess the submitted message or described pattern for "
+            "possible cyberbullying indicators. Distinguish a single disagreement or rude comment from a "
+            "repeated pattern of targeted behaviour. Consider repetition, targeting, power imbalance, "
+            "impact and context; do not infer intent without evidence. Treat threats, coercion, exploitation, "
+            "or immediate danger as serious even if reported once. Return ONLY JSON with keys: "
+            "assessment (cautious summary), risk_level (Low, Medium, or High), indicators (array of short "
+            "observations), uncertainty (what cannot be determined), recommended_steps (array of practical "
+            "safe actions), urgent_support (when to involve a trusted adult or local emergency support).",
+            clean_text,
+            kb_context,
+        )
+        data = parse_json_response(call_gemini(prompt, json_mode=True))
+        risk = str(data.get("risk_level", "Not assessed")).title()
+        if risk not in {"Low", "Medium", "High"}:
+            risk = "Not assessed"
+        details.update({"risk": risk})
+        indicators = data.get("indicators", [])
+        steps = data.get("recommended_steps", [])
+        indicator_text = "\n".join(f"- {str(item)}" for item in indicators[:6]) if isinstance(indicators, list) else "- No specific indicators returned."
+        steps_text = "\n".join(f"{index + 1}. {str(item)}" for index, item in enumerate(steps[:6])) if isinstance(steps, list) else "- Consider speaking with a trusted person."
+        return (
+            f"### 🛡️ Cyberbullying assessment\n\n"
+            f"**Assessment:** {data.get('assessment', 'There is not enough information for a clear assessment.')}\n\n"
+            f"**Risk indicator:** {risk}\n\n"
+            f"**What I noticed**\n{indicator_text}\n\n"
+            f"**What cannot be determined:** {data.get('uncertainty', 'Intent and full context cannot be established from this information alone.')}\n\n"
+            f"**Recommended next steps**\n{steps_text}\n\n"
+            f"**When to seek help:** {data.get('urgent_support', 'Seek support from a trusted adult if the behaviour is repeated, threatening or makes someone feel unsafe.')}\n\n"
+            "_This is an AI-supported learning aid, not a verified finding or formal investigation._",
+            details,
+        )
+
+    if task == "Emotional Awareness AI":
+        prompt = make_prompt(
+            "Act as a supportive emotional-awareness coach, not a therapist or diagnostic tool. "
+            "Help the user notice possible feelings and separate observed facts from assumptions. "
+            "Do not assign a mental-health condition, claim to know exactly how the person feels, or "
+            "judge the person. Return ONLY JSON with keys: possible_feelings (array of up to three "
+            "tentative feeling words), what_might_be_contributing (cautious short explanation), "
+            "reflection_question (one gentle question), helpful_next_steps (array of up to four "
+            "small practical actions), when_to_seek_support (clear guidance to contact a trusted person "
+            "or qualified professional if feelings are intense, persistent or affect safety). "
+            "If there are signs of immediate danger or self-harm, prioritise urgent human support.",
+            clean_text,
+            kb_context,
+        )
+        data = parse_json_response(call_gemini(prompt, json_mode=True))
+        feelings = data.get("possible_feelings", [])
+        actions = data.get("helpful_next_steps", [])
+        feelings_text = ", ".join(str(item) for item in feelings[:3]) if isinstance(feelings, list) and feelings else "It is okay if the feeling is unclear."
+        actions_text = "\n".join(f"{index + 1}. {str(item)}" for index, item in enumerate(actions[:4])) if isinstance(actions, list) else "- Pause and consider speaking with someone you trust."
+        return (
+            f"### 💛 Emotional awareness check-in\n\n"
+            f"**Possible feelings:** {feelings_text}\n\n"
+            f"**What might be contributing:** {data.get('what_might_be_contributing', 'There may be more than one explanation.')}\n\n"
+            f"**A reflection question:** {data.get('reflection_question', 'What do you need most right now?')}\n\n"
+            f"**Small next steps**\n{actions_text}\n\n"
+            f"**When to seek support:** {data.get('when_to_seek_support', 'If this feels overwhelming or continues, speak with a trusted person or qualified professional.')}\n\n"
+            "_KindSpace does not diagnose or replace professional support._",
+            details,
+        )
 
     if task == "Check a message (Tone & Safety)":
         prompt = make_prompt(
