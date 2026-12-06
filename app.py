@@ -160,6 +160,7 @@ def transcribe_voice_recording(audio_recording):
     mime_type = getattr(audio_recording, "type", None) or "audio/wav"
     interaction = client.interactions.create(
         model=VOICE_MODEL_ID,
+        store=False,
         input=[
             {
                 "type": "text",
