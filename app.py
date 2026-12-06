@@ -540,7 +540,7 @@ with st.sidebar:
                 st.rerun()
         with row_right:
             if st.button("🗑️ Delete", key=f"delete_chat_{item['id']}", help="Permanently delete this chat"):
-                delete_conversation(item["id"])
+                st.session_state["ks_confirm_delete_id"] = item["id"]
                 st.rerun()
 
     with st.expander("History settings"):
@@ -550,6 +550,30 @@ with st.sidebar:
             st.rerun()
 
 
+@st.dialog("Delete this conversation?")
+def confirm_delete_dialog(conversation_id):
+    conversation = st.session_state.get("ks_conversations", {}).get(conversation_id)
+    if conversation is None:
+        st.session_state.pop("ks_confirm_delete_id", None)
+        st.rerun()
+    title = conversation.get("title", "New chat")
+    st.write(f'Are you sure you want to delete **"{title}"**?')
+    st.caption("This action cannot be undone.")
+    confirm_col, cancel_col = st.columns(2)
+    with confirm_col:
+        if st.button("Yes, delete", type="primary", use_container_width=True):
+            delete_conversation(conversation_id)
+            st.session_state.pop("ks_confirm_delete_id", None)
+            st.rerun()
+    with cancel_col:
+        if st.button("Cancel", use_container_width=True):
+            st.session_state.pop("ks_confirm_delete_id", None)
+            st.rerun()
+
+
+pending_delete_id = st.session_state.get("ks_confirm_delete_id")
+if pending_delete_id:
+    confirm_delete_dialog(pending_delete_id)
 
 
 if active_section == "Home":
