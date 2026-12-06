@@ -1,6 +1,6 @@
-# KindSpace AI — Student Digital Safety Learning Prototype
+# Aurelora AI — Student Digital Safety Learning Prototype
 
-KindSpace is a Streamlit learning prototype for digital citizenship and online wellbeing. It helps students practise respectful communication and think through safe next steps. It is not a counselling, emergency, moderation, or safeguarding service.
+Aurelora is a Streamlit learning prototype for digital citizenship and online wellbeing. It helps students practise respectful communication and think through safe next steps. It is not a counselling, emergency, moderation, or safeguarding service.
 
 ## Features
 - **Cyberbullying Detector:** assess possible targeting patterns, distinguish a single disagreement from repeated behaviour, and suggest safer next steps. AI risk indicators are not verified findings.
@@ -11,7 +11,7 @@ KindSpace is a Streamlit learning prototype for digital citizenship and online w
 - **Rewrite it kindly:** express a reasonable point more respectfully.
 - **Help me reply safely:** practise a calm response and know when to stop, block/report, or ask a trusted adult.
 - **Create a kindness mini-story:** learn through a short, fictional story.
-- **Voice dictation:** record a short message, transcribe it with Gemini, review or edit the transcript, and then send it to KindSpace.
+- **Voice dictation:** record a short message, transcribe it with Gemini, review or edit the transcript, and then send it to Aurelora.
 
 Voice dictation is built directly into the chat composer using Streamlit's microphone icon (`st.chat_input(accept_audio=True)`) and the Gemini Interactions API. The browser asks for microphone permission. Users record from the microphone icon; the app transcribes the recording and places the transcript directly into the same message box for review and editing. The transcript is not sent as a chat message until the user presses Send. The app requests `store=False` for the transcription interaction and does not add the raw audio recording to chat history. Transcript text then passes through the app's existing email, phone-number, and @username redaction before it is added to the conversation. This redaction does not detect every identifier, so do not speak real names, school names, addresses, passwords, or other sensitive information. The `store=False` option requests that the interaction not be stored as an Interactions resource; it does not override Google's terms or guarantee that no service logs exist. Audio and transcript processing remains subject to Google's current Gemini API terms and data-use policies.
 
@@ -45,7 +45,7 @@ The Gemini client is cached for reuse during Streamlit reruns. Each model reques
 Use `app.py` as the Streamlit main file. Add `GEMINI_API_KEY` to Streamlit app Secrets, then restart the app after changing dependencies or secrets.
 
 ## Safety and privacy limitations
-KindSpace can make mistakes and cannot reliably identify every instance of bullying, misinformation, distress, abuse, or danger. It does not contact an adult, report content, block users, or provide emergency support. For serious situations, students should tell a trusted adult immediately; if someone is in immediate danger, get an adult and contact local emergency services.
+Aurelora can make mistakes and cannot reliably identify every instance of bullying, misinformation, distress, abuse, or danger. It does not contact an adult, report content, block users, or provide emergency support. For serious situations, students should tell a trusted adult immediately; if someone is in immediate danger, get an adult and contact local emergency services.
 
 Do not enter real student names, contact details, school names, passwords, private conversations, images, or other sensitive information. Review Google's current Gemini API terms and data-use policies before using the app with real student information. The `store=False` setting requests that an interaction not be stored as an Interaction resource; it does not override provider terms or guarantee that no service logs exist.
 
