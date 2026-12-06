@@ -18,9 +18,9 @@ def render_safespace_dashboard():
     st.subheader("🌍 Platform-wide usage")
     platform = get_platform_analytics()
     if not platform.get("configured"):
-        st.warning("Platform-wide visitor counts are not connected yet. Add SUPABASE_URL and SUPABASE_ANON_KEY to Streamlit Secrets, then create the two analytics tables using the setup SQL provided with this update.")
+        st.caption("Platform-wide visitor counts are not connected yet. Add SUPABASE_URL and SUPABASE_ANON_KEY to Streamlit Secrets, then create the two analytics tables using the setup SQL provided with this update.")
     elif platform.get("error"):
-        st.warning(platform["error"])
+        st.caption(platform["error"])
     else:
         global_a, global_b = st.columns(2)
         global_a.metric("Anonymous visits / sessions", platform.get("sessions", 0))
@@ -49,7 +49,7 @@ def render_safespace_dashboard():
     st.subheader("This browser session")
     st.caption("The detailed learning progress and activity below belong only to this current browser session.")
 
-    st.info(
+    st.caption(
         "These insights are aggregated from this active browser session only. "
         "They are not school-wide or all-user statistics. The dashboard does not display "
         "chat messages, transcripts, uploaded images, names or account identifiers."
