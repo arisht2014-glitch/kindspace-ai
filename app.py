@@ -66,7 +66,20 @@ st.markdown(
       [data-testid="stSidebar"] {border-right: 1px solid rgba(120,120,120,.18);}
       [data-testid="stSidebar"] .block-container {padding-top: 1.3rem;}
       [data-testid="stSidebar"] button {padding-top: .35rem; padding-bottom: .35rem; min-height: 2.1rem;}
-      [data-testid="stChatMessage"] {padding: .8rem 1rem; border-radius: 16px;}
+      [data-testid="stChatMessage"] {padding: .8rem 1rem; border-radius: 16px; width: 100%;}
+      /* Familiar chat alignment: user messages on the right, Aurelora on the left. */
+      [data-testid="stChatMessage"]:has([data-testid="chatAvatarIcon-user"]) {
+        flex-direction: row-reverse; text-align: right;
+      }
+      [data-testid="stChatMessage"]:has([data-testid="chatAvatarIcon-user"]) [data-testid="stChatMessageContent"] {
+        align-items: flex-end; text-align: right;
+      }
+      [data-testid="stChatMessage"]:has([data-testid="chatAvatarIcon-assistant"]) {
+        flex-direction: row; text-align: left;
+      }
+      [data-testid="stChatMessage"]:has([data-testid="chatAvatarIcon-assistant"]) [data-testid="stChatMessageContent"] {
+        align-items: flex-start; text-align: left;
+      }
       .ks-subtitle {color: #777; font-size: .95rem; margin-top: -.4rem;}
       .ks-welcome {text-align: center; padding: 0; margin: 1.4rem 0 2rem;}
       .aurelora-hero {
