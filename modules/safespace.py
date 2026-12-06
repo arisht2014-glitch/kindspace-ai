@@ -3,6 +3,8 @@ from datetime import datetime, date, timedelta
 
 import streamlit as st
 
+from modules.dashboard import get_platform_analytics
+
 
 def render_safespace_dashboard():
     activities = st.session_state.get("ks_activity", [])
@@ -12,6 +14,40 @@ def render_safespace_dashboard():
 
     st.title("🛡️ SafeSpace Dashboard")
     st.caption("A privacy-preserving view of safety learning and quiz progress.")
+
+    st.subheader("🌍 Platform-wide usage")
+    platform = get_platform_analytics()
+    if not platform.get("configured"):
+        st.warning("Platform-wide visitor counts are not connected yet. Add SUPABASE_URL and SUPABASE_ANON_KEY to Streamlit Secrets, then create the two analytics tables using the setup SQL provided with this update.")
+    elif platform.get("error"):
+        st.warning(platform["error"])
+    else:
+        global_a, global_b = st.columns(2)
+        global_a.metric("Anonymous visits / sessions", platform.get("sessions", 0))
+        global_b.metric("Platform activities", platform.get("activity_total", 0))
+        global_events = platform.get("activities", [])
+        if global_events:
+            import pandas as pd
+            feature_totals = {}
+            risk_totals = {"Low": 0, "Medium": 0, "High": 0}
+            for event in global_events:
+                feature = event.get("feature", "Other")
+                feature_totals[feature] = feature_totals.get(feature, 0) + 1
+                risk = event.get("risk")
+                if risk in risk_totals:
+                    risk_totals[risk] += 1
+            global_left, global_right = st.columns(2)
+            with global_left:
+                st.markdown("**Feature usage across visitors**")
+                st.bar_chart(pd.DataFrame({"Activities": feature_totals}).sort_values("Activities", ascending=False))
+            with global_right:
+                st.markdown("**Safety indicators across visitors**")
+                st.bar_chart({"Checks": risk_totals})
+        st.caption("Platform-wide figures combine anonymous sessions and activity metadata from visitors who used the app after analytics was enabled. They are not verified unique people.")
+
+    st.divider()
+    st.subheader("This browser session")
+    st.caption("The detailed learning progress and activity below belong only to this current browser session.")
 
     st.info(
         "These insights are aggregated from this active browser session only. "
