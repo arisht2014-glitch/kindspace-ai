@@ -10,7 +10,7 @@ from PIL import Image
 from google import genai
 from google.genai import types
 
-from modules.dashboard import record_activity
+from modules.dashboard import record_activity, record_session_start
 from modules.academy import render_academy, validate_generated_quiz
 from modules.safespace import render_safespace_dashboard
 from modules.history import (
@@ -493,6 +493,7 @@ initialise_conversations()
 if not st.session_state.get("ks_active_conversation"):
     new_conversation()
 st.session_state.setdefault("ks_mode", TASKS[0])
+record_session_start()
 st.session_state.setdefault("ks_pending_prompt", None)
 
 # ---------------------------------------------------------------------
