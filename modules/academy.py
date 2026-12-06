@@ -5,6 +5,7 @@ Progress is session-local and stores only lesson IDs, attempts, and scores.
 from datetime import datetime
 
 import streamlit as st
+from uuid import uuid4
 from modules.dashboard import record_activity
 
 LESSONS = [
@@ -359,6 +360,7 @@ def render_academy(generate_quiz_callback=None):
             with st.spinner("Creating your practice quiz…"):
                 quiz = validate_generated_quiz(generate_quiz_callback(lesson))
             st.session_state["ks_generated_quiz"] = {
+                "id": uuid4().hex[:10],
                 "lesson_id": lesson["id"],
                 "title": quiz["title"],
                 "questions": quiz["questions"],
@@ -374,7 +376,7 @@ def render_academy(generate_quiz_callback=None):
             f"generated_{lesson['id']}",
             f"{lesson['title']} — AI practice quiz",
             generated["questions"],
-            f"generated_practice_{lesson['id']}",
+            f"generated_practice_{lesson['id']}_{generated['id']}",
             progress_key="ks_generated_quiz_progress",
         )
 
