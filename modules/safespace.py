@@ -150,4 +150,11 @@ def render_safespace_dashboard():
         st.session_state["ks_quiz_progress"] = {}
         st.session_state["ks_generated_quiz_progress"] = {}
         st.session_state["ks_learning_events"] = []
+        st.session_state.pop("ks_generated_quiz", None)
+        # Remove prior quiz selections and score displays so reset progress is reflected in the Academy.
+        for key in list(st.session_state.keys()):
+            if key.startswith("lesson_") and ("_answer_" in key or key.endswith("_result")):
+                st.session_state.pop(key, None)
+            elif key.startswith("generated_practice_") and ("_answer_" in key or key.endswith("_result")):
+                st.session_state.pop(key, None)
         st.rerun()
