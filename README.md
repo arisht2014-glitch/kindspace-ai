@@ -33,9 +33,10 @@ The app requires Google OpenID Connect sign-in. Configure the Google OAuth web c
    ```toml
    GEMINI_API_KEY = "your_real_key_here"
    ```
-4. Start the app with `streamlit run app.py`.
+4. Add the Google OIDC configuration described in [AUTH_SETUP.md](AUTH_SETUP.md) to your local `.streamlit/secrets.toml`, using `http://localhost:8501/oauth2callback` as the local redirect URI.
+5. Start the app with `streamlit run app.py`.
 
-Never commit a real API key or local secrets file.
+Never commit a real API key, OAuth client secret, cookie secret, or local secrets file.
 
 ## Tests
 Run `python -m unittest -v test_prompts test_academy test_knowledge_base`.
@@ -46,7 +47,7 @@ Task-specific instructions live in `kindspace_core.py`, separately from the Stre
 The Gemini client is cached for reuse during Streamlit reruns. Each model request has a bounded timeout. Provider errors are not displayed verbatim.
 
 ## Deploy
-Use `app.py` as the Streamlit main file and add `GEMINI_API_KEY` in Streamlit app secrets, then restart the app after changing dependencies or secrets.
+Use `app.py` as the Streamlit main file. Add both `GEMINI_API_KEY` and the Google OIDC `[auth]` configuration to Streamlit app Secrets using the steps in [AUTH_SETUP.md](AUTH_SETUP.md), then restart the app after changing dependencies or secrets.
 
 ## Safety and privacy limitations
 KindSpace can make mistakes and cannot reliably identify every instance of bullying, misinformation, distress, abuse, or danger. It does not contact an adult, report content, block users, or provide emergency support. For serious situations, students should tell a trusted adult immediately; if someone is in immediate danger, get an adult and contact local emergency services.
