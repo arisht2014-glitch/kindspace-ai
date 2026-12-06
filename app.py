@@ -190,6 +190,25 @@ def is_distress_alert(text):
     return any(keyword in lowered for keyword in DISTRESS_KEYWORDS)
 
 
+def generate_chat_title(conversation):
+    """Create a short title that reflects the overall conversation, not only its first prompt."""
+    messages = conversation.get("messages", [])[-12:]
+    transcript = "\\n".join(
+        f"{message.get('role', 'user')}: {str(message.get('content', ''))[:900]}"
+        for message in messages
+    )
+    prompt = (
+        "Create a concise title for this conversation based on the full discussion. "
+        "Capture the main topic and what the user and assistant worked through, not just the first question. "
+        "Use 4 to 8 words, plain text only, no quotation marks, no personal names or identifying details. "
+        "Do not add explanations.\\n\\n"
+        f"CONVERSATION:\\n{transcript}"
+    )
+    title = call_gemini(prompt).strip().strip('"\\'')
+    title = " ".join(title.split())
+    return title[:60].rstrip(" .,:;-")
+
+
 def call_gemini(prompt, image_file=None, json_mode=False):
     contents = [prompt]
     if image_file is not None:
@@ -968,6 +987,13 @@ if prompt_text or (uploaded_image is not None and selected_mode == "Check a scre
         if privacy_note:
             assistant_response = privacy_note + assistant_response
         add_message("assistant", assistant_response)
+        try:
+            generated_title = generate_chat_title(get_active_conversation())
+            if generated_title:
+                get_active_conversation()["title"] = generated_title
+        except Exception:
+            # Keep the conversation usable even if title generation is unavailable.
+            pass
         record_activity(
             selected_mode,
             risk=details.get("risk"),
