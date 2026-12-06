@@ -26,39 +26,13 @@ from modules.history import (
 from kindspace_core import SYSTEM_INSTRUCTION
 
 # ---------------------------------------------------------------------
-# Page, authentication, and AI setup
+# Page and AI setup
 # ---------------------------------------------------------------------
 st.set_page_config(page_title="KindSpace AI", page_icon="💛", layout="wide")
 
 MODEL_ID = "gemini-3.5-flash-lite"
 VOICE_MODEL_ID = os.getenv("GEMINI_TRANSCRIPTION_MODEL", MODEL_ID)
 MAX_INLINE_AUDIO_BYTES = 14 * 1024 * 1024  # Leave room below Gemini's 20 MB inline request limit.
-
-# Authenticate users with OpenID Connect. Never store passwords in this app.
-auth_settings = st.secrets.get("auth", {})
-if not auth_settings:
-    st.markdown("# 💛 Welcome to KindSpace")
-    st.markdown("### A safer, kinder space to learn and communicate online.")
-    st.warning("Sign-in is not configured yet. The app owner must complete the Google sign-in setup.")
-    st.markdown("Follow the setup instructions in the repository's **AUTH_SETUP.md**, then add the [auth] settings to Streamlit Cloud Secrets.")
-    st.stop()
-
-if not getattr(st.user, "is_logged_in", False):
-    st.markdown("# 💛 Welcome to KindSpace")
-    st.markdown("### Your personal space for safer digital experiences.")
-    st.write("Sign in securely with your Google account to access your chats, learning tools and SafeSpace workspace.")
-    login_col, _ = st.columns([1, 1])
-    with login_col:
-        st.button("Continue with Google", type="primary", use_container_width=True, on_click=st.login)
-    st.caption("KindSpace uses Google OpenID Connect for sign-in. It does not ask you to create or store another password.")
-    st.stop()
-
-user_identity = st.user.to_dict()
-if user_identity.get("email_verified") is False:
-    st.error("Please use a Google account with a verified email address.")
-    if st.button("Sign out"):
-        st.logout()
-    st.stop()
 
 api_key = st.secrets.get("GEMINI_API_KEY") or os.getenv("GEMINI_API_KEY")
 if not api_key:
@@ -505,7 +479,7 @@ with st.sidebar:
                 st.rerun()
 
     with st.expander("History settings"):
-        st.caption("Chat history is currently held in this active session. Sign-in does not yet make it permanent.")
+        st.caption("Chat history is kept in this active browser session and is not permanently saved.")
         if st.button("Clear all conversations", use_container_width=True):
             clear_conversations()
             st.rerun()
@@ -519,11 +493,6 @@ with st.sidebar:
         label_visibility="collapsed",
     )
 
-    st.divider()
-    display_name = user_identity.get("name") or user_identity.get("email") or "Signed-in user"
-    st.caption(f"Signed in as **{display_name}**")
-    if st.button("Log out", use_container_width=True):
-        st.logout()
 
 if active_section == "Digital Citizenship Academy":
     render_academy(generate_academy_quiz)
