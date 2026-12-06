@@ -488,7 +488,7 @@ st.session_state.setdefault("ks_pending_prompt", None)
 initialise_conversations()
 if not st.session_state.get("ks_active_conversation"):
     new_conversation()
-st.session_state.setdefault("ks_active_section", "Chat")
+st.session_state.setdefault("ks_active_section", "Home")
 st.session_state.setdefault("ks_mode", TASKS[0])
 st.session_state.setdefault("ks_pending_prompt", None)
 
