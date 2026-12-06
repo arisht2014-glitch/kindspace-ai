@@ -952,9 +952,6 @@ st.session_state["ks_pending_prompt"] = None
 
 # An uploaded screenshot is context only; it must never trigger a response by itself.
 # Wait until the user explicitly submits a message with the Send button.
-if uploaded_image is not None and not prompt_text:
-    st.info("Screenshot attached. Type what you would like Aurelora to check, then press Send.")
-
 if prompt_text:
     clean_text, redacted_items = scrub_pii(prompt_text)
     active_conversation = get_active_conversation()
