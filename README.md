@@ -7,12 +7,15 @@ KindSpace is a Streamlit learning prototype for digital citizenship and online w
 - **Rewrite it kindly:** express a reasonable point more respectfully.
 - **Help me reply safely:** practise a calm response and know when to stop, block/report, or ask a trusted adult.
 - **Create a kindness mini-story:** learn through a short, fictional story.
+- **Voice dictation:** record a short message, transcribe it with Gemini, review or edit the transcript, and then send it to KindSpace.
+
+Voice dictation uses Streamlit's microphone input and the Gemini Interactions API. The browser asks for microphone permission. Audio is sent to Gemini only when the user selects **Transcribe voice**. The transcript is shown for review before it is sent as a chat message. Raw audio is not added to chat history by the application; transcript text is handled by the existing privacy-redaction and chat flow. Do not speak real names, school names, contact details, passwords, or other sensitive information. Audio and transcript processing is subject to Google's current Gemini API terms and data-use policies.
 
 The application does not create student accounts or persist chat history. The existing eight-request per-session demo limit remains in place.
 
 ## Technology
-- Python and Streamlit
-- Gemini Developer API using Google's google-genai SDK and Interactions API
+- Python and Streamlit (1.41.0 or later for `st.audio_input`)
+- Gemini Developer API using Google's google-genai SDK (2.3.0 or later for the Interactions API)
 - GitHub and Streamlit Community Cloud
 
 ## Run locally
