@@ -494,7 +494,7 @@ st.session_state.setdefault("ks_pending_prompt", None)
 
 # Apply landing-card navigation before the keyed sidebar radio is instantiated.
 pending_section = st.session_state.pop("ks_pending_section", None)
-if pending_section in {"Chat", "Digital Citizenship Academy", "SafeSpace Dashboard"}:
+if pending_section in {"Home", "Chat", "Digital Citizenship Academy", "SafeSpace Dashboard"}:
     st.session_state["ks_active_section"] = pending_section
 
 with st.sidebar:
@@ -511,7 +511,7 @@ with st.sidebar:
     st.markdown("**Explore Aurelora**")
     active_section = st.radio(
         "Choose a workspace",
-        ["Chat", "Digital Citizenship Academy", "SafeSpace Dashboard", "About Us"],
+        ["Home", "Chat", "Digital Citizenship Academy", "SafeSpace Dashboard", "About Us"],
         key="ks_active_section",
         label_visibility="collapsed",
     )
@@ -551,6 +551,89 @@ with st.sidebar:
 
 
 
+
+if active_section == "Home":
+    st.markdown(
+        """
+        <style>
+          .aurora-home {
+            position: relative; isolation: isolate; overflow: hidden;
+            min-height: 78vh; margin: .2rem 0 1rem; padding: clamp(3rem, 8vw, 7rem) 1.5rem;
+            border-radius: 28px; display: flex; flex-direction: column;
+            align-items: center; justify-content: center; text-align: center; color: white;
+            background:
+              radial-gradient(ellipse at 15% 78%, rgba(0,255,190,.55), transparent 38%),
+              radial-gradient(ellipse at 83% 20%, rgba(125,75,255,.55), transparent 40%),
+              radial-gradient(ellipse at 52% 110%, rgba(0,160,255,.42), transparent 45%),
+              linear-gradient(160deg, #020817 0%, #071b2e 42%, #101333 100%);
+            box-shadow: 0 25px 80px rgba(0,0,0,.28);
+          }
+          .aurora-home:before, .aurora-home:after {
+            content: ""; position: absolute; z-index: -1; inset: -35%;
+            pointer-events: none; filter: blur(35px); opacity: .8;
+          }
+          .aurora-home:before {
+            background: conic-gradient(from 210deg at 50% 50%,
+              transparent 0deg, rgba(0,255,190,.08) 35deg,
+              rgba(0,255,210,.55) 65deg, rgba(70,125,255,.38) 95deg,
+              rgba(174,80,255,.48) 125deg, transparent 165deg, transparent 360deg);
+            transform: rotate(-18deg) scaleY(.72);
+            animation: aurora-wave-one 13s ease-in-out infinite alternate;
+          }
+          .aurora-home:after {
+            background: conic-gradient(from 20deg at 50% 50%,
+              transparent 0deg, rgba(100,255,220,.32) 45deg,
+              rgba(120,190,255,.38) 75deg, transparent 125deg, transparent 360deg);
+            transform: rotate(18deg) scaleY(.58);
+            animation: aurora-wave-two 17s ease-in-out infinite alternate;
+          }
+          .aurora-stars {
+            position: absolute; inset: 0; z-index: -1; opacity: .65;
+            background-image:
+              radial-gradient(1px 1px at 12% 18%, white 80%, transparent),
+              radial-gradient(1.5px 1.5px at 28% 72%, white 80%, transparent),
+              radial-gradient(1px 1px at 73% 23%, white 80%, transparent),
+              radial-gradient(1.5px 1.5px at 88% 64%, white 80%, transparent),
+              radial-gradient(1px 1px at 54% 44%, white 80%, transparent),
+              radial-gradient(1px 1px at 42% 12%, white 80%, transparent);
+          }
+          .aurora-home-content { max-width: 820px; position: relative; z-index: 2; }
+          .aurora-home-eyebrow { color: #b7ffed; text-transform: uppercase; letter-spacing: .24em; font-size: .76rem; font-weight: 700; }
+          .aurora-home h1 {
+            color: #fff; font-size: clamp(3.1rem, 8vw, 6.4rem); line-height: 1;
+            letter-spacing: -.055em; margin: 1.1rem 0; font-weight: 800;
+            text-shadow: 0 0 35px rgba(111,255,226,.25);
+          }
+          .aurora-home p { color: rgba(245,252,255,.9); font-size: clamp(1.05rem, 2.1vw, 1.3rem); line-height: 1.75; margin: 0 auto; max-width: 680px; }
+          .aurora-home-tags { display:flex; justify-content:center; flex-wrap:wrap; gap:.65rem; margin-top:2rem; }
+          .aurora-home-tags span { border:1px solid rgba(220,255,250,.28); background:rgba(255,255,255,.09); padding:.55rem .9rem; border-radius:999px; color:#edfffb; font-size:.82rem; backdrop-filter:blur(8px); }
+          @keyframes aurora-wave-one { from { transform:translate3d(-3%,2%,0) rotate(-18deg) scaleY(.72); } to { transform:translate3d(4%,-2%,0) rotate(-8deg) scaleY(.9); } }
+          @keyframes aurora-wave-two { from { transform:translate3d(3%,-1%,0) rotate(18deg) scaleY(.58); } to { transform:translate3d(-4%,3%,0) rotate(28deg) scaleY(.82); } }
+          @media (prefers-reduced-motion: reduce) { .aurora-home:before, .aurora-home:after { animation:none; } }
+        </style>
+        <section class="aurora-home">
+          <div class="aurora-stars"></div>
+          <div class="aurora-home-content">
+            <div class="aurora-home-eyebrow">A brighter digital universe begins here</div>
+            <h1>Aurelora AI</h1>
+            <p>A thoughtful space to understand emotions, grow empathy, and make online experiences safer. Explore, learn, and choose kindness — one conversation at a time.</p>
+            <div class="aurora-home-tags">
+              <span>✦ Emotional awareness</span>
+              <span>✦ Digital safety</span>
+              <span>✦ Kind communication</span>
+              <span>✦ Responsible AI</span>
+            </div>
+          </div>
+        </section>
+        """,
+        unsafe_allow_html=True,
+    )
+    _, home_button_col, _ = st.columns([1, 1.2, 1])
+    with home_button_col:
+        if st.button("✨  Enter Aurelora", type="primary", use_container_width=True):
+            st.session_state["ks_active_section"] = "Chat"
+            st.rerun()
+    st.stop()
 
 if active_section == "Digital Citizenship Academy":
     render_academy(generate_academy_quiz)
