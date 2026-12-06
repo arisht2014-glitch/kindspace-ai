@@ -116,7 +116,7 @@ def render_safespace_dashboard():
         if activities:
             st.bar_chart({"Activities": daily_counts})
         else:
-            st.caption("Activity trends will appear after using KindSpace tools.")
+            st.caption("Activity trends will appear after using Aurelora tools.")
     with chart_col2:
         st.markdown("**Risk indicators from message checks**")
         if sum(risk_counts.values()):
