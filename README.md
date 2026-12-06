@@ -15,12 +15,16 @@ KindSpace is a Streamlit learning prototype for digital citizenship and online w
 
 Voice dictation is built directly into the chat composer using Streamlit's microphone icon (`st.chat_input(accept_audio=True)`) and the Gemini Interactions API. The browser asks for microphone permission. Users record from the microphone icon; the app transcribes the recording and places the transcript directly into the same message box for review and editing. The transcript is not sent as a chat message until the user presses Send. The app requests `store=False` for the transcription interaction and does not add the raw audio recording to chat history. Transcript text then passes through the app's existing email, phone-number, and @username redaction before it is added to the conversation. This redaction does not detect every identifier, so do not speak real names, school names, addresses, passwords, or other sensitive information. The `store=False` option requests that the interaction not be stored as an Interactions resource; it does not override Google's terms or guarantee that no service logs exist. Audio and transcript processing remains subject to Google's current Gemini API terms and data-use policies.
 
-The application does not create student accounts or persist chat history. Academy scores, activity counts and SafeSpace trends are kept only in the active Streamlit session. They are not shared across users, browsers or schools.
+Google sign-in authenticates the user but does not by itself provide role-based permissions or permanent storage. Chat conversations, Academy scores, activity counts and SafeSpace trends are still kept only in the active Streamlit session. They are not shared across users, browsers or schools.
 
 ## Technology
-- Python and Streamlit (1.52.0 or later for audio-enabled `st.chat_input`)
+- Python and Streamlit with authentication extras (1.52.0 or later)
+- Google OpenID Connect sign-in through Streamlit authentication
 - Gemini Developer API using Google's google-genai SDK (2.3.0 or later for the Interactions API)
 - GitHub and Streamlit Community Cloud
+
+## Sign-in setup
+The app requires Google OpenID Connect sign-in. Configure the Google OAuth web client and add the `[auth]` values to Streamlit Cloud Secrets before users can enter the application. Follow [AUTH_SETUP.md](AUTH_SETUP.md) for the redirect URI, Google Cloud settings and Secrets template. Do not commit OAuth client secrets.
 
 ## Run locally
 1. Install Python 3.10 or later.
