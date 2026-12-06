@@ -1,0 +1,151 @@
+"""Privacy-preserving, session-local SafeSpace insights."""
+from datetime import datetime, date, timedelta
+
+import streamlit as st
+
+
+def render_safespace_dashboard():
+    activities = st.session_state.get("ks_activity", [])
+    lesson_progress = st.session_state.get("ks_quiz_progress", {})
+    generated_progress = st.session_state.get("ks_generated_quiz_progress", {})
+    learning_events = st.session_state.get("ks_learning_events", [])
+
+    st.title("🛡️ SafeSpace Dashboard")
+    st.caption("A privacy-preserving view of safety learning and quiz progress.")
+
+    st.info(
+        "These insights are aggregated from this active browser session only. "
+        "They are not school-wide or all-user statistics. The dashboard does not display "
+        "chat messages, transcripts, uploaded images, names or account identifiers."
+    )
+
+    cyber_checks = sum(
+        1 for item in activities
+        if "cyberbullying" in str(item.get("feature", "")).lower()
+    )
+    emotion_checks = sum(
+        1 for item in activities
+        if "emotional awareness" in str(item.get("feature", "")).lower()
+    )
+    message_checks = sum(
+        1 for item in activities
+        if "message" in str(item.get("feature", "")).lower()
+        or "tone & safety" in str(item.get("feature", "")).lower()
+    )
+
+    completed_lessons = sum(
+        1 for item in lesson_progress.values() if item.get("completed")
+    )
+    total_lessons = 5
+    quiz_attempts = sum(int(item.get("attempts", 0)) for item in lesson_progress.values())
+    generated_attempts = sum(int(item.get("attempts", 0)) for item in generated_progress.values())
+    scores = [
+        int(item.get("last_score", 0))
+        for item in lesson_progress.values()
+        if item.get("completed")
+    ]
+    scores += [
+        int(item.get("last_score", 0))
+        for item in generated_progress.values()
+        if item.get("completed")
+    ]
+    average_score = round(sum(scores) / len(scores)) if scores else None
+    high_flags = sum(
+        1 for item in activities
+        if str(item.get("risk", "")).lower() == "high"
+    )
+
+    m1, m2, m3, m4 = st.columns(4)
+    m1.metric("Safety & learning checks", len(activities))
+    m2.metric("Cyberbullying checks", cyber_checks)
+    m3.metric("Emotional awareness checks", emotion_checks)
+    m4.metric("High-priority flags", high_flags)
+
+    st.divider()
+    st.subheader("📚 Digital Citizenship Academy progress")
+    p1, p2, p3 = st.columns(3)
+    p1.metric("Lessons completed", f"{completed_lessons}/{total_lessons}")
+    p2.metric("Quiz attempts", quiz_attempts + generated_attempts)
+    p3.metric("Average quiz score", f"{average_score}%" if average_score is not None else "—")
+    st.progress(min(completed_lessons / total_lessons, 1.0) if total_lessons else 0)
+
+    if lesson_progress:
+        rows = []
+        for lesson_id, item in lesson_progress.items():
+            rows.append({
+                "Learning module": item.get("title", lesson_id),
+                "Attempts": item.get("attempts", 0),
+                "Latest score": f'{item.get("last_score", 0)}%',
+                "Best score": f'{item.get("best_score", 0)}%',
+                "Status": "Completed" if item.get("completed") else "In progress",
+            })
+        st.dataframe(rows, use_container_width=True, hide_index=True)
+    else:
+        st.caption("Complete a lesson quiz to start building your learning progress.")
+
+    st.divider()
+    st.subheader("📈 Session activity trends")
+    daily_counts = {}
+    today = date.today()
+    for offset in range(6, -1, -1):
+        day = today - timedelta(days=offset)
+        daily_counts[day.strftime("%d %b")] = 0
+
+    feature_counts = {}
+    risk_counts = {"Low": 0, "Medium": 0, "High": 0}
+    for item in activities:
+        feature = str(item.get("feature", "Other"))
+        feature_counts[feature] = feature_counts.get(feature, 0) + 1
+        risk = str(item.get("risk", "")).title()
+        if risk in risk_counts:
+            risk_counts[risk] += 1
+        timestamp = item.get("timestamp")
+        if timestamp:
+            try:
+                day_key = datetime.fromisoformat(timestamp).date().strftime("%d %b")
+                if day_key in daily_counts:
+                    daily_counts[day_key] += 1
+            except (TypeError, ValueError):
+                pass
+
+    chart_col1, chart_col2 = st.columns(2)
+    with chart_col1:
+        st.markdown("**Activity over the last seven days**")
+        if activities:
+            st.bar_chart({"Activities": daily_counts})
+        else:
+            st.caption("Activity trends will appear after using KindSpace tools.")
+    with chart_col2:
+        st.markdown("**Risk indicators from message checks**")
+        if sum(risk_counts.values()):
+            st.bar_chart({"Checks": risk_counts})
+        else:
+            st.caption("No risk indicators have been recorded in this session.")
+
+    if feature_counts:
+        st.markdown("**Feature usage**")
+        st.bar_chart({"Activities": feature_counts})
+
+    if learning_events:
+        st.markdown("**Recent quiz results**")
+        recent = [
+            {
+                "Date": event.get("timestamp", "")[:16].replace("T", " "),
+                "Quiz": event.get("title", "Practice quiz"),
+                "Score": f'{event.get("score", 0)}%',
+            }
+            for event in reversed(learning_events[-10:])
+        ]
+        st.dataframe(recent, use_container_width=True, hide_index=True)
+
+    st.divider()
+    st.caption(
+        "Privacy by design: this page uses session-level counts, risk labels and quiz scores only. "
+        "A risk indicator is a prompt to review context, not a diagnosis or a verified incident."
+    )
+    if st.button("Clear SafeSpace insights for this session", type="secondary"):
+        st.session_state["ks_activity"] = []
+        st.session_state["ks_quiz_progress"] = {}
+        st.session_state["ks_generated_quiz_progress"] = {}
+        st.session_state["ks_learning_events"] = []
+        st.rerun()
