@@ -136,36 +136,6 @@ st.markdown(
         background: rgba(255, 255, 255, .08); color: #eafcff;
         font-size: .76rem; letter-spacing: .02em;
       }
-      /* Match general app text to the visitor's device light/dark preference. */
-      @media (prefers-color-scheme: light) {
-        .stApp, .stApp [data-testid="stMarkdownContainer"],
-        .stApp [data-testid="stChatMessageContent"],
-        .stApp label, .stApp .stCaption, .stApp [data-testid="stWidgetLabel"] {
-          color: #202938;
-        }
-        .stApp .ks-subtitle { color: #596579; }
-        .stApp input, .stApp textarea, .stApp [contenteditable="true"] {
-          color: #202938;
-        }
-      }
-      @media (prefers-color-scheme: dark) {
-        .stApp, .stApp [data-testid="stMarkdownContainer"],
-        .stApp [data-testid="stChatMessageContent"],
-        .stApp label, .stApp .stCaption, .stApp [data-testid="stWidgetLabel"] {
-          color: #edf2fa;
-        }
-        .stApp .ks-subtitle { color: #aebbd0; }
-        .stApp input, .stApp textarea, .stApp [contenteditable="true"] {
-          color: #edf2fa;
-        }
-      }
-      /* Keep the intentionally dark aurora hero legible in either device theme. */
-      .aurelora-hero, .aurelora-hero * { color: inherit; }
-      .aurelora-hero .aurelora-kicker { color: #a9f7e8; }
-      .aurelora-hero .aurelora-title { color: #fff; }
-      .aurelora-hero .aurelora-title span { color: transparent; }
-      .aurelora-hero .aurelora-copy { color: rgba(245, 249, 255, .86); }
-      .aurelora-hero .aurelora-pill { color: #eafcff; }
       @media (prefers-reduced-motion: reduce) {
         .aurelora-hero:before { animation: none; }
       }
