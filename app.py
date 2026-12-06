@@ -539,7 +539,7 @@ with st.sidebar:
                 select_conversation(item["id"])
                 st.rerun()
         with row_right:
-            if st.button("⋯", key=f"delete_chat_{item['id']}", help="Delete this conversation"):
+            if st.button("🗑️", key=f"delete_chat_{item['id']}", help="Delete this conversation"):
                 delete_conversation(item["id"])
                 st.rerun()
 
