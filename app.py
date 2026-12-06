@@ -456,7 +456,7 @@ with st.sidebar:
     st.markdown("**Explore KindSpace**")
     active_section = st.radio(
         "Choose a workspace",
-        ["Chat", "Digital Citizenship Academy", "SafeSpace Dashboard"],
+        ["Chat", "Digital Citizenship Academy", "SafeSpace Dashboard", "About Us"],
         key="ks_active_section",
         label_visibility="collapsed",
     )
@@ -503,6 +503,64 @@ if active_section == "Digital Citizenship Academy":
 
 if active_section == "SafeSpace Dashboard":
     render_safespace_dashboard()
+    st.stop()
+
+if active_section == "About Us":
+    st.markdown("# 💛 About KindSpace")
+    st.markdown(
+        "### A little more kindness. A little more safety."
+    )
+    st.markdown(
+        "KindSpace AI is a digital citizenship and online-wellbeing learning project. "
+        "It is designed to help people think before they post, communicate with empathy, "
+        "recognise possible online harm, and choose safer next steps."
+    )
+
+    st.divider()
+    st.markdown("## Our mission")
+    st.markdown(
+        "We want to encourage a kinder, safer and more responsible digital world. "
+        "KindSpace makes it easier to learn about empathy, respectful communication, "
+        "online safety and responsible digital citizenship through approachable AI-powered tools."
+    )
+
+    st.markdown("## What you can explore")
+    about_col1, about_col2 = st.columns(2, gap="medium")
+    with about_col1:
+        st.markdown("### 🛡️ Online safety")
+        st.write("Explore possible cyberbullying signals, review message tone, and learn safer ways to respond.")
+        st.markdown("### 💛 Emotional awareness")
+        st.write("Reflect on possible feelings and find small, supportive next steps without judgement.")
+        st.markdown("### 🎓 Digital citizenship")
+        st.write("Build good digital habits through short lessons, scenarios and practice quizzes.")
+    with about_col2:
+        st.markdown("### ✨ Kind communication")
+        st.write("Practise rewriting messages respectfully and responding without escalating conflict.")
+        st.markdown("### 📊 SafeSpace Dashboard")
+        st.write("View session-based learning activity and safety trends in the app.")
+        st.markdown("### 💬 Ask KindSpace")
+        st.write("Ask questions about empathy, privacy, misinformation and responsible technology use.")
+
+    st.divider()
+    st.markdown("## How KindSpace is built")
+    st.write(
+        "KindSpace is built with Python and Streamlit, with Google's Gemini API powering "
+        "AI-supported conversations and learning activities. The project is developed using "
+        "GitHub and deployed through Streamlit Community Cloud."
+    )
+
+    st.markdown("## Our promise")
+    st.write(
+        "KindSpace aims to be supportive, respectful and privacy-conscious. It encourages "
+        "people to use fictional examples and avoid sharing names, contact details, school "
+        "information, passwords or other private details."
+    )
+    st.warning(
+        "KindSpace is a learning prototype, not a counselling, emergency, moderation or "
+        "safeguarding service. AI can make mistakes. If something serious or unsafe is happening, "
+        "please speak to a trusted adult. If someone is in immediate danger, contact local emergency services."
+    )
+    st.caption("Made to encourage empathy, digital awareness and safer online choices. 💛")
     st.stop()
 
 selected_mode = st.session_state.get("ks_mode", TASKS[0])
