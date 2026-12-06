@@ -1,6 +1,6 @@
-# Aurelora AI — Student Digital Safety Learning Prototype
+# KindSpace AI — Student Digital Safety Learning Prototype
 
-Aurelora is a Streamlit learning prototype for digital citizenship and online wellbeing. It helps students practise respectful communication and think through safe next steps. It is not a counselling, emergency, moderation, or safeguarding service.
+KindSpace AI is the GitHub project and repository name. The app interface is branded as **Aurelora AI**. It is a Streamlit learning prototype for digital citizenship and online wellbeing. It helps students practise respectful communication and think through safe next steps. It is not a counselling, emergency, moderation, or safeguarding service.
 
 ## Features
 - **Cyberbullying Detector:** assess possible targeting patterns, distinguish a single disagreement from repeated behaviour, and suggest safer next steps. AI risk indicators are not verified findings.
