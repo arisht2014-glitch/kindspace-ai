@@ -950,11 +950,13 @@ if chat_submission is not None:
 prompt_text = typed_prompt or st.session_state.get("ks_pending_prompt")
 st.session_state["ks_pending_prompt"] = None
 
-if prompt_text or (uploaded_image is not None and selected_mode == "Check a screenshot or meme (Image AI)"):
-    if not prompt_text and uploaded_image is not None:
-        prompt_text = "Please review the attached screenshot or meme."
+# An uploaded screenshot is context only; it must never trigger a response by itself.
+# Wait until the user explicitly submits a message with the Send button.
+if uploaded_image is not None and not prompt_text:
+    st.info("Screenshot attached. Type what you would like Aurelora to check, then press Send.")
 
-    clean_text, redacted_items = scrub_pii(prompt_text or "")
+if prompt_text:
+    clean_text, redacted_items = scrub_pii(prompt_text)
     active_conversation = get_active_conversation()
 
     if is_distress_alert(prompt_text or ""):
