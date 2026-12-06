@@ -65,6 +65,7 @@ st.markdown(
       .block-container {max-width: 1060px; padding-top: 1.4rem; padding-bottom: 7rem;}
       [data-testid="stSidebar"] {border-right: 1px solid rgba(120,120,120,.18);}
       [data-testid="stSidebar"] .block-container {padding-top: 1.3rem;}
+      [data-testid="stSidebar"] button {padding-top: .35rem; padding-bottom: .35rem; min-height: 2.1rem;}
       [data-testid="stChatMessage"] {padding: .8rem 1rem; border-radius: 16px;}
       .ks-subtitle {color: #777; font-size: .95rem; margin-top: -.4rem;}
       .ks-welcome {text-align: center; padding: 4rem 1rem 2rem 1rem;}
@@ -446,10 +447,19 @@ with st.sidebar:
     st.caption("A little more kindness. A little more safety.")
 
     # Keep New chat as the first primary action in the sidebar.
-    if st.button("＋  New chat", type="primary", use_container_width=True):
+    if st.button("＋  New chat", type="primary", use_container_width=False):
         st.session_state["ks_active_section"] = "Chat"
         new_conversation()
         st.rerun()
+
+    st.divider()
+    st.markdown("**Explore KindSpace**")
+    active_section = st.radio(
+        "Choose a workspace",
+        ["Chat", "Digital Citizenship Academy", "SafeSpace Dashboard"],
+        key="ks_active_section",
+        label_visibility="collapsed",
+    )
 
     st.divider()
     st.markdown("**Recent chats**")
@@ -484,14 +494,7 @@ with st.sidebar:
             clear_conversations()
             st.rerun()
 
-    st.divider()
-    st.markdown("**Explore KindSpace**")
-    active_section = st.radio(
-        "Choose a workspace",
-        ["Chat", "Digital Citizenship Academy", "SafeSpace Dashboard"],
-        key="ks_active_section",
-        label_visibility="collapsed",
-    )
+
 
 
 if active_section == "Digital Citizenship Academy":
