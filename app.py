@@ -99,14 +99,14 @@ st.markdown(
         from { transform: translateX(-3%) rotate(-8deg) scale(1); }
         to { transform: translateX(4%) rotate(-3deg) scale(1.08); }
       }
-      .aurelora-content { position: relative; z-index: 1; max-width: 780px; }
+      .aurelora-content { position: relative; z-index: 1; max-width: 780px; margin: 0 auto; text-align: center; }
       .aurelora-kicker {
         color: #a9f7e8; font-size: .76rem; font-weight: 700;
-        letter-spacing: .19em; text-transform: uppercase; margin-bottom: .9rem;
+        letter-spacing: .19em; text-transform: uppercase; margin-bottom: .9rem; text-align: center;
       }
       .aurelora-title {
         color: #fff; font-size: clamp(2.6rem, 6vw, 4.6rem);
-        line-height: 1.02; font-weight: 780; letter-spacing: -.045em; margin: 0 0 1rem;
+        line-height: 1.02; font-weight: 780; letter-spacing: -.045em; margin: 0 0 1rem; text-align: center;
       }
       .aurelora-title span {
         background: linear-gradient(95deg, #fff 8%, #b9fff0 48%, #c8b9ff 92%);
@@ -114,9 +114,9 @@ st.markdown(
       }
       .aurelora-copy {
         max-width: 650px; color: rgba(245, 249, 255, .86);
-        font-size: clamp(1rem, 2vw, 1.16rem); line-height: 1.7; margin: 0;
+        font-size: clamp(1rem, 2vw, 1.16rem); line-height: 1.7; margin: 0 auto; text-align: center;
       }
-      .aurelora-pills { display: flex; flex-wrap: wrap; gap: .55rem; margin-top: 1.45rem; }
+      .aurelora-pills { display: flex; flex-wrap: wrap; justify-content: center; gap: .55rem; margin-top: 1.45rem; }
       .aurelora-pill {
         display: inline-block; padding: .42rem .75rem; border-radius: 999px;
         border: 1px solid rgba(210, 242, 255, .25);
@@ -624,7 +624,7 @@ selected_mode = st.session_state.get("ks_mode", TASKS[0])
 # Main conversation pane
 # ---------------------------------------------------------------------
 conversation = get_active_conversation()
-st.markdown("# 💛 Aurelora AI")
+st.markdown('<h1 style="text-align:center;">💛 Aurelora AI</h1>', unsafe_allow_html=True)
 st.markdown(
     '<p class="ks-subtitle">Your safe space to ask, reflect, and choose kinder next steps.</p>',
     unsafe_allow_html=True,
