@@ -28,7 +28,7 @@ from kindspace_core import SYSTEM_INSTRUCTION
 # ---------------------------------------------------------------------
 # Page and AI setup
 # ---------------------------------------------------------------------
-st.set_page_config(page_title="KindSpace AI", page_icon="💛", layout="wide")
+st.set_page_config(page_title="Aurelora AI", page_icon="✨", layout="wide")
 
 MODEL_ID = "gemini-3.5-flash-lite"
 VOICE_MODEL_ID = os.getenv("GEMINI_TRANSCRIPTION_MODEL", MODEL_ID)
@@ -42,7 +42,7 @@ if not api_key:
 client = genai.Client(api_key=api_key)
 
 TASKS = [
-    "Ask KindSpace anything",
+    "Ask Aurelora anything",
     "Cyberbullying Detector",
     "Emotional Awareness AI",
     "Check a message (Tone & Safety)",
@@ -68,9 +68,64 @@ st.markdown(
       [data-testid="stSidebar"] button {padding-top: .35rem; padding-bottom: .35rem; min-height: 2.1rem;}
       [data-testid="stChatMessage"] {padding: .8rem 1rem; border-radius: 16px;}
       .ks-subtitle {color: #777; font-size: .95rem; margin-top: -.4rem;}
-      .ks-welcome {text-align: center; padding: 4rem 1rem 2rem 1rem;}
-      .ks-welcome h1 {font-size: 2.2rem; font-weight: 650;}
-      .ks-welcome p {color: #777; font-size: 1.05rem;}
+      .ks-welcome {text-align: center; padding: 0; margin: 1.4rem 0 2rem;}
+      .aurelora-hero {
+        position: relative; isolation: isolate; overflow: hidden;
+        border: 1px solid rgba(177, 224, 255, .22); border-radius: 28px;
+        padding: clamp(2rem, 5vw, 4.2rem) clamp(1.35rem, 4vw, 3.5rem);
+        margin: 1.1rem 0 1.8rem; color: #fff;
+        background:
+          radial-gradient(ellipse at 12% 115%, rgba(42, 231, 205, .30), transparent 46%),
+          radial-gradient(ellipse at 85% 2%, rgba(157, 105, 255, .34), transparent 44%),
+          linear-gradient(125deg, #07142c 0%, #101d43 52%, #1a2452 100%);
+        box-shadow: 0 22px 70px rgba(11, 22, 57, .22);
+      }
+      .aurelora-hero:before {
+        content: ""; position: absolute; z-index: -1; inset: -35% -12%;
+        background: linear-gradient(112deg, transparent 22%, rgba(69, 255, 220, .12) 39%,
+          rgba(133, 120, 255, .20) 51%, rgba(255, 126, 210, .10) 59%, transparent 74%);
+        filter: blur(24px); transform: rotate(-8deg);
+        animation: aurora-drift 12s ease-in-out infinite alternate;
+      }
+      .aurelora-hero:after {
+        content: ""; position: absolute; z-index: -1; inset: 0; opacity: .42;
+        background-image: radial-gradient(1px 1px at 12% 24%, #fff 55%, transparent 100%),
+          radial-gradient(1px 1px at 76% 19%, #d9faff 55%, transparent 100%),
+          radial-gradient(1.5px 1.5px at 91% 67%, #fff 55%, transparent 100%),
+          radial-gradient(1px 1px at 47% 78%, #d9faff 55%, transparent 100%);
+        pointer-events: none;
+      }
+      @keyframes aurora-drift {
+        from { transform: translateX(-3%) rotate(-8deg) scale(1); }
+        to { transform: translateX(4%) rotate(-3deg) scale(1.08); }
+      }
+      .aurelora-content { position: relative; z-index: 1; max-width: 780px; }
+      .aurelora-kicker {
+        color: #a9f7e8; font-size: .76rem; font-weight: 700;
+        letter-spacing: .19em; text-transform: uppercase; margin-bottom: .9rem;
+      }
+      .aurelora-title {
+        color: #fff; font-size: clamp(2.6rem, 6vw, 4.6rem);
+        line-height: 1.02; font-weight: 780; letter-spacing: -.045em; margin: 0 0 1rem;
+      }
+      .aurelora-title span {
+        background: linear-gradient(95deg, #fff 8%, #b9fff0 48%, #c8b9ff 92%);
+        -webkit-background-clip: text; background-clip: text; color: transparent;
+      }
+      .aurelora-copy {
+        max-width: 650px; color: rgba(245, 249, 255, .86);
+        font-size: clamp(1rem, 2vw, 1.16rem); line-height: 1.7; margin: 0;
+      }
+      .aurelora-pills { display: flex; flex-wrap: wrap; gap: .55rem; margin-top: 1.45rem; }
+      .aurelora-pill {
+        display: inline-block; padding: .42rem .75rem; border-radius: 999px;
+        border: 1px solid rgba(210, 242, 255, .25);
+        background: rgba(255, 255, 255, .08); color: #eafcff;
+        font-size: .76rem; letter-spacing: .02em;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .aurelora-hero:before { animation: none; }
+      }
     </style>
     """,
     unsafe_allow_html=True,
@@ -88,7 +143,7 @@ def load_knowledge_base():
             with path.open("r", encoding="utf-8") as file:
                 data = json.load(file)
             if not isinstance(data, list):
-                raise ValueError("The KindSpace knowledge base must be a JSON list.")
+                raise ValueError("The Aurelora knowledge base must be a JSON list.")
             return data
     return []
 
@@ -235,11 +290,11 @@ def build_ai_response(task, clean_text, image_file, conversation, kb_context):
     """Return (assistant_markdown, analytics_details)."""
     details = {"risk": None, "score": None}
 
-    if task == "Ask KindSpace anything":
+    if task == "Ask Aurelora anything":
         prompt = make_prompt(
             "Answer the student's question about online safety, empathy, friendships, digital citizenship, "
             "misinformation, privacy, or respectful communication. If it is outside these areas, explain "
-            "KindSpace's focus and offer a related way to help.",
+            "Aurelora's focus and offer a related way to help.",
             clean_text,
             kb_context,
         )
@@ -305,7 +360,7 @@ def build_ai_response(task, clean_text, image_file, conversation, kb_context):
             f"**A reflection question:** {data.get('reflection_question', 'What do you need most right now?')}\n\n"
             f"**Small next steps**\n{actions_text}\n\n"
             f"**When to seek support:** {data.get('when_to_seek_support', 'If this feels overwhelming or continues, speak with a trusted person or qualified professional.')}\n\n"
-            "_KindSpace does not diagnose or replace professional support._",
+            "_Aurelora does not diagnose or replace professional support._",
             details,
         )
 
@@ -415,7 +470,7 @@ def build_ai_response(task, clean_text, image_file, conversation, kb_context):
         )
         return call_gemini(prompt, image_file=image_file), details
 
-    return "Please choose one of the available KindSpace modes and try again.", details
+    return "Please choose one of the available Aurelora modes and try again.", details
 
 
 # ---------------------------------------------------------------------
@@ -443,8 +498,8 @@ if pending_section in {"Chat", "Digital Citizenship Academy", "SafeSpace Dashboa
     st.session_state["ks_active_section"] = pending_section
 
 with st.sidebar:
-    st.markdown("## 💛 KindSpace")
-    st.caption("A little more kindness. A little more safety.")
+    st.markdown("## ✨ Aurelora")
+    st.caption("A brighter, kinder digital world.")
 
     # Keep New chat as the first primary action in the sidebar.
     if st.button("＋  New chat", type="primary", use_container_width=False):
@@ -453,7 +508,7 @@ with st.sidebar:
         st.rerun()
 
     st.divider()
-    st.markdown("**Explore KindSpace**")
+    st.markdown("**Explore Aurelora**")
     active_section = st.radio(
         "Choose a workspace",
         ["Chat", "Digital Citizenship Academy", "SafeSpace Dashboard", "About Us"],
@@ -506,12 +561,12 @@ if active_section == "SafeSpace Dashboard":
     st.stop()
 
 if active_section == "About Us":
-    st.markdown("# 💛 About KindSpace")
+    st.markdown("# ✨ About Aurelora")
     st.markdown(
-        "### A little more kindness. A little more safety."
+        "### Intelligence with empathy. Technology with heart."
     )
     st.markdown(
-        "KindSpace AI is a digital citizenship and online-wellbeing learning project. "
+        "Aurelora AI is a digital citizenship and online-wellbeing learning project. "
         "It is designed to help people think before they post, communicate with empathy, "
         "recognise possible online harm, and choose safer next steps."
     )
@@ -520,7 +575,7 @@ if active_section == "About Us":
     st.markdown("## Our mission")
     st.markdown(
         "We want to encourage a kinder, safer and more responsible digital world. "
-        "KindSpace makes it easier to learn about empathy, respectful communication, "
+        "Aurelora makes it easier to learn about empathy, respectful communication, "
         "online safety and responsible digital citizenship through approachable AI-powered tools."
     )
 
@@ -538,25 +593,25 @@ if active_section == "About Us":
         st.write("Practise rewriting messages respectfully and responding without escalating conflict.")
         st.markdown("### 📊 SafeSpace Dashboard")
         st.write("View session-based learning activity and safety trends in the app.")
-        st.markdown("### 💬 Ask KindSpace")
+        st.markdown("### 💬 Ask Aurelora")
         st.write("Ask questions about empathy, privacy, misinformation and responsible technology use.")
 
     st.divider()
-    st.markdown("## How KindSpace is built")
+    st.markdown("## How Aurelora is built")
     st.write(
-        "KindSpace is built with Python and Streamlit, with Google's Gemini API powering "
+        "Aurelora is built with Python and Streamlit, with Google's Gemini API powering "
         "AI-supported conversations and learning activities. The project is developed using "
         "GitHub and deployed through Streamlit Community Cloud."
     )
 
     st.markdown("## Our promise")
     st.write(
-        "KindSpace aims to be supportive, respectful and privacy-conscious. It encourages "
+        "Aurelora aims to be supportive, respectful and privacy-conscious. It encourages "
         "people to use fictional examples and avoid sharing names, contact details, school "
         "information, passwords or other private details."
     )
     st.warning(
-        "KindSpace is a learning prototype, not a counselling, emergency, moderation or "
+        "Aurelora is a learning prototype, not a counselling, emergency, moderation or "
         "safeguarding service. AI can make mistakes. If something serious or unsafe is happening, "
         "please speak to a trusted adult. If someone is in immediate danger, contact local emergency services."
     )
@@ -569,7 +624,7 @@ selected_mode = st.session_state.get("ks_mode", TASKS[0])
 # Main conversation pane
 # ---------------------------------------------------------------------
 conversation = get_active_conversation()
-st.markdown("# 💛 KindSpace AI")
+st.markdown("# 💛 Aurelora AI")
 st.markdown(
     '<p class="ks-subtitle">Your safe space to ask, reflect, and choose kinder next steps.</p>',
     unsafe_allow_html=True,
@@ -583,9 +638,18 @@ st.info(
 if not conversation["messages"]:
     st.markdown(
         """
-        <div class="ks-welcome">
-          <h1>What can I help you with today?</h1>
-          <p>Choose a tool to get started, or type a question below.</p>
+        <div class="aurelora-hero">
+          <div class="aurelora-content">
+            <div class="aurelora-kicker">A brighter digital universe begins here</div>
+            <div class="aurelora-title"><span>Aurelora AI</span></div>
+            <p class="aurelora-copy">A thoughtful space to understand emotions, grow empathy, and make online experiences safer. Explore, learn, and choose kindness — one conversation at a time.</p>
+            <div class="aurelora-pills">
+              <span class="aurelora-pill">✦ Emotional awareness</span>
+              <span class="aurelora-pill">✦ Digital safety</span>
+              <span class="aurelora-pill">✦ Kind communication</span>
+              <span class="aurelora-pill">✦ Responsible AI</span>
+            </div>
+          </div>
         </div>
         """,
         unsafe_allow_html=True,
@@ -628,9 +692,9 @@ if not conversation["messages"]:
             "mode": "Check a screenshot or meme (Image AI)",
         },
         {
-            "title": "💡 Ask KindSpace",
+            "title": "💡 Ask Aurelora",
             "description": "Ask questions about digital safety, privacy, empathy and responsible technology use.",
-            "mode": "Ask KindSpace anything",
+            "mode": "Ask Aurelora anything",
         },
     ]
 
@@ -653,7 +717,7 @@ if not conversation["messages"]:
                     st.rerun()
 
 # Keep the active tool visible and changeable in the main workspace.
-st.caption("Choose what KindSpace should help with:")
+st.caption("Choose what Aurelora should help with:")
 selected_mode = st.selectbox(
     "AI tool",
     TASKS,
@@ -695,7 +759,7 @@ if st.session_state.pop("ks_voice_prefill_notice", False):
     st.caption("🎙️ Your transcript is in the message box. Review or edit it, then press Send.")
 
 chat_submission = st.chat_input(
-    "Message KindSpace…",
+    "Message Aurelora…",
     max_chars=2500,
     key=chat_input_key,
     accept_audio=True,
@@ -737,7 +801,7 @@ if prompt_text or (uploaded_image is not None and selected_mode == "Check a scre
         safety_response = (
             "### 💛 You are not alone — please reach out right now\n\n"
             "It sounds like you or someone you know may be going through a very difficult time. "
-            "KindSpace is an AI prototype and cannot provide emergency support.\n\n"
+            "Aurelora is an AI prototype and cannot provide emergency support.\n\n"
             "- **Tell a trusted adult now** — a parent, guardian, teacher, or school counsellor.\n"
             "- **Childline India:** Call **1098** for child support.\n"
             "- **Tele-MANAS (India):** Call **14416** for mental health support.\n\n"
@@ -766,7 +830,7 @@ if prompt_text or (uploaded_image is not None and selected_mode == "Check a scre
 
     started_at = time.time()
     try:
-        with st.spinner("KindSpace is thinking…"):
+        with st.spinner("Aurelora is thinking…"):
             assistant_response, details = build_ai_response(
                 selected_mode,
                 clean_text,
@@ -789,7 +853,7 @@ if prompt_text or (uploaded_image is not None and selected_mode == "Check a scre
         # Avoid exposing API keys, provider traces, or raw exception data to students.
         assistant_response = (
             "I'm sorry — I couldn't complete that response just now. "
-            "Please try again in a moment, or choose another KindSpace mode."
+            "Please try again in a moment, or choose another Aurelora mode."
         )
         add_message("assistant", assistant_response)
 
