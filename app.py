@@ -6,6 +6,7 @@ from pathlib import Path
 from PIL import Image
 import streamlit as st
 from modules.dashboard import render_dashboard, record_activity
+from modules.history import add_history_entry, render_history
 from google import genai
 from google.genai import types
 
@@ -76,9 +77,12 @@ if "story_state" not in st.session_state:
     st.session_state.story_state = None
 
 # --- APP NAVIGATION ---
-page = st.sidebar.radio("Navigate", ["🏠 Home", "📊 Dashboard"], label_visibility="collapsed")
+page = st.sidebar.radio("Navigate", ["🏠 Home", "📊 Dashboard", "🕘 History"], label_visibility="collapsed")
 if page == "📊 Dashboard":
     render_dashboard()
+    st.stop()
+if page == "🕘 History":
+    render_history()
     st.stop()
 
 # --- HEADER & SAFETY BANNER ---
@@ -166,7 +170,7 @@ if submit:
 
     # 1. Check Distress Escalation Trigger
     if is_distress_alert(user_text):
-        st.error(
+        distress_response = (
             "### 💛 You are not alone — please reach out right now\n"
             "It sounds like you or someone you know might be going through a very difficult time. "
             "KindSpace is an AI prototype and cannot provide emergency support.\n\n"
@@ -174,6 +178,10 @@ if submit:
             "- **Childline India (24/7 Free & Confidential):** Call **1098**\n"
             "- **Tele-MANAS Mental Health Helpline (India):** Call **14416**"
         )
+        st.error(distress_response)
+        # Do not save the student's distress message; retain only that support guidance was shown.
+        add_history_entry("Safety support alert", response=distress_response, details={"risk": "High"})
+        record_activity("Safety support alert", risk="High")
         st.stop()
 
     # 2. Run Privacy Shield (PII Scrubber)
@@ -189,6 +197,7 @@ if submit:
 
     start_time = time.time()
 
+    history_response = ""
     with st.spinner("KindSpace is thinking..."):
         # MODE 1: CHECK A MESSAGE (JSON -> DASHBOARD)
         if mode == "Check a message (Tone & Safety Dashboard)":
@@ -210,6 +219,14 @@ if submit:
             data = json.loads(raw)
             risk_value = data.get("risk_level")
             score_value = max(0, min(100, int(data.get("kindness_score", 0))))
+            history_response = (
+                f"**Detected tone:** {data.get('tone', 'Not available')}\n\n"
+                f"**Risk level:** {risk_value}\n\n"
+                f"**Kindness score:** {score_value}%\n\n"
+                f"**What I noticed:** {data.get('what_i_noticed', '')}\n\n"
+                f"**Why it matters:** {data.get('why_it_matters', '')}\n\n"
+                f"**A kind and safe next step:** {data.get('safe_next_step', '')}"
+            )
 
             st.subheader("🌱 KindSpace Safety Dashboard")
             m1, m2, m3 = st.columns(3)
@@ -236,6 +253,10 @@ if submit:
             """
             raw = call_gemini(prompt, json_mode=True)
             data = json.loads(raw)
+            history_response = (
+                f"**KindSpace rewrite:** {data.get('kind_rewrite', '')}\n\n"
+                f"**Why this works better:** {data.get('why_better', '')}"
+            )
 
             st.subheader("🌱 Before vs. After Rewrite")
             left, right = st.columns(2)
@@ -257,6 +278,7 @@ if submit:
             Keep it warm, clear, and concise.
             """
             reply = call_gemini(prompt)
+            history_response = reply
             st.subheader("🌱 Safe Reply Suggestions")
             st.markdown(reply)
 
@@ -275,6 +297,14 @@ if submit:
             """
             raw = call_gemini(prompt, json_mode=True)
             st.session_state.story_state = json.loads(raw)
+            story_data = st.session_state.story_state
+            history_response = (
+                f"**Story opening**\n\n{story_data.get('story_part_1', '')}\n\n"
+                f"**Choose what happens next:**\n\n"
+                f"- {story_data.get('choice_1', '')}\n"
+                f"- {story_data.get('choice_2', '')}\n"
+                f"- {story_data.get('choice_3', '')}"
+            )
 
         # MODE 5: MULTIMODAL SCREENSHOT / MEME CHECKER
         elif mode == "Check a screenshot or meme (Image AI)":
@@ -290,11 +320,19 @@ if submit:
             3. **Recommended Safe Next Step** for a student.
             """
             analysis = call_gemini(prompt, image=uploaded_image)
+            history_response = analysis
             st.subheader("🌱 Image Safety Analysis")
             st.markdown(analysis)
 
     elapsed = time.time() - start_time
     record_activity(mode, risk=risk_value, score=score_value, redactions=redacted, duration=elapsed)
+    add_history_entry(
+        feature=mode,
+        submitted_text=clean_text,
+        response=history_response,
+        image_attached=bool(uploaded_image),
+        details={"risk": risk_value, "score": score_value},
+    )
     st.caption(f"⏱️ Response time: {elapsed:.2f}s | 📚 Local knowledge matches used: {len(kb_matches)}")
 
 # --- INTERACTIVE STORY STEP 2 (OUTSIDE SUBMIT SO BUTTONS PERSIST) ---
@@ -321,6 +359,11 @@ if mode == "Create an interactive kindness story" and st.session_state.story_sta
             followed by a 1-sentence **Empathy Takeaway** for a middle-school student.
             """
             ending = call_gemini(ending_prompt)
+            add_history_entry(
+                feature="Kindness story ending",
+                submitted_text=f"Choice selected: {chosen}",
+                response=ending,
+            )
             st.markdown("---")
             st.markdown(f"**You chose:** *{chosen}*")
             st.markdown(ending)
