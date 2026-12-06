@@ -607,6 +607,22 @@ if active_section == "Home":
             background: rgba(2, 8, 23, .58);
             backdrop-filter: blur(18px);
           }
+          /* The Home sidebar is dark, so keep its text bright in light-mode browsers too. */
+          .stApp:has(.aurora-home) [data-testid="stSidebar"],
+          .stApp:has(.aurora-home) [data-testid="stSidebar"] [data-testid="stMarkdownContainer"],
+          .stApp:has(.aurora-home) [data-testid="stSidebar"] [data-testid="stMarkdownContainer"] *,
+          .stApp:has(.aurora-home) [data-testid="stSidebar"] [data-testid="stWidgetLabel"],
+          .stApp:has(.aurora-home) [data-testid="stSidebar"] [data-testid="stWidgetLabel"] *,
+          .stApp:has(.aurora-home) [data-testid="stSidebar"] [data-testid="stCaptionContainer"],
+          .stApp:has(.aurora-home) [data-testid="stSidebar"] [data-testid="stCaptionContainer"] *,
+          .stApp:has(.aurora-home) [data-testid="stSidebar"] [data-testid="stRadio"] label,
+          .stApp:has(.aurora-home) [data-testid="stSidebar"] [data-testid="stRadio"] label *,
+          .stApp:has(.aurora-home) [data-testid="stSidebar"] [data-testid="stButton"] button {
+            color: #f3f7ff !important;
+          }
+          .stApp:has(.aurora-home) [data-testid="stSidebar"] [data-testid="stRadio"] label p {
+            color: #f3f7ff !important;
+          }
           .aurora-home {
             position: fixed; isolation: isolate; overflow: hidden;
             inset: 0; width: 100vw; height: 100vh; min-height: 100vh;
