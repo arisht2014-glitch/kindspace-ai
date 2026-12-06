@@ -6,7 +6,8 @@ def record_activity(feature, risk=None, score=None, redactions=None, duration=No
     """Store minimal, non-identifying activity in the current browser session."""
     history = st.session_state.setdefault("ks_activity", [])
     history.append({
-        "time": datetime.now().strftime("%d %b %H:%M"),
+        "time": datetime.now().astimezone().strftime("%d %b %H:%M"),
+        "timestamp": datetime.now().astimezone().isoformat(timespec="seconds"),
         "feature": feature,
         "risk": risk,
         "score": score,
