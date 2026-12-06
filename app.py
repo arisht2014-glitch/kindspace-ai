@@ -141,8 +141,8 @@ def call_gemini(prompt, image_file=None, json_mode=False):
 def parse_json_response(raw):
     text = (raw or "").strip()
     if text.startswith("```"):
-        text = re.sub(r"^\`\`\`(?:json)?\s*", "", text)
-        text = re.sub(r"\s*\`\`\`$", "", text)
+        text = re.sub(r"^```(?:json)?\s*", "", text)
+        text = re.sub(r"\s*```$", "", text)
     return json.loads(text)
 
 
