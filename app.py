@@ -443,70 +443,50 @@ if selected_mode == "Check a screenshot or meme (Image AI)":
     )
 
 # ---------------------------------------------------------------------
-# Optional voice dictation
+# ---------------------------------------------------------------------
+# Chat composer with built-in microphone icon
 # ---------------------------------------------------------------------
 active_conversation_id = conversation["id"]
-voice_version_key = f"ks_voice_widget_version_{active_conversation_id}"
-draft_version_key = f"ks_voice_draft_version_{active_conversation_id}"
-st.session_state.setdefault(voice_version_key, 0)
-st.session_state.setdefault(draft_version_key, 0)
+chat_input_key = f"ks_chat_input_{active_conversation_id}"
 
-audio_widget_key = f"ks_voice_audio_{active_conversation_id}_{st.session_state[voice_version_key]}"
-transcript_widget_key = f"ks_voice_transcript_{active_conversation_id}_{st.session_state[draft_version_key]}"
+# Populate the actual chat input on the rerun after transcription.
+# Streamlit clears trigger-widget state after it has populated the widget,
+# leaving the transcript visible for the user to review and submit.
+voice_prefill = st.session_state.pop("ks_voice_prefill", None)
+if voice_prefill:
+    st.session_state[chat_input_key] = voice_prefill[:2500]
+    st.session_state["ks_voice_prefill_notice"] = True
 
-with st.expander("🎙️ Dictate a message", expanded=False):
-    st.caption(
-        "Record your message, transcribe it, then review or edit the words before sending. "
-        "Your audio is sent to Gemini for transcription and is not saved in chat history."
-    )
-    audio_recording = st.audio_input(
-        "Record a voice message",
-        sample_rate=16000,
-        key=audio_widget_key,
-        help="Your browser may ask for permission to use the microphone.",
-    )
-    if audio_recording is not None:
-        st.caption(f"Recording ready · {len(audio_recording.getvalue()) / 1024:.0f} KB")
-        if st.button("Transcribe voice", key=f"transcribe_{audio_widget_key}", use_container_width=True):
-            try:
-                with st.spinner("Transcribing your voice…"):
-                    transcript = transcribe_voice_recording(audio_recording)
-                st.session_state[transcript_widget_key] = transcript[:2500]
-                # Rotate the recorder key so the previous audio is cleared from the widget.
-                st.session_state[voice_version_key] += 1
-                st.rerun()
-            except ValueError as error:
-                st.warning(str(error))
-            except Exception:
-                st.error("Voice transcription could not be completed. Please try again or type your message.")
+if st.session_state.pop("ks_voice_prefill_notice", False):
+    st.caption("🎙️ Your transcript is in the message box. Review or edit it, then press Send.")
 
-if transcript_widget_key in st.session_state:
-    with st.container(border=True):
-        st.markdown("**Review your transcript**")
-        st.caption("Check names and important words. You can edit the transcript before sending it.")
-        transcript_draft = st.text_area(
-            "Transcript",
-            key=transcript_widget_key,
-            height=110,
-            max_chars=2500,
-            label_visibility="collapsed",
-        )
-        send_col, discard_col = st.columns([2, 1])
-        if send_col.button("Send transcript to KindSpace", type="primary", use_container_width=True):
-            if transcript_draft.strip():
-                st.session_state["ks_pending_prompt"] = transcript_draft.strip()
-                st.session_state[draft_version_key] += 1
-                st.rerun()
-            else:
-                st.warning("Please add or dictate a message before sending.")
-        if discard_col.button("Discard transcript", use_container_width=True):
-            st.session_state[draft_version_key] += 1
-            st.rerun()
-
-typed_prompt = st.chat_input(
+chat_submission = st.chat_input(
     "Message KindSpace…",
     max_chars=2500,
+    key=chat_input_key,
+    accept_audio=True,
+    audio_sample_rate=16000,
 )
+
+typed_prompt = None
+if chat_submission is not None:
+    typed_text = (chat_submission.text or "").strip()
+    audio_recording = chat_submission.audio
+
+    if audio_recording is not None:
+        try:
+            with st.spinner("Transcribing your voice…"):
+                transcript = transcribe_voice_recording(audio_recording)
+            # Preserve typed text too, if the user included both text and a recording.
+            combined_text = "\n".join(part for part in [typed_text, transcript] if part).strip()
+            st.session_state["ks_voice_prefill"] = combined_text[:2500]
+            st.rerun()
+        except ValueError as error:
+            st.warning(str(error))
+        except Exception:
+            st.error("Voice transcription could not be completed. Please try again or type your message.")
+    elif typed_text:
+        typed_prompt = typed_text
 prompt_text = typed_prompt or st.session_state.get("ks_pending_prompt")
 st.session_state["ks_pending_prompt"] = None
 
