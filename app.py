@@ -549,24 +549,82 @@ if not conversation["messages"]:
     st.markdown(
         """
         <div class="ks-welcome">
-          <h1>What would you like help with?</h1>
-          <p>Ask a question, check a message, or practise a kinder response.</p>
+          <h1>What can I help you with today?</h1>
+          <p>Choose a tool to get started, or type a question below.</p>
         </div>
         """,
         unsafe_allow_html=True,
     )
-    st.write("**Try one of these:**")
-    prompt_columns = st.columns(2)
-    starter_prompts = [
-        ("🎮 Check a gaming message", "Someone in my game chat keeps calling me names. What should I do?"),
-        ("💬 Feeling left out", "My friends made a group chat without me. Help me think through what to do."),
-        ("📢 Check a rumour", "Someone shared a rumour about a student at school. How can I check it safely?"),
-        ("💛 Be a better upstander", "I saw someone being teased online. How can I help without making it worse?"),
+
+    feature_cards = [
+        {
+            "title": "🛡️ Cyberbullying Detector",
+            "description": "Review online messages and spot possible targeting, harassment and safer next steps.",
+            "mode": "Cyberbullying Detector",
+        },
+        {
+            "title": "💛 Emotional Awareness AI",
+            "description": "Reflect on possible feelings, understand what may be contributing and find supportive next steps.",
+            "mode": "Emotional Awareness AI",
+        },
+        {
+            "title": "🎓 Digital Citizenship Academy",
+            "description": "Learn responsible online behaviour with short lessons and interactive quizzes.",
+            "section": "Digital Citizenship Academy",
+        },
+        {
+            "title": "📊 SafeSpace Dashboard",
+            "description": "Review privacy-preserving safety activity, learning trends and quiz progress.",
+            "section": "SafeSpace Dashboard",
+        },
+        {
+            "title": "✨ Rewrite with kindness",
+            "description": "Turn a difficult message into respectful, clear and constructive language.",
+            "mode": "Rewrite it kindly",
+        },
+        {
+            "title": "💬 Safe reply coach",
+            "description": "Practise calm replies and decide when to disengage, report or ask for support.",
+            "mode": "Help me reply safely",
+        },
+        {
+            "title": "🖼️ Screenshot & meme checker",
+            "description": "Review fictional screenshots or memes for possible safety and misinformation concerns.",
+            "mode": "Check a screenshot or meme (Image AI)",
+        },
+        {
+            "title": "💡 Ask KindSpace",
+            "description": "Ask questions about digital safety, privacy, empathy and responsible technology use.",
+            "mode": "Ask KindSpace anything",
+        },
     ]
-    for index, (label, prompt_text) in enumerate(starter_prompts):
-        with prompt_columns[index % 2]:
-            if st.button(label, key=f"starter_{index}", use_container_width=True):
-                st.session_state["ks_pending_prompt"] = prompt_text
+
+    feature_columns = st.columns(2, gap="medium")
+    for index, card in enumerate(feature_cards):
+        with feature_columns[index % 2]:
+            with st.container(border=True):
+                st.markdown(f"#### {card['title']}")
+                st.caption(card["description"])
+                action_label = "Open workspace" if "section" in card else "Use this tool"
+                if st.button(
+                    action_label,
+                    key=f"feature_card_{index}",
+                    use_container_width=True,
+                ):
+                    if "section" in card:
+                        st.session_state["ks_active_section"] = card["section"]
+                    else:
+                        st.session_state["ks_mode"] = card["mode"]
+                    st.rerun()
+
+# Keep the active tool visible and changeable in the main workspace.
+st.caption("Choose what KindSpace should help with:")
+selected_mode = st.selectbox(
+    "AI tool",
+    TASKS,
+    key="ks_mode",
+    label_visibility="collapsed",
+)
 
 # Display the conversation, like a familiar AI chat workspace.
 for message in conversation["messages"]:
