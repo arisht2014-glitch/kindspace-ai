@@ -5,6 +5,7 @@ Progress is session-local and stores only lesson IDs, attempts, and scores.
 from datetime import datetime
 
 import streamlit as st
+from modules.dashboard import record_activity
 
 LESSONS = [
     {
@@ -256,6 +257,10 @@ def _record_progress(lesson_id, title, result, progress_key):
         "completed": True,
         "updated_at": datetime.now().astimezone().isoformat(timespec="seconds"),
     }
+    record_activity(
+        feature=f"Digital Citizenship Academy: {title}",
+        score=result["score"],
+    )
     events = st.session_state.setdefault("ks_learning_events", [])
     events.append({
         "lesson_id": lesson_id,
