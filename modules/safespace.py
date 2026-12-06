@@ -55,11 +55,12 @@ def render_safespace_dashboard():
         if str(item.get("risk", "")).lower() == "high"
     )
 
-    m1, m2, m3, m4 = st.columns(4)
-    m1.metric("Safety & learning checks", len(activities))
+    m1, m2, m3, m4, m5 = st.columns(5)
+    m1.metric("Total activities", len(activities))
     m2.metric("Cyberbullying checks", cyber_checks)
-    m3.metric("Emotional awareness checks", emotion_checks)
-    m4.metric("High-priority flags", high_flags)
+    m3.metric("Emotional check-ins", emotion_checks)
+    m4.metric("Message tone checks", message_checks)
+    m5.metric("High-priority flags", high_flags)
 
     st.divider()
     st.subheader("📚 Digital Citizenship Academy progress")
@@ -69,11 +70,12 @@ def render_safespace_dashboard():
     p3.metric("Average quiz score", f"{average_score}%" if average_score is not None else "—")
     st.progress(min(completed_lessons / total_lessons, 1.0) if total_lessons else 0)
 
-    if lesson_progress:
+    all_progress = list(lesson_progress.items()) + list(generated_progress.items())
+    if all_progress:
         rows = []
-        for lesson_id, item in lesson_progress.items():
+        for progress_id, item in all_progress:
             rows.append({
-                "Learning module": item.get("title", lesson_id),
+                "Learning module": item.get("title", progress_id),
                 "Attempts": item.get("attempts", 0),
                 "Latest score": f'{item.get("last_score", 0)}%',
                 "Best score": f'{item.get("best_score", 0)}%',
