@@ -5,11 +5,12 @@ import time
 from pathlib import Path
 from PIL import Image
 import streamlit as st
+from modules.dashboard import render_dashboard, record_activity
 from google import genai
 from google.genai import types
 
 # --- PAGE CONFIG ---
-st.set_page_config(page_title="KindSpace AI", page_icon="💛", layout="centered")
+st.set_page_config(page_title="KindSpace AI", page_icon="💛", layout="wide")
 
 # --- MODEL & API SETUP ---
 MODEL_ID = "gemini-3.5-flash-lite"  # Fast, multimodal, and cost-effective
@@ -73,6 +74,12 @@ if "user_input" not in st.session_state:
     st.session_state.user_input = ""
 if "story_state" not in st.session_state:
     st.session_state.story_state = None
+
+# --- APP NAVIGATION ---
+page = st.sidebar.radio("Navigate", ["🏠 Home", "📊 Dashboard"], label_visibility="collapsed")
+if page == "📊 Dashboard":
+    render_dashboard()
+    st.stop()
 
 # --- HEADER & SAFETY BANNER ---
 st.title("💛 A little more kindness. A little more safety.")
@@ -151,6 +158,8 @@ def call_gemini(prompt: str, image=None, json_mode=False):
 
 # --- MAIN EXECUTION ---
 if submit:
+    risk_value = None
+    score_value = None
     if not user_text.strip() and not uploaded_image:
         st.warning("Please enter a message or upload an image first.")
         st.stop()
@@ -199,6 +208,8 @@ if submit:
             """
             raw = call_gemini(prompt, json_mode=True)
             data = json.loads(raw)
+            risk_value = data.get("risk_level")
+            score_value = max(0, min(100, int(data.get("kindness_score", 0))))
 
             st.subheader("🌱 KindSpace Safety Dashboard")
             m1, m2, m3 = st.columns(3)
@@ -283,6 +294,7 @@ if submit:
             st.markdown(analysis)
 
     elapsed = time.time() - start_time
+    record_activity(mode, risk=risk_value, score=score_value, redactions=redacted, duration=elapsed)
     st.caption(f"⏱️ Response time: {elapsed:.2f}s | 📚 Local knowledge matches used: {len(kb_matches)}")
 
 # --- INTERACTIVE STORY STEP 2 (OUTSIDE SUBMIT SO BUTTONS PERSIST) ---
