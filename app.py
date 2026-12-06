@@ -623,6 +623,22 @@ if active_section == "Home":
           .stApp:has(.aurora-home) [data-testid="stSidebar"] [data-testid="stRadio"] label p {
             color: #f3f7ff !important;
           }
+          /* Keep sidebar buttons readable when the browser itself is in light mode. */
+          .stApp:has(.aurora-home) [data-testid="stSidebar"] [data-testid="stButton"] button:not([kind="primary"]) {
+            background: rgba(255, 255, 255, .08) !important;
+            color: #f3f7ff !important;
+            border: 1px solid rgba(230, 245, 255, .38) !important;
+          }
+          .stApp:has(.aurora-home) [data-testid="stSidebar"] [data-testid="stButton"] button[kind="primary"] {
+            background: #c9344a !important;
+            background-color: #c9344a !important;
+            color: #ffffff !important;
+            border: 1px solid #c9344a !important;
+          }
+          .stApp:has(.aurora-home) [data-testid="stSidebar"] [data-testid="stButton"] button[kind="primary"] *,
+          .stApp:has(.aurora-home) [data-testid="stSidebar"] [data-testid="stButton"] button:not([kind="primary"]) * {
+            color: inherit !important;
+          }
           .aurora-home {
             position: fixed; isolation: isolate; overflow: hidden;
             inset: 0; width: 100vw; height: 100vh; min-height: 100vh;
