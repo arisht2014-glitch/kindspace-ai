@@ -556,11 +556,26 @@ if active_section == "Home":
     st.markdown(
         """
         <style>
+          /* On the Home section only, let the aurora cover the entire browser viewport. */
+          .stApp:has(.aurora-home),
+          .stApp:has(.aurora-home) [data-testid="stAppViewContainer"],
+          .stApp:has(.aurora-home) [data-testid="stMain"] {
+            background: #020817 !important;
+          }
+          .stApp:has(.aurora-home) [data-testid="stMain"] .block-container {
+            max-width: none !important; padding: 0 !important; margin: 0 !important;
+          }
+          .stApp:has(.aurora-home) [data-testid="stSidebar"] {
+            background: rgba(2, 8, 23, .58);
+            backdrop-filter: blur(18px);
+          }
           .aurora-home {
-            position: relative; isolation: isolate; overflow: hidden;
-            min-height: 78vh; margin: .2rem 0 1rem; padding: clamp(3rem, 8vw, 7rem) 1.5rem;
-            border-radius: 28px; display: flex; flex-direction: column;
+            position: fixed; isolation: isolate; overflow: hidden;
+            inset: 0; width: 100vw; height: 100vh; min-height: 100vh;
+            margin: 0; padding: clamp(3rem, 8vw, 7rem) 1.5rem;
+            border-radius: 0; display: flex; flex-direction: column;
             align-items: center; justify-content: center; text-align: center; color: white;
+            z-index: 0;
             background:
               radial-gradient(ellipse at 15% 78%, rgba(0,255,190,.55), transparent 38%),
               radial-gradient(ellipse at 83% 20%, rgba(125,75,255,.55), transparent 40%),
