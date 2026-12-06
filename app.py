@@ -453,16 +453,72 @@ st.session_state.setdefault("ks_mode", TASKS[0])
 st.session_state.setdefault("ks_pending_prompt", None)
 
 # ---------------------------------------------------------------------
-# KindSpace feature navigation
+# ChatGPT-style sidebar: New chat first, then recent history
 # ---------------------------------------------------------------------
+initialise_conversations()
+if not st.session_state.get("ks_active_conversation"):
+    new_conversation()
+st.session_state.setdefault("ks_active_section", "Chat")
+st.session_state.setdefault("ks_mode", TASKS[0])
+st.session_state.setdefault("ks_pending_prompt", None)
+
 with st.sidebar:
-    st.markdown("### Explore KindSpace")
+    st.markdown("## 💛 KindSpace")
+    st.caption("A little more kindness. A little more safety.")
+
+    # Keep New chat as the first primary action in the sidebar.
+    if st.button("＋  New chat", type="primary", use_container_width=True):
+        st.session_state["ks_active_section"] = "Chat"
+        new_conversation()
+        st.rerun()
+
+    st.divider()
+    st.markdown("**Recent chats**")
+    conversations = list_conversations()
+    active_id = st.session_state.get("ks_active_conversation")
+
+    if not conversations:
+        st.caption("Your conversations will appear here.")
+    for item in conversations:
+        label = item.get("title", "New chat")
+        if item["id"] == active_id:
+            label = "● " + label
+        row_left, row_right = st.columns([0.85, 0.15], gap="small")
+        with row_left:
+            if st.button(
+                label,
+                key=f"open_chat_{item['id']}",
+                use_container_width=True,
+                help=item.get("updated_at", ""),
+            ):
+                st.session_state["ks_active_section"] = "Chat"
+                select_conversation(item["id"])
+                st.rerun()
+        with row_right:
+            if st.button("⋯", key=f"delete_chat_{item['id']}", help="Delete this conversation"):
+                delete_conversation(item["id"])
+                st.rerun()
+
+    with st.expander("History settings"):
+        st.caption("Chat history is currently held in this active session. Sign-in does not yet make it permanent.")
+        if st.button("Clear all conversations", use_container_width=True):
+            clear_conversations()
+            st.rerun()
+
+    st.divider()
+    st.markdown("**Explore KindSpace**")
     active_section = st.radio(
         "Choose a workspace",
         ["Chat", "Digital Citizenship Academy", "SafeSpace Dashboard"],
         key="ks_active_section",
         label_visibility="collapsed",
     )
+
+    st.divider()
+    display_name = user_identity.get("name") or user_identity.get("email") or "Signed-in user"
+    st.caption(f"Signed in as **{display_name}**")
+    if st.button("Log out", use_container_width=True):
+        st.logout()
 
 if active_section == "Digital Citizenship Academy":
     render_academy(generate_academy_quiz)
@@ -472,64 +528,7 @@ if active_section == "SafeSpace Dashboard":
     render_safespace_dashboard()
     st.stop()
 
-# ---------------------------------------------------------------------
-# ChatGPT-style sidebar
-# ---------------------------------------------------------------------
-with st.sidebar:
-    st.markdown("## 💛 KindSpace")
-    st.caption("A little more kindness. A little more safety.")
-
-    if st.button("＋  New chat", type="primary", use_container_width=True):
-        new_conversation()
-        st.rerun()
-
-    st.divider()
-    st.markdown("**Choose a mode**")
-    selected_mode = st.selectbox(
-        "What should KindSpace help with?",
-        TASKS,
-        key="ks_mode",
-        label_visibility="collapsed",
-    )
-
-    st.divider()
-    st.markdown("**Recent conversations**")
-    conversations = list_conversations()
-    active_id = st.session_state.get("ks_active_conversation")
-
-    if not conversations:
-        st.caption("Your chats will appear here.")
-    for item in conversations:
-        label = item.get("title", "New chat")
-        if item["id"] == active_id:
-            label = "● " + label
-        else:
-            label = "　" + label
-
-        row_left, row_right = st.columns([0.84, 0.16], gap="small")
-        with row_left:
-            if st.button(
-                label,
-                key=f"open_chat_{item['id']}",
-                use_container_width=True,
-                help=item.get("updated_at", ""),
-            ):
-                select_conversation(item["id"])
-                st.rerun()
-        with row_right:
-            if st.button("⋯", key=f"delete_chat_{item['id']}", help="Delete this conversation"):
-                delete_conversation(item["id"])
-                st.rerun()
-
-    with st.expander("History settings"):
-        st.caption("Conversations are held in this active browser session only.")
-        if st.button("Clear all conversations", use_container_width=True):
-            clear_conversations()
-            st.rerun()
-
-    st.divider()
-    st.caption("🛡️ Privacy Shield redacts detected emails, phone numbers and @usernames before saving a message in this session.")
-    st.caption("KindSpace is an educational helper, not a counsellor or emergency service.")
+selected_mode = st.session_state.get("ks_mode", TASKS[0])
 
 # ---------------------------------------------------------------------
 # Main conversation pane
