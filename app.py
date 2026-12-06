@@ -34,12 +34,17 @@ MODEL_ID = "gemini-3.5-flash-lite"
 VOICE_MODEL_ID = os.getenv("GEMINI_TRANSCRIPTION_MODEL", MODEL_ID)
 MAX_INLINE_AUDIO_BYTES = 14 * 1024 * 1024  # Leave room below Gemini's 20 MB inline request limit.
 
-api_key = st.secrets.get("GEMINI_API_KEY") or os.getenv("GEMINI_API_KEY")
-if not api_key:
-    st.error("Missing GEMINI_API_KEY. Add it to Streamlit Secrets or environment variables.")
-    st.stop()
+@st.cache_resource
+def _cached_gemini_client(api_key):
+    """Create one reusable Gemini client, only when an AI feature is first used."""
+    return genai.Client(api_key=api_key)
 
-client = genai.Client(api_key=api_key)
+
+def get_gemini_client():
+    api_key = st.secrets.get("GEMINI_API_KEY") or os.getenv("GEMINI_API_KEY")
+    if not api_key:
+        raise RuntimeError("Missing GEMINI_API_KEY. Add it to Streamlit Secrets.")
+    return _cached_gemini_client(api_key)
 
 TASKS = [
     "Ask KindSpace anything",
@@ -144,7 +149,7 @@ def call_gemini(prompt, image_file=None, json_mode=False):
         temperature=0.5,
         response_mime_type="application/json" if json_mode else "text/plain",
     )
-    response = client.models.generate_content(
+    response = get_gemini_client().models.generate_content(
         model=MODEL_ID,
         contents=contents,
         config=config,
@@ -171,7 +176,7 @@ def transcribe_voice_recording(audio_recording):
         raise ValueError("This recording is too large. Please record a shorter message.")
 
     mime_type = getattr(audio_recording, "type", None) or "audio/wav"
-    interaction = client.interactions.create(
+    interaction = get_gemini_client().interactions.create(
         model=VOICE_MODEL_ID,
         store=False,
         input=[
@@ -420,12 +425,6 @@ def build_ai_response(task, clean_text, image_file, conversation, kb_context):
 # ---------------------------------------------------------------------
 # Session state
 # ---------------------------------------------------------------------
-initialise_conversations()
-if not st.session_state.get("ks_active_conversation"):
-    new_conversation()
-st.session_state.setdefault("ks_mode", TASKS[0])
-st.session_state.setdefault("ks_pending_prompt", None)
-
 # ---------------------------------------------------------------------
 # ChatGPT-style sidebar: New chat first, then recent history
 # ---------------------------------------------------------------------
