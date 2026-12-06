@@ -612,7 +612,14 @@ if active_section == "Home":
               radial-gradient(1px 1px at 54% 44%, white 80%, transparent),
               radial-gradient(1px 1px at 42% 12%, white 80%, transparent);
           }
-          .aurora-home-content { max-width: 820px; position: relative; z-index: 2; }
+          .aurora-home-content {
+            max-width: 820px; width: 100%; position: relative; z-index: 2;
+            margin: auto; text-align: center; display: flex;
+            flex-direction: column; align-items: center; justify-content: center;
+          }
+          .aurora-home-eyebrow, .aurora-home h1, .aurora-home p, .aurora-home-tags {
+            text-align: center; margin-left: auto; margin-right: auto;
+          }
           .aurora-home-eyebrow { color: #b7ffed; text-transform: uppercase; letter-spacing: .24em; font-size: .76rem; font-weight: 700; }
           .aurora-home h1 {
             color: #fff; font-size: clamp(3.1rem, 8vw, 6.4rem); line-height: 1;
