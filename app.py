@@ -750,11 +750,6 @@ if active_section == "About Us":
         "people to use fictional examples and avoid sharing names, contact details, school "
         "information, passwords or other private details."
     )
-    st.warning(
-        "Aurelora is a learning prototype, not a counselling, emergency, moderation or "
-        "safeguarding service. AI can make mistakes. If something serious or unsafe is happening, "
-        "please speak to a trusted adult. If someone is in immediate danger, contact local emergency services."
-    )
     st.caption("Made to encourage empathy, digital awareness and safer online choices. 💛")
     st.stop()
 
@@ -768,11 +763,6 @@ st.markdown('<h1 style="text-align:center;">💛 Aurelora AI</h1>', unsafe_allow
 st.markdown(
     '<p class="ks-subtitle">Your safe space to ask, reflect, and choose kinder next steps.</p>',
     unsafe_allow_html=True,
-)
-
-st.info(
-    "Safety reminder: use fictional examples. Do not share real names, school names, addresses, "
-    "passwords, or other identifying details. For immediate danger, tell a trusted adult."
 )
 
 if not conversation["messages"]:
