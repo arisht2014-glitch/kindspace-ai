@@ -426,6 +426,26 @@ st.session_state.setdefault("ks_mode", TASKS[0])
 st.session_state.setdefault("ks_pending_prompt", None)
 
 # ---------------------------------------------------------------------
+# KindSpace feature navigation
+# ---------------------------------------------------------------------
+with st.sidebar:
+    st.markdown("### Explore KindSpace")
+    active_section = st.radio(
+        "Choose a workspace",
+        ["Chat", "Digital Citizenship Academy", "SafeSpace Dashboard"],
+        key="ks_active_section",
+        label_visibility="collapsed",
+    )
+
+if active_section == "Digital Citizenship Academy":
+    render_academy(generate_academy_quiz)
+    st.stop()
+
+if active_section == "SafeSpace Dashboard":
+    render_safespace_dashboard()
+    st.stop()
+
+# ---------------------------------------------------------------------
 # ChatGPT-style sidebar
 # ---------------------------------------------------------------------
 with st.sidebar:
