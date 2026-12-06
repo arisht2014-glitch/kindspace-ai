@@ -462,6 +462,11 @@ st.session_state.setdefault("ks_active_section", "Chat")
 st.session_state.setdefault("ks_mode", TASKS[0])
 st.session_state.setdefault("ks_pending_prompt", None)
 
+# Apply landing-card navigation before the keyed sidebar radio is instantiated.
+pending_section = st.session_state.pop("ks_pending_section", None)
+if pending_section in {"Chat", "Digital Citizenship Academy", "SafeSpace Dashboard"}:
+    st.session_state["ks_active_section"] = pending_section
+
 with st.sidebar:
     st.markdown("## 💛 KindSpace")
     st.caption("A little more kindness. A little more safety.")
@@ -612,7 +617,7 @@ if not conversation["messages"]:
                     use_container_width=True,
                 ):
                     if "section" in card:
-                        st.session_state["ks_active_section"] = card["section"]
+                        st.session_state["ks_pending_section"] = card["section"]
                     else:
                         st.session_state["ks_mode"] = card["mode"]
                     st.rerun()
