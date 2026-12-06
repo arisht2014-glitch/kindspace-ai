@@ -1,27 +1,380 @@
 [
   {
     "topic": "Gaming Toxicity",
-    "keywords": ["noob", "trash", "uninstall", "game", "loser", "quit"],
-    "guidance": "Competitive games can get heated. Remind the user to mute toxic players, take a breather, and focus on teamwork rather than insults."
+    "category": "Cyberbullying & online conduct",
+    "keywords": [
+      "noob",
+      "trash",
+      "uninstall",
+      "game chat",
+      "loser",
+      "quit",
+      "gaming insult",
+      "toxic player"
+    ],
+    "guidance": "Competitive games can become tense. Do not retaliate or organise pile-ons. Use mute or block tools, step away if upset, and report content that violates platform rules. If targeting is repeated, threatening, discriminatory, or upsetting, preserve relevant evidence when safe and tell a trusted adult or appropriate support person.",
+    "audience": [
+      "students",
+      "parents",
+      "educators",
+      "adults"
+    ]
+  },
+  {
+    "topic": "Cyberbullying Patterns",
+    "category": "Cyberbullying & online conduct",
+    "keywords": [
+      "cyberbullying",
+      "bullying online",
+      "repeated messages",
+      "targeted harassment",
+      "threatening messages",
+      "humiliating posts",
+      "pile on",
+      "online abuse"
+    ],
+    "guidance": "Assess context rather than labelling one event automatically. Consider repetition, targeting, power imbalance, intent where evidence exists, impact, and whether the person can safely stop the interaction. A single serious threat or disclosure still needs timely support. Prioritise safety, preserve relevant evidence if safe, use platform reporting tools, and involve a trusted adult or appropriate support service.",
+    "audience": [
+      "students",
+      "parents",
+      "educators",
+      "adults"
+    ]
   },
   {
     "topic": "Group Chat Exclusion",
-    "keywords": ["ignored", "left out", "group chat", "nobody likes", "excluded", "kicked"],
-    "guidance": "Being left out hurts. Validate feelings, suggest checking in privately with one trusted friend, and remind them that online groups don't define their worth."
+    "category": "Relationships & emotional awareness",
+    "keywords": [
+      "ignored",
+      "left out",
+      "group chat",
+      "nobody likes",
+      "excluded",
+      "kicked",
+      "not invited",
+      "left on read"
+    ],
+    "guidance": "Being left out can feel painful, but a missed reply or one group chat does not establish another person's intention. Acknowledge the feeling, consider other possible explanations, and if it feels safe, check in privately with one trusted person. Repeated targeted exclusion or humiliation may need support from a trusted adult, manager, or moderator depending on context.",
+    "audience": [
+      "students",
+      "parents",
+      "educators",
+      "adults"
+    ]
+  },
+  {
+    "topic": "Emotional Awareness Online",
+    "category": "Emotional awareness",
+    "keywords": [
+      "angry",
+      "upset",
+      "sad",
+      "worried",
+      "anxious",
+      "embarrassed",
+      "lonely",
+      "frustrated",
+      "overwhelmed",
+      "jealous",
+      "emotion",
+      "feelings"
+    ],
+    "guidance": "Help the person notice and name a possible feeling without diagnosing them or claiming certainty. Separate observable events from assumptions about other people's intentions. Offer a short pause, breathing, stepping away from the screen, writing a draft without sending it, or speaking with a trusted person. If distress is intense, persistent, or affects safety or daily life, encourage appropriate human support.",
+    "audience": [
+      "students",
+      "parents",
+      "educators",
+      "adults"
+    ]
   },
   {
     "topic": "Misinformation & Rumors",
-    "keywords": ["forward", "rumor", "fake", "secret", "viral", "share this", "gossip"],
-    "guidance": "Encourage pausing before forwarding. Teach the SIFT check: Stop, Investigate the source, Find better coverage, and don't spread unverified rumors about classmates."
+    "category": "Media and information literacy",
+    "keywords": [
+      "forward",
+      "rumor",
+      "rumour",
+      "fake",
+      "secret",
+      "viral",
+      "share this",
+      "gossip",
+      "unverified claim",
+      "fact check"
+    ],
+    "guidance": "Pause before sharing. Find the original source, check who created the content and when, and look for independent reliable sources that corroborate the same specific claim. A high number of likes or forwards is not evidence. If a claim cannot be verified, say so and avoid amplifying it, especially when it targets a private individual.",
+    "audience": [
+      "students",
+      "parents",
+      "educators",
+      "adults"
+    ]
   },
   {
-    "topic": "Cyberbullying & Name-Calling",
-    "keywords": ["ugly", "stupid", "hate", "bully", "dumb", "weirdo", "shut up"],
-    "guidance": "Never retaliate with more insults. Advise taking a screenshot as evidence, blocking/reporting the account, and telling a parent or teacher."
+    "topic": "Privacy and Personal Information",
+    "category": "Privacy and security",
+    "keywords": [
+      "address",
+      "phone number",
+      "email",
+      "personal details",
+      "location",
+      "school name",
+      "private information",
+      "doxxing",
+      "data privacy"
+    ],
+    "guidance": "Avoid sharing addresses, contact details, live location, school identifiers, passwords, financial details, private documents, or another person's personal information. Review audience and privacy settings. If personal information is exposed, do not engage with harassers; preserve evidence when safe, use platform reporting tools, change exposed credentials if needed, and seek trusted help.",
+    "audience": [
+      "students",
+      "parents",
+      "educators",
+      "adults"
+    ]
   },
   {
-    "topic": "Bystander & Animal/Peer Kindness",
-    "keywords": ["hit", "hurt", "dog", "animal", "fight", "teasing", "laughing"],
-    "guidance": "Safety comes first—never intervene physically alone. Encourage being an upstander by getting a trusted adult, teacher, or building manager involved immediately."
+    "topic": "Passwords and Account Security",
+    "category": "Privacy and security",
+    "keywords": [
+      "password",
+      "one time password",
+      "otp",
+      "verification code",
+      "two factor",
+      "multi factor",
+      "hacked account",
+      "account security",
+      "phishing"
+    ],
+    "guidance": "Use unique, long passwords for important accounts and a reputable password manager where appropriate. Enable multi-factor authentication. Never share one-time passwords or login codes. Access services through their official app or typed web address rather than an unexpected message link. If an account may be compromised, use the provider's official recovery process.",
+    "audience": [
+      "students",
+      "parents",
+      "educators",
+      "adults"
+    ]
+  },
+  {
+    "topic": "Digital Footprint and Consent",
+    "category": "Digital citizenship",
+    "keywords": [
+      "digital footprint",
+      "post a photo",
+      "sharing photo",
+      "private message",
+      "consent",
+      "permission to post",
+      "screenshot",
+      "forwarding image"
+    ],
+    "guidance": "Posts, comments, images, and shared messages can be copied or saved. Ask before posting someone else's image, recording, or private message. Consider the audience, possible impact, and whether the content is appropriate to share. Do not redistribute intimate, humiliating, or non-consensual material; seek trusted and platform support.",
+    "audience": [
+      "students",
+      "parents",
+      "educators",
+      "adults"
+    ]
+  },
+  {
+    "topic": "Bystander and Upstander Support",
+    "category": "Cyberbullying & online conduct",
+    "keywords": [
+      "bystander",
+      "upstander",
+      "witness bullying",
+      "someone being teased",
+      "watching harassment",
+      "defend a friend",
+      "help a victim"
+    ],
+    "guidance": "Do not join in, react to amplify humiliating content, or confront someone if doing so could create danger. Support the affected person privately, report harmful content through the platform, preserve evidence when safe, and involve an appropriate trusted adult, educator, moderator, or responsible authority.",
+    "audience": [
+      "students",
+      "parents",
+      "educators",
+      "adults"
+    ]
+  },
+  {
+    "topic": "Reporting and Evidence",
+    "category": "Safety and support",
+    "keywords": [
+      "report abuse",
+      "block someone",
+      "save evidence",
+      "screenshot threats",
+      "harassment report",
+      "platform report",
+      "evidence"
+    ],
+    "guidance": "When safe, keep relevant evidence such as dates, URLs, and screenshots without resharing harmful content. Use the platform's official reporting and blocking tools. Do not investigate, retaliate, or confront a person who may be dangerous. For threats, exploitation, or immediate danger, seek help from a trusted adult or appropriate local service promptly.",
+    "audience": [
+      "students",
+      "parents",
+      "educators",
+      "adults"
+    ]
+  },
+  {
+    "topic": "Healthy Digital Habits",
+    "category": "Digital wellbeing",
+    "keywords": [
+      "screen time",
+      "doomscrolling",
+      "sleep",
+      "device distraction",
+      "social media pressure",
+      "online comparison",
+      "digital balance"
+    ],
+    "guidance": "Notice how online activity affects sleep, attention, relationships, and mood. Consider notification limits, planned breaks, device-free routines, and a balance of online and offline activities. Avoid presenting one screen-time number as suitable for every person; age, activity, accessibility, and individual needs matter.",
+    "audience": [
+      "students",
+      "parents",
+      "educators",
+      "adults"
+    ]
+  },
+  {
+    "topic": "Respectful Disagreement",
+    "category": "Digital citizenship",
+    "keywords": [
+      "argument",
+      "disagreement",
+      "debate",
+      "angry reply",
+      "insult",
+      "comment section",
+      "online conflict"
+    ],
+    "guidance": "Challenge ideas without attacking people. Ask clarifying questions, describe the impact of a statement, and use evidence where relevant. If the exchange becomes abusive or unsafe, disengage, mute or block, and seek support rather than escalating.",
+    "audience": [
+      "students",
+      "parents",
+      "educators",
+      "adults"
+    ]
+  },
+  {
+    "topic": "Online Grooming and Exploitation",
+    "category": "Safety and support",
+    "keywords": [
+      "grooming",
+      "secrecy",
+      "adult asking for photos",
+      "sexual exploitation",
+      "blackmail",
+      "sextortion",
+      "coercion",
+      "threatening to share images"
+    ],
+    "guidance": "Requests for secrecy, gifts tied to private contact, pressure to move to hidden channels, sexual requests, blackmail, or threats involving images can be serious warning signs. Do not blame the person targeted or ask them to share explicit material. Stop engaging if safe, preserve evidence without forwarding intimate content, and seek immediate help from a trusted adult and appropriate local child-protection or law-enforcement support. If there is immediate danger, contact local emergency services.",
+    "audience": [
+      "students",
+      "parents",
+      "educators",
+      "adults"
+    ]
+  },
+  {
+    "topic": "Threats and Immediate Safety",
+    "category": "Safety and support",
+    "keywords": [
+      "threat",
+      "going to hurt me",
+      "weapon threat",
+      "stalking",
+      "physical danger",
+      "blackmail threat",
+      "immediate danger"
+    ],
+    "guidance": "Take credible threats seriously. Do not confront the person or try to investigate alone. Move to a safer place if needed, tell a trusted adult or responsible authority, preserve relevant evidence if safe, and contact local emergency services when someone may be in immediate danger.",
+    "audience": [
+      "students",
+      "parents",
+      "educators",
+      "adults"
+    ]
+  },
+  {
+    "topic": "Deepfakes and Synthetic Media",
+    "category": "AI and media literacy",
+    "keywords": [
+      "deepfake",
+      "ai generated image",
+      "fake video",
+      "voice clone",
+      "synthetic media",
+      "edited photo",
+      "manipulated video"
+    ],
+    "guidance": "Do not assume a video, image, or voice recording is genuine based on appearance alone. Check the original source, date, context, and independent corroboration. Avoid forwarding humiliating or intimate synthetic media. If a person is targeted, preserve relevant links or context safely and seek platform and trusted-person support.",
+    "audience": [
+      "students",
+      "parents",
+      "educators",
+      "adults"
+    ]
+  },
+  {
+    "topic": "Responsible AI Use",
+    "category": "AI and media literacy",
+    "keywords": [
+      "artificial intelligence",
+      "generative ai",
+      "chatbot",
+      "ai hallucination",
+      "ai generated",
+      "responsible ai",
+      "ai privacy"
+    ],
+    "guidance": "Treat AI outputs as suggestions that may be incomplete or wrong. Verify important claims against reliable sources. Do not enter confidential, identifying, or sensitive personal information into tools unless an authorised privacy review confirms the service is appropriate. Be transparent when AI materially contributes to work and respect applicable school, workplace, and creator rules.",
+    "audience": [
+      "students",
+      "parents",
+      "educators",
+      "adults"
+    ]
+  },
+  {
+    "topic": "Copyright and Giving Credit",
+    "category": "Digital citizenship",
+    "keywords": [
+      "copyright",
+      "plagiarism",
+      "credit creator",
+      "reuse image",
+      "license",
+      "licence",
+      "copy work",
+      "attribution"
+    ],
+    "guidance": "Online material is not automatically free to reuse. Check the licence or permission terms, follow attribution requirements, and distinguish your own work from material created by others or by AI. When unsure, ask the rights holder or choose material with clear reuse permissions.",
+    "audience": [
+      "students",
+      "parents",
+      "educators",
+      "adults"
+    ]
+  },
+  {
+    "topic": "Emotional Support and Trusted Adults",
+    "category": "Emotional awareness",
+    "keywords": [
+      "need help",
+      "trusted adult",
+      "school counsellor",
+      "teacher support",
+      "parent help",
+      "feel unsafe",
+      "can't cope"
+    ],
+    "guidance": "It is okay to ask for support before a situation becomes an emergency. Encourage speaking with a trusted adult, counsellor, healthcare professional, or appropriate support service. If one person does not feel safe to approach, consider another trusted person. KindSpace is not a counselling or emergency service and cannot replace human support.",
+    "audience": [
+      "students",
+      "parents",
+      "educators",
+      "adults"
+    ]
   }
 ]
