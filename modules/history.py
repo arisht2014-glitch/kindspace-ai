@@ -67,9 +67,7 @@ def add_message(role, content, image_attached=False):
     conversation["updated_at"] = now.strftime("%d %b %Y, %I:%M %p")
     conversation["updated_sort"] = now.timestamp()
 
-    if conversation["title"] == "New chat" and role == "user":
-        clean_title = " ".join(str(content).split())
-        conversation["title"] = (clean_title[:42] + "…") if len(clean_title) > 42 else (clean_title or "New chat")
+    # The app generates a descriptive title after the assistant responds.
 
 
 def list_conversations():
