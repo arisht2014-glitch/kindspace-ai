@@ -9,12 +9,12 @@ KindSpace is a Streamlit learning prototype for digital citizenship and online w
 - **Create a kindness mini-story:** learn through a short, fictional story.
 - **Voice dictation:** record a short message, transcribe it with Gemini, review or edit the transcript, and then send it to KindSpace.
 
-Voice dictation uses Streamlit's microphone input and the Gemini Interactions API. The browser asks for microphone permission. Audio is sent to Gemini only when the user selects **Transcribe voice**. The transcript is shown for review and editing before it is sent as a chat message. The app requests `store=False` for the transcription interaction and does not add the raw audio recording to chat history. Transcript text then passes through the app's existing email, phone-number, and @username redaction before it is added to the conversation. This redaction does not detect every identifier, so do not speak real names, school names, addresses, passwords, or other sensitive information. The `store=False` option requests that the interaction not be stored as an Interactions resource; it does not override Google's terms or guarantee that no service logs exist. Audio and transcript processing remains subject to Google's current Gemini API terms and data-use policies.
+Voice dictation is built directly into the chat composer using Streamlit's microphone icon (`st.chat_input(accept_audio=True)`) and the Gemini Interactions API. The browser asks for microphone permission. Users record from the microphone icon; the app transcribes the recording and places the transcript directly into the same message box for review and editing. The transcript is not sent as a chat message until the user presses Send. The app requests `store=False` for the transcription interaction and does not add the raw audio recording to chat history. Transcript text then passes through the app's existing email, phone-number, and @username redaction before it is added to the conversation. This redaction does not detect every identifier, so do not speak real names, school names, addresses, passwords, or other sensitive information. The `store=False` option requests that the interaction not be stored as an Interactions resource; it does not override Google's terms or guarantee that no service logs exist. Audio and transcript processing remains subject to Google's current Gemini API terms and data-use policies.
 
 The application does not create student accounts or persist chat history. The existing eight-request per-session demo limit remains in place.
 
 ## Technology
-- Python and Streamlit (1.41.0 or later for `st.audio_input`)
+- Python and Streamlit (1.52.0 or later for audio-enabled `st.chat_input`)
 - Gemini Developer API using Google's google-genai SDK (2.3.0 or later for the Interactions API)
 - GitHub and Streamlit Community Cloud
 
