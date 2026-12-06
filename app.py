@@ -628,11 +628,6 @@ if active_section == "Home":
         """,
         unsafe_allow_html=True,
     )
-    _, home_button_col, _ = st.columns([1, 1.2, 1])
-    with home_button_col:
-        if st.button("✨  Enter Aurelora", type="primary", use_container_width=True):
-            st.session_state["ks_active_section"] = "Chat"
-            st.rerun()
     st.stop()
 
 if active_section == "Digital Citizenship Academy":
