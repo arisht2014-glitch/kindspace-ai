@@ -269,10 +269,10 @@ def _render_video_maker(
 
     if story_mode:
         st.markdown("# 🎭 Aurelora Story Video Maker")
-        st.write("Explain a concept through a detailed, easy-to-follow story with spoken narration.")
+        st.write("Explain a concept through a detailed story with AI-made cartoon illustrations and spoken narration.")
         st.info(
-            "Aurelora will turn your concept into a connected story with characters, a challenge, "
-            "a turning point, a resolution and a clear lesson — within your selected 30–60 seconds."
+            "Aurelora creates polished cartoon-style story artwork with consistent characters, "
+            "then adds gentle camera movement, scene transitions and voice narration — all within 30–60 seconds."
         )
         chat_placeholder = "Tell Aurelora which concept you want explained as a story…"
     else:
@@ -391,7 +391,7 @@ def _render_video_maker(
                 if story_mode:
                     reply = (
                         f"I have created a {duration}-second story that explains your concept. "
-                        "Review the characters, scenes and narration below, then approve it to create the narrated story video."
+                        "Review the AI-generated cartoon illustrations, characters, scenes and narration below, then approve the narrated story video."
                     )
                 else:
                     reply = (
@@ -447,7 +447,7 @@ def _render_video_maker(
             if story_mode:
                 illustration_list = st.session_state.get(state_key("illustrations"), []) or []
                 if index < len(illustration_list):
-                    st.image(illustration_list[index], caption=f"AI-generated cartoon illustration · Scene {index + 1}", use_container_width=True)
+                    st.image(illustration_list[index], caption=f"AI-generated cartoon artwork · Scene {index + 1}", use_container_width=True)
             heading = st.text_input(
                 "Scene heading",
                 value=scene["heading"],
@@ -559,7 +559,7 @@ def _render_video_maker(
             type="primary",
         )
         st.caption(
-            "Your 16:9 story video includes moving 2D characters, animated actions, spoken narration and on-screen captions."
+            "Your 16:9 story video uses AI-generated cartoon illustrations, consistent character styling, animated camera movement, scene transitions, spoken narration and captions."
             if story_mode
             else "Your 16:9 video includes spoken narration and on-screen captions. "
                  "The voice is generated from the narration you reviewed above."
