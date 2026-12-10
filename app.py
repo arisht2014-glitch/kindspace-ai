@@ -925,7 +925,7 @@ if active_section == "About Us":
         st.markdown("### 🎬 Video Maker")
         st.write("Create short educational videos from a topic, review the script and approve before rendering.")
         st.markdown("### 🎭 Story Video Maker")
-        st.write("Explain concepts through short narrated stories with characters, a problem, a solution and a takeaway.")
+        st.write("Create AI-illustrated cartoon stories with consistent characters, animated camera movement, spoken narration and a clear lesson.")
         st.markdown("### 💬 Ask Aurelora")
         st.write("Ask questions about empathy, privacy, misinformation and responsible technology use.")
 
@@ -1006,7 +1006,7 @@ if not conversation["messages"]:
         },
         {
             "title": "🎭 Story Video Maker",
-            "description": "Explain a concept through a character-led story with a challenge, a turning point and a clear takeaway.",
+            "description": "Explain a concept through AI-made cartoon illustrations, a connected story and spoken narration.",
             "mode": "Story Video Maker",
         },
         {
