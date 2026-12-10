@@ -498,6 +498,10 @@ st.session_state.setdefault("ks_mode", TASKS[0])
 record_session_start()
 st.session_state.setdefault("ks_pending_prompt", None)
 
+# Video Maker now opens from the AI tool dropdown, not the workspace navigation.
+if st.session_state.get("ks_active_section") == "Video Maker":
+    st.session_state["ks_active_section"] = "Home"
+
 # ---------------------------------------------------------------------
 # ChatGPT-style sidebar: New chat first, then recent history
 # ---------------------------------------------------------------------
@@ -510,7 +514,7 @@ st.session_state.setdefault("ks_pending_prompt", None)
 
 # Apply landing-card navigation before the keyed sidebar radio is instantiated.
 pending_section = st.session_state.pop("ks_pending_section", None)
-if pending_section in {"Home", "Chat", "Digital Citizenship Academy", "SafeSpace Dashboard", "Video Maker"}:
+if pending_section in {"Home", "Chat", "Digital Citizenship Academy", "SafeSpace Dashboard"}:
     st.session_state["ks_active_section"] = pending_section
 
 with st.sidebar:
@@ -527,7 +531,7 @@ with st.sidebar:
     st.markdown("**Explore Aurelora**")
     active_section = st.radio(
         "Choose a workspace",
-        ["Home", "Chat", "Digital Citizenship Academy", "SafeSpace Dashboard", "Video Maker", "About Us"],
+        ["Home", "Chat", "Digital Citizenship Academy", "SafeSpace Dashboard", "About Us"],
         key="ks_active_section",
         label_visibility="collapsed",
     )
@@ -726,10 +730,6 @@ if active_section == "Home":
     )
     st.stop()
 
-if active_section == "Video Maker":
-    render_video_maker(call_gemini, parse_json_response)
-    st.stop()
-
 if active_section == "Digital Citizenship Academy":
     render_academy(generate_academy_quiz)
     st.stop()
@@ -849,7 +849,7 @@ if not conversation["messages"]:
         {
             "title": "🎬 Video Maker",
             "description": "Turn a topic into a 30–60 second educational video, review the script, and approve before rendering.",
-            "section": "Video Maker",
+            "mode": "Video Maker",
         },
         {
             "title": "✨ Rewrite with kindness",
