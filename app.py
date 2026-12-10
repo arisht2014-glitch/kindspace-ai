@@ -12,7 +12,7 @@ from google.genai import types
 
 from modules.dashboard import record_activity, record_session_start
 from modules.academy import render_academy, validate_generated_quiz
-from modules.video_maker import render_video_maker
+from modules.video_maker import render_video_maker, render_story_video_maker
 from modules.safespace import render_safespace_dashboard
 from modules.history import (
     add_message,
@@ -53,6 +53,7 @@ TASKS = [
     "Create an interactive kindness story",
     "Check a screenshot or meme (Image AI)",
     "Video Maker",
+    "Story Video Maker",
 ]
 DISTRESS_KEYWORDS = [
     "want to die", "kill myself", "hurt myself", "suicide",
@@ -819,6 +820,8 @@ if active_section == "About Us":
         st.write("View session-based learning activity and safety trends in the app.")
         st.markdown("### 🎬 Video Maker")
         st.write("Create short educational videos from a topic, review the script and approve before rendering.")
+        st.markdown("### 🎭 Story Video Maker")
+        st.write("Explain concepts through short narrated stories with characters, a problem, a solution and a takeaway.")
         st.markdown("### 💬 Ask Aurelora")
         st.write("Ask questions about empathy, privacy, misinformation and responsible technology use.")
 
@@ -898,6 +901,11 @@ if not conversation["messages"]:
             "mode": "Video Maker",
         },
         {
+            "title": "🎭 Story Video Maker",
+            "description": "Explain a concept through a character-led story with a challenge, a turning point and a clear takeaway.",
+            "mode": "Story Video Maker",
+        },
+        {
             "title": "✨ Rewrite with kindness",
             "description": "Turn a difficult message into respectful, clear and constructive language.",
             "mode": "Rewrite it kindly",
@@ -945,6 +953,11 @@ selected_mode = st.selectbox(
     key="ks_mode",
     label_visibility="collapsed",
 )
+
+# Story Video Maker is a separate story-led mode with its own saved draft and chat.
+if selected_mode == "Story Video Maker":
+    render_story_video_maker(call_gemini, parse_json_response, generate_video_voice_audio, transcribe_voice_recording)
+    st.stop()
 
 # Selecting Video Maker opens its dedicated workspace instead of sending
 # the topic through the ordinary chat-response pipeline.
