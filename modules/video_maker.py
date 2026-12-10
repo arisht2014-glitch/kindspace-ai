@@ -345,6 +345,10 @@ def _render_video_maker(
             "Aurelora creates polished cartoon-style story artwork with consistent characters, "
             "then adds gentle camera movement, scene transitions and voice narration — all within 30–60 seconds."
         )
+        st.caption(
+            "The story script uses a text model. AI cartoon illustrations use Gemini Nano Banana 3, "
+            "which Google currently lists as unavailable on the Gemini API Free tier."
+        )
         chat_placeholder = "Tell Aurelora which concept you want explained as a story…"
     else:
         st.markdown("# 🎬 Aurelora Video Maker")
@@ -494,11 +498,6 @@ def _render_video_maker(
 
                 if story_mode and illustration_error:
                     st.success("Your story script is ready for review.")
-                    st.warning(illustration_error)
-                    st.markdown(
-                        "Check the [Google AI Studio rate-limit dashboard](https://ai.dev/rate-limit) "
-                        "and the [Gemini API billing and rate-limit guidance](https://ai.google.dev/gemini-api/docs/rate-limits)."
-                    )
                 else:
                     st.success("Your story script and illustrations are ready for review." if story_mode else "Your video script is ready for review.")
             except Exception as exc:
@@ -552,7 +551,6 @@ def _render_video_maker(
             except Exception as image_exc:
                 friendly_error = _friendly_illustration_error(image_exc)
                 st.session_state[state_key("illustration_error")] = friendly_error
-                st.error(friendly_error)
 
     st.divider()
     st.subheader("1. Review and edit the story" if story_mode else "1. Review and edit the script")
