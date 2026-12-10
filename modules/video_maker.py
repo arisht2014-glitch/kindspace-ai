@@ -12,7 +12,7 @@ import tempfile
 from pathlib import Path
 
 import streamlit as st
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFont, ImageOps
 
 ALLOWED_DURATIONS = tuple(range(30, 61))
 WIDTH, HEIGHT = 1280, 720
@@ -84,215 +84,55 @@ def _make_slide(title, caption, position, total):
 
 
 
-def _stable_colour(label, offset=0):
-    digest = hashlib.sha256((str(label) + str(offset)).encode("utf-8")).digest()
-    palette = [(64, 142, 218), (151, 92, 197), (36, 160, 130), (224, 139, 73), (80, 116, 190)]
-    return palette[digest[0] % len(palette)]
-
-
-def _draw_story_character(draw, x, ground_y, colour, phase, action, label, scale=1.0, facing=1):
-    """Draw a friendly 2D character with a continuously animated walk/gesture cycle."""
+def _make_ai_story_frame(scene, scene_image_bytes, position, total, frame_index, frames_per_scene):
+    """Apply gentle camera motion and readable overlays to a Gemini-generated cartoon scene."""
+    import io
     import math
 
-    bob = math.sin(phase * 2.0) * 4 * scale
-    x = int(x)
-    ground_y = int(ground_y + bob)
-    skin = (246, 194, 158)
-    dark = (36, 48, 72)
-    head_x, head_y = x, ground_y - int(128 * scale)
-    head_r = int(29 * scale)
+    source = Image.open(io.BytesIO(scene_image_bytes)).convert("RGB")
+    local = frame_index / max(1, frames_per_scene - 1)
+    # Smooth Ken Burns movement: slow push-in with a subtle alternating pan.
+    zoom = 1.02 + 0.08 * (0.5 - 0.5 * math.cos(math.pi * local))
+    scaled_w = int(WIDTH * zoom)
+    scaled_h = int(HEIGHT * zoom)
+    scaled = ImageOps.fit(source, (scaled_w, scaled_h), method=Image.Resampling.LANCZOS)
 
-    draw.ellipse(
-        (x - 35*scale, ground_y - 4*scale, x + 35*scale, ground_y + 9*scale),
-        fill=(20, 37, 54, 50),
-    )
-    # Legs move in opposite phases to create a visible walking cycle.
-    stride = math.sin(phase * 2.0) * 15 * scale
-    hip_y = ground_y - int(48 * scale)
-    draw.line((x - 9*scale, hip_y, x - 11*scale - stride, ground_y - 1*scale),
-              fill=dark, width=max(4, int(8*scale)))
-    draw.line((x + 9*scale, hip_y, x + 11*scale + stride, ground_y - 1*scale),
-              fill=dark, width=max(4, int(8*scale)))
-    draw.ellipse((x - 24*scale - stride, ground_y - 7*scale, x - 4*scale - stride, ground_y + 3*scale),
-                 fill=(38, 48, 66))
-    draw.ellipse((x + 4*scale + stride, ground_y - 7*scale, x + 24*scale + stride, ground_y + 3*scale),
-                 fill=(38, 48, 66))
+    extra_x = max(0, scaled_w - WIDTH)
+    extra_y = max(0, scaled_h - HEIGHT)
+    direction = 1 if position % 2 else -1
+    pan = 0.5 - 0.5 * math.cos(math.pi * local)
+    left = int(extra_x * (pan if direction > 0 else 1 - pan))
+    top = int(extra_y * (0.35 + 0.3 * pan))
+    frame = scaled.crop((left, top, left + WIDTH, top + HEIGHT))
 
-    torso_top = ground_y - int(112 * scale)
-    torso_bottom = ground_y - int(43 * scale)
-    draw.rounded_rectangle(
-        (x - 25*scale, torso_top, x + 25*scale, torso_bottom),
-        radius=int(16*scale), fill=colour, outline=(255, 255, 255), width=max(1, int(2*scale)),
-    )
+    draw = ImageDraw.Draw(frame, "RGBA")
+    # Soft translucent title and caption panels preserve readability without covering the art.
+    draw.rounded_rectangle((28, 18, 932, 83), radius=17, fill=(10, 27, 52, 172))
+    draw.text((52, 29), f"STORY SCENE {position}/{total}", font=_font(17, True), fill=(170, 246, 224))
+    heading = str(scene.get("heading", "The next moment"))
+    for line_index, line in enumerate(_wrap(draw, heading, _font(24, True), 700)[:2]):
+        draw.text((270, 26 + line_index * 28), line, font=_font(24, True), fill=(255, 255, 255))
 
-    swing = math.sin(phase * 2.0) * 19 * scale
-    shoulder_y = ground_y - int(98 * scale)
-    if action == "wave":
-        left_elbow = (x - 48*scale, shoulder_y - 8*scale)
-        left_hand = (x - 58*scale, shoulder_y - 39*scale - abs(swing))
-        right_elbow = (x + 42*scale, shoulder_y - 23*scale)
-        right_hand = (x + 48*scale, shoulder_y - 48*scale - abs(swing))
-    elif action in ("celebrate", "surprise"):
-        left_elbow = (x - 41*scale, shoulder_y - 31*scale)
-        left_hand = (x - 55*scale, shoulder_y - 58*scale - abs(swing))
-        right_elbow = (x + 41*scale, shoulder_y - 31*scale)
-        right_hand = (x + 55*scale, shoulder_y - 58*scale - abs(swing))
-    elif action == "think":
-        left_elbow = (x - 43*scale, shoulder_y - 3*scale)
-        left_hand = (x - 50*scale, shoulder_y + 8*scale)
-        right_elbow = (x + 27*scale, shoulder_y - 33*scale)
-        right_hand = (x + 35*scale, head_y + 4*scale)
-    elif action == "help":
-        left_elbow = (x - 43*scale, shoulder_y - 13*scale)
-        left_hand = (x - 64*scale, shoulder_y - 20*scale)
-        right_elbow = (x + 43*scale, shoulder_y - 13*scale)
-        right_hand = (x + 64*scale, shoulder_y - 20*scale)
-    else:
-        left_elbow = (x - 40*scale, shoulder_y + swing*0.5)
-        left_hand = (x - 48*scale, shoulder_y + 19*scale + swing)
-        right_elbow = (x + 40*scale, shoulder_y - swing*0.5)
-        right_hand = (x + 48*scale, shoulder_y + 19*scale - swing)
+    draw.rounded_rectangle((28, 444, 932, 518), radius=17, fill=(10, 27, 52, 190))
+    for line_index, line in enumerate(_wrap(draw, str(scene.get("caption", "")), _font(21, True), 850)[:2]):
+        draw.text((52, 458 + line_index * 27), line, font=_font(21, True), fill=(250, 251, 255))
 
-    for elbow, hand in ((left_elbow, left_hand), (right_elbow, right_hand)):
-        shoulder = (x + ( -22 if elbow[0] < x else 22)*scale, shoulder_y)
-        draw.line((shoulder, elbow, hand), fill=skin, width=max(4, int(9*scale)), joint="curve")
-        hx, hy = hand
-        draw.ellipse((hx - 7*scale, hy - 7*scale, hx + 7*scale, hy + 7*scale), fill=skin)
-
-    draw.ellipse((head_x-head_r, head_y-head_r, head_x+head_r, head_y+head_r),
-                 fill=skin, outline=(255, 255, 255), width=max(1, int(2*scale)))
-    # Simple hair cap and facial features make the figure read as a cartoon character.
-    draw.arc((head_x-head_r, head_y-head_r-5*scale, head_x+head_r, head_y+head_r*0.55),
-             start=180, end=355, fill=(53, 45, 67), width=max(4, int(9*scale)))
-    eye_y = head_y - 2*scale
-    draw.ellipse((head_x - 11*scale, eye_y, head_x - 6*scale, eye_y + 6*scale), fill=dark)
-    draw.ellipse((head_x + 6*scale, eye_y, head_x + 11*scale, eye_y + 6*scale), fill=dark)
-    smile = 9*scale if action not in ("think", "surprise") else 4*scale
-    draw.arc((head_x - 10*scale, head_y + 5*scale, head_x + 10*scale, head_y + 5*scale + smile*2),
-             start=10, end=170, fill=(130, 65, 67), width=max(2, int(2*scale)))
-    if label:
-        label_font = _font(max(12, int(15*scale)), True)
-        label_width = draw.textbbox((0, 0), label, font=label_font)[2]
-        draw.rounded_rectangle(
-            (x - label_width/2 - 12, ground_y + 9, x + label_width/2 + 12, ground_y + 34),
-            radius=10, fill=(255, 255, 255, 225),
-        )
-        draw.text((x - label_width/2, ground_y + 12), label, font=label_font, fill=(38, 53, 75))
-
-
-def _make_animated_story_frame(scene, position, total, frame_index, frames_per_scene):
-    """Create one frame of a moving 2D story animation."""
-    import math
-
-    width, height = 960, 540
-    local = (frame_index % frames_per_scene) / max(1, frames_per_scene - 1)
-    phase = local * math.tau
-    setting = (scene.get("setting") or "").lower()
-    action_text = (scene.get("visual_action") or scene.get("heading") or "").lower()
-    action = "walk"
-    if any(word in action_text for word in ("wave", "greet", "hello")):
-        action = "wave"
-    elif any(word in action_text for word in ("think", "wonder", "decide", "question")):
-        action = "think"
-    elif any(word in action_text for word in ("celebrate", "success", "win", "happy", "smile")):
-        action = "celebrate"
-    elif any(word in action_text for word in ("surprise", "discover", "realise", "realize")):
-        action = "surprise"
-    elif any(word in action_text for word in ("help", "support", "share", "together", "comfort")):
-        action = "help"
-
-    image = Image.new("RGB", (width, height), (139, 207, 235))
-    draw = ImageDraw.Draw(image, "RGBA")
-    # Storybook sky, softly drifting clouds and a gently pulsing sun.
-    for y in range(0, 330, 3):
-        blend = y / 330
-        colour = (int(126 + 78*blend), int(190 + 43*blend), int(236 - 25*blend))
-        draw.rectangle((0, y, width, y+3), fill=colour)
-    cloud_x = int((local * 100) % 1150) - 100
-    for offset in (0, 220, 500):
-        cx = (cloud_x + offset) % 1100 - 80
-        cy = 80 + (offset % 3) * 17
-        draw.ellipse((cx, cy, cx+85, cy+34), fill=(255, 255, 255, 220))
-        draw.ellipse((cx+18, cy-17, cx+61, cy+34), fill=(255, 255, 255, 230))
-        draw.ellipse((cx+48, cy-10, cx+95, cy+34), fill=(255, 255, 255, 220))
-    sun_pulse = int(4 + 3*math.sin(phase))
-    draw.ellipse((805-sun_pulse, 45-sun_pulse, 865+sun_pulse, 105+sun_pulse), fill=(255, 218, 111, 240))
-
-    if any(word in setting for word in ("school", "class", "library", "lesson")):
-        draw.rectangle((48, 190, 315, 373), fill=(244, 224, 181), outline=(255, 255, 255), width=4)
-        draw.polygon([(28, 194), (182, 105), (337, 194)], fill=(196, 104, 93))
-        for wx in (88, 205):
-            draw.rectangle((wx, 232, wx+62, 298), fill=(119, 190, 221), outline=(255, 255, 255), width=4)
-        draw.rectangle((135, 310, 218, 373), fill=(117, 82, 72))
-    elif any(word in setting for word in ("online", "digital", "computer", "phone", "internet")):
-        draw.rounded_rectangle((65, 190, 300, 340), radius=16, fill=(43, 66, 104), outline=(235, 248, 255), width=5)
-        draw.rounded_rectangle((82, 207, 283, 319), radius=9, fill=(105, 184, 209))
-        draw.ellipse((155, 238, 211, 294), fill=(255, 255, 255, 100))
-        draw.rectangle((169, 338, 198, 368), fill=(43, 66, 104))
-        draw.rounded_rectangle((127, 366, 242, 378), radius=7, fill=(43, 66, 104))
-    else:
-        # Park/home setting with trees, grass and a simple path.
-        draw.ellipse((42, 190, 190, 390), fill=(68, 147, 100))
-        draw.rectangle((101, 285, 130, 414), fill=(117, 82, 60))
-        draw.ellipse((715, 190, 865, 394), fill=(83, 161, 109))
-        draw.rectangle((778, 285, 806, 416), fill=(117, 82, 60))
-
-    draw.rectangle((0, 380, width, height), fill=(96, 173, 115))
-    draw.ellipse((340, 385, 680, 500), fill=(178, 205, 143, 160))
-    # Add a small relevant prop that floats/bobs to make the story visually legible.
-    prop_label = "IDEA"
-    if any(word in action_text for word in ("phone", "message", "online", "chat", "screen")):
-        prop_label = "CHAT"
-    elif any(word in action_text for word in ("kind", "care", "friend", "help", "feel")):
-        prop_label = "HEART"
-    elif any(word in action_text for word in ("safe", "protect", "bully", "privacy")):
-        prop_label = "SAFE"
-    elif any(word in action_text for word in ("learn", "read", "book", "school")):
-        prop_label = "LEARN"
-    prop_y = int(150 + 8*math.sin(phase))
-    draw.rounded_rectangle((710, prop_y, 860, prop_y+58), radius=18, fill=(255, 255, 255, 230), outline=(255, 255, 255), width=2)
-    prop_font = _font(18, True)
-    pbox = draw.textbbox((0, 0), prop_label, font=prop_font)
-    draw.text((785-(pbox[2]-pbox[0])/2, prop_y+17), prop_label, font=prop_font, fill=(45, 75, 103))
-
-    primary_name = scene.get("main_character") or "Alex"
-    companion_name = scene.get("supporting_character") or ""
-    main_colour = _stable_colour(primary_name)
-    companion_colour = _stable_colour(companion_name or "Friend", 4)
-    x_walk = 305 + int(85*local) + int(9*math.sin(phase))
-    _draw_story_character(draw, x_walk, 385, main_colour, phase, action, primary_name, scale=1.15)
-    if companion_name:
-        companion_action = "wave" if action in ("wave", "celebrate") else "help"
-        _draw_story_character(
-            draw, 655 - int(28*local), 385, companion_colour, phase + 1.4,
-            companion_action, companion_name, scale=0.92, facing=-1,
-        )
-
-    # Story title and caption stay readable while the illustration moves behind them.
-    draw.rounded_rectangle((28, 18, 932, 83), radius=17, fill=(10, 27, 52, 190))
-    draw.text((52, 31), f"STORY SCENE {position}/{total}", font=_font(17, True), fill=(170, 246, 224))
-    title = str(scene.get("heading", "The next moment"))
-    for i, line in enumerate(_wrap(draw, title, _font(24, True), 690)[:2]):
-        draw.text((270, 28 + i*28), line, font=_font(24, True), fill=(255, 255, 255))
-    draw.rounded_rectangle((28, 444, 932, 518), radius=17, fill=(10, 27, 52, 218))
-    for i, line in enumerate(_wrap(draw, str(scene.get("caption", "")), _font(21, True), 850)[:2]):
-        draw.text((52, 458 + i*27), line, font=_font(21, True), fill=(250, 251, 255))
-    draw.rounded_rectangle((52, 524, 908, 531), radius=4, fill=(255, 255, 255, 80))
-    fill = int(856 * ((position - 1 + local) / total))
-    draw.rounded_rectangle((52, 524, 52 + fill, 531), radius=4, fill=(89, 230, 189))
-
-    # Brief fade-through-dark at scene boundaries creates a clear story transition.
+    # Fade at scene boundaries for a cinematic transition.
     fade_in = max(0.0, (0.08 - local) / 0.08)
     fade_out = max(0.0, (local - 0.92) / 0.08)
-    fade_alpha = int(145 * max(fade_in, fade_out))
+    fade_alpha = int(120 * max(fade_in, fade_out))
     if fade_alpha:
-        draw.rectangle((0, 0, width, height), fill=(7, 16, 36, fade_alpha))
-    return image
+        draw.rectangle((0, 0, WIDTH, HEIGHT), fill=(7, 16, 36, fade_alpha))
+    return frame
 
 
-def _render_animated_story_video(plan, duration, output_path, ffmpeg_exe):
-    """Stream animated 2D frames to FFmpeg without storing hundreds of image files."""
+
+def _render_animated_story_video(plan, scene_images, duration, output_path, ffmpeg_exe):
+    """Create a 12-fps cartoon story video from AI-generated illustrated scenes."""
     import subprocess
+
+    if len(scene_images) != len(plan["scenes"]):
+        raise RuntimeError("The story illustrations are incomplete. Please regenerate the story scenes.")
 
     fps = 12
     width, height = 960, 540
@@ -303,22 +143,22 @@ def _render_animated_story_video(plan, duration, output_path, ffmpeg_exe):
         ffmpeg_exe, "-y", "-hide_banner", "-loglevel", "error",
         "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{width}x{height}",
         "-r", str(fps), "-i", "-", "-an",
-        "-c:v", "libx264", "-preset", "veryfast", "-crf", "24",
+        "-c:v", "libx264", "-preset", "veryfast", "-crf", "22",
         "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(output_path),
     ]
     process = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
     try:
         for frame_no in range(total_frames):
-            scene_index = min(len(scenes)-1, frame_no // frames_per_scene)
+            scene_index = min(len(scenes) - 1, frame_no // frames_per_scene)
             scene_frame = frame_no - scene_index * frames_per_scene
-            frame = _make_animated_story_frame(
-                scenes[scene_index], scene_index + 1, len(scenes),
-                scene_frame, frames_per_scene,
+            frame = _make_ai_story_frame(
+                scenes[scene_index], scene_images[scene_index],
+                scene_index + 1, len(scenes), scene_frame, frames_per_scene,
             )
             process.stdin.write(frame.tobytes())
         process.stdin.close()
         error_text = process.stderr.read().decode("utf-8", errors="replace")
-        return_code = process.wait(timeout=300)
+        return_code = process.wait(timeout=360)
         if return_code != 0 or not output_path.exists() or output_path.stat().st_size < 5000:
             raise RuntimeError(f"Animated story rendering failed: {error_text[-1600:]}")
     except Exception:
@@ -327,52 +167,8 @@ def _render_animated_story_video(plan, duration, output_path, ffmpeg_exe):
         raise
 
 
-def _scene_count(duration):
-    """Use 4–6 scenes depending on the selected 30–60 second duration."""
-    duration = int(duration)
-    if duration < 30 or duration > 60:
-        raise ValueError("Choose a video length between 30 and 60 seconds.")
-    return min(6, 4 + (duration - 30) // 15)
 
-
-def _validate_plan(raw_data, duration):
-    if not isinstance(raw_data, dict):
-        raise ValueError("The AI did not return a valid script. Please try again.")
-    expected = _scene_count(duration)
-    scenes = raw_data.get("scenes")
-    if not isinstance(scenes, list) or len(scenes) < 3:
-        raise ValueError("The script needs at least three scenes. Please generate it again.")
-    clean = []
-    for item in scenes[:expected]:
-        if not isinstance(item, dict):
-            continue
-        heading = str(item.get("heading", "")).strip()[:90]
-        caption = str(item.get("caption", "")).strip()[:220]
-        narration = str(item.get("narration", "")).strip()[:600]
-        setting = str(item.get("setting", "A bright, welcoming story setting")).strip()[:140]
-        visual_action = str(item.get("visual_action", heading)).strip()[:220]
-        main_character = str(item.get("main_character", "Alex")).strip()[:60]
-        supporting_character = str(item.get("supporting_character", "")).strip()[:60]
-        if heading and caption and narration:
-            clean.append({
-                "heading": heading,
-                "caption": caption,
-                "narration": narration,
-                "setting": setting,
-                "visual_action": visual_action,
-                "main_character": main_character,
-                "supporting_character": supporting_character,
-            })
-    if len(clean) < 3:
-        raise ValueError("The script was incomplete. Please generate it again.")
-    return {
-        "title": str(raw_data.get("title") or "Aurelora AI Explainer").strip()[:100],
-        "scenes": clean,
-    }
-
-
-
-def _render_mp4(plan, duration, narration_audio, story_mode=False):
+def _render_mp4(plan, duration, narration_audio, story_mode=False, story_images=None):
     """Render slides or animated story scenes, then mix in the spoken narration."""
     try:
         import imageio_ffmpeg
@@ -407,9 +203,9 @@ def _render_mp4(plan, duration, narration_audio, story_mode=False):
         ffmpeg_exe = imageio_ffmpeg.get_ffmpeg_exe()
 
         if story_mode:
-            # Story mode renders 2D character animation frame-by-frame.
+            # Story mode animates AI-generated cartoon illustrations with cinematic camera movement.
             visual_video = work / "aurelora_story_animation.mp4"
-            _render_animated_story_video(plan, duration, visual_video, ffmpeg_exe)
+            _render_animated_story_video(plan, story_images or [], duration, visual_video, ffmpeg_exe)
             video_input = str(visual_video)
         else:
             # Standard Video Maker keeps its original scene-card visual style.
@@ -464,6 +260,7 @@ def _render_video_maker(
     parse_json_response,
     generate_voice_audio,
     transcribe_voice_recording,
+    generate_story_illustrations=None,
     story_mode=False,
 ):
     """Render either a standard explainer video or a story-led concept video."""
@@ -527,6 +324,7 @@ def _render_video_maker(
             st.session_state[state_key("topic")] = topic
             st.session_state[state_key("duration")] = int(duration)
             st.session_state[state_key("plan")] = None
+            st.session_state[state_key("illustrations")] = None
             st.session_state[state_key("ready")] = None
             st.session_state.pop(state_key("output_signature"), None)
             messages = st.session_state.setdefault(state_key("chat_messages"), [])
@@ -576,6 +374,14 @@ def _render_video_maker(
                 with st.spinner("Aurelora is creating your story…" if story_mode else "Aurelora is preparing your video script…"):
                     raw = call_gemini(prompt, json_mode=True)
                     plan = _validate_plan(parse_json_response(raw), int(duration))
+                if story_mode:
+                    if generate_story_illustrations is None:
+                        raise RuntimeError("AI cartoon illustration generation is not configured.")
+                    with st.spinner("Creating AI cartoon illustrations for each story scene…"):
+                        illustrations = generate_story_illustrations(plan)
+                    if len(illustrations) != len(plan["scenes"]):
+                        raise RuntimeError("Aurelora could not create every story illustration. Please try again.")
+                    st.session_state[state_key("illustrations")] = illustrations
                 st.session_state[state_key("plan")] = plan
                 st.session_state[state_key("revision")] = st.session_state.get(state_key("revision"), 0) + 1
                 messages = st.session_state.get(state_key("chat_messages"), [])
@@ -635,6 +441,10 @@ def _render_video_maker(
     edited_scenes = []
     for index, scene in enumerate(plan["scenes"]):
         with st.expander(f"Scene {index + 1}: {scene['heading']}", expanded=(index == 0)):
+            if story_mode:
+                illustration_list = st.session_state.get(state_key("illustrations"), []) or []
+                if index < len(illustration_list):
+                    st.image(illustration_list[index], caption=f"AI-generated cartoon illustration · Scene {index + 1}", use_container_width=True)
             heading = st.text_input(
                 "Scene heading",
                 value=scene["heading"],
@@ -720,6 +530,7 @@ def _render_video_maker(
                         int(st.session_state[state_key("duration")]),
                         narration_audio,
                         story_mode=story_mode,
+                        story_images=st.session_state.get(state_key("illustrations"), []),
                     )
                 st.session_state[state_key("ready")] = video_bytes
                 safe_title = re.sub(r"[^A-Za-z0-9_-]+", "_", edited_plan["title"]).strip("_")[:60] or "output"
@@ -752,6 +563,8 @@ def _render_video_maker(
         )
 
 
+
+
 def render_video_maker(call_gemini, parse_json_response, generate_voice_audio, transcribe_voice_recording):
     """Standard educational video maker."""
     _render_video_maker(
@@ -760,10 +573,17 @@ def render_video_maker(call_gemini, parse_json_response, generate_voice_audio, t
     )
 
 
-def render_story_video_maker(call_gemini, parse_json_response, generate_voice_audio, transcribe_voice_recording):
-    """Separate story-led concept explainer video maker."""
+def render_story_video_maker(
+    call_gemini,
+    parse_json_response,
+    generate_voice_audio,
+    transcribe_voice_recording,
+    generate_story_illustrations,
+):
+    """Separate AI-illustrated, story-led concept video maker."""
     _render_video_maker(
         call_gemini, parse_json_response, generate_voice_audio, transcribe_voice_recording,
+        generate_story_illustrations=generate_story_illustrations,
         story_mode=True,
     )
 
