@@ -1,6 +1,6 @@
 """Aurelora AI short-form video maker.
 
-The script is generated and reviewed first. A captioned MP4 is only rendered
+The script is generated and reviewed first. A narrated, captioned MP4 is only rendered
 after the user explicitly approves creation with the final button.
 """
 import hashlib
