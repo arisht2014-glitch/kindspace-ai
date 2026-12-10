@@ -84,6 +84,57 @@ def _make_slide(title, caption, position, total):
 
 
 
+def _scene_count(duration):
+    """Use four to six illustrated scenes for any selected 30–60 second duration."""
+    duration = int(duration)
+    if duration < 30 or duration > 60:
+        raise ValueError("Choose a video length between 30 and 60 seconds.")
+    return min(6, 4 + (duration - 30) // 15)
+
+
+def _validate_plan(raw_data, duration):
+    """Validate a generated plan and preserve story-specific illustration directions."""
+    if not isinstance(raw_data, dict):
+        raise ValueError("The AI did not return a valid script. Please try again.")
+
+    expected = _scene_count(duration)
+    scenes = raw_data.get("scenes")
+    if not isinstance(scenes, list) or len(scenes) < 3:
+        raise ValueError("The script needs at least three scenes. Please generate it again.")
+
+    clean = []
+    for item in scenes[:expected]:
+        if not isinstance(item, dict):
+            continue
+        heading = str(item.get("heading", "")).strip()[:90]
+        caption = str(item.get("caption", "")).strip()[:220]
+        narration = str(item.get("narration", "")).strip()[:600]
+        setting = str(item.get("setting", "A bright, welcoming story setting")).strip()[:180]
+        visual_action = str(item.get("visual_action", heading)).strip()[:260]
+        main_character = str(item.get("main_character", "Alex")).strip()[:60]
+        supporting_character = str(item.get("supporting_character", "")).strip()[:60]
+        if heading and caption and narration:
+            clean.append({
+                "heading": heading,
+                "caption": caption,
+                "narration": narration,
+                "setting": setting,
+                "visual_action": visual_action,
+                "main_character": main_character,
+                "supporting_character": supporting_character,
+            })
+
+    if len(clean) < 3:
+        raise ValueError("The script was incomplete. Please generate it again.")
+
+    character_guide = str(raw_data.get("character_guide") or "").strip()[:1200]
+    return {
+        "title": str(raw_data.get("title") or "Aurelora AI Explainer").strip()[:100],
+        "character_guide": character_guide,
+        "scenes": clean,
+    }
+
+
 def _make_ai_story_frame(scene, scene_image_bytes, position, total, frame_index, frames_per_scene):
     """Apply gentle camera motion and readable overlays to a Gemini-generated cartoon scene."""
     import io
