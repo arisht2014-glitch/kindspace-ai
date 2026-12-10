@@ -272,45 +272,47 @@ def transcribe_voice_recording(audio_recording):
 
 
 def generate_video_voice_audio(narration_text):
-    """Generate a WAV narration track with Gemini TTS for the approved video."""
+    """Generate a WAV narration track with Gemini TTS after video approval."""
     text = (narration_text or "").strip()
     if not text:
         raise ValueError("There is no narration text to speak.")
 
-    interaction = client.interactions.create(
+    response = client.models.generate_content(
         model=VIDEO_TTS_MODEL_ID,
-        store=False,
-        input=[
-            {
-                "type": "user_input",
-                "content": [
-                    {
-                        "type": "text",
-                        "text": text,
-                        "annotations": [
-                            {
-                                "type": "speech_metadata",
-                                "style": "Warm, friendly, clear educational narrator at a natural medium pace.",
-                            }
-                        ],
-                    }
-                ],
-            }
-        ],
-        response_format={"type": "audio"},
-        generation_config={"speech_config": [{"voice": "Kore"}]},
+        contents=[{
+            "role": "user",
+            "parts": [{
+                "text": text,
+                "speech_metadata": {
+                    "style": "Warm, friendly, clear educational narrator at a natural medium pace."
+                },
+            }],
+        }],
+        config={
+            "response_modalities": ["AUDIO"],
+            "speech_config": {"voice_config": {"voice": "Kore"}},
+        },
     )
-    output_audio = getattr(interaction, "output_audio", None)
-    encoded_audio = getattr(output_audio, "data", None)
-    if not encoded_audio:
+
+    audio_bytes = None
+    for candidate in getattr(response, "candidates", []) or []:
+        candidate_content = getattr(candidate, "content", None)
+        for part in getattr(candidate_content, "parts", []) or []:
+            inline_audio = getattr(part, "inline_data", None)
+            data = getattr(inline_audio, "data", None)
+            if data:
+                audio_bytes = data
+                break
+        if audio_bytes:
+            break
+
+    if not audio_bytes:
         raise RuntimeError(
-            "Gemini did not return voice audio. Check that the configured API key "
-            "has access to the Gemini 3.8 Flash-Lite TTS model."
+            "Gemini did not return voice audio. Check that your API key has access "
+            "to the Gemini 3.8 Flash-Lite TTS model."
         )
-    try:
-        audio_bytes = base64.b64decode(encoded_audio, validate=True)
-    except Exception as exc:
-        raise RuntimeError("Gemini returned an unreadable voice-audio file.") from exc
+    if not isinstance(audio_bytes, bytes):
+        audio_bytes = bytes(audio_bytes)
     if not audio_bytes.startswith(b"RIFF"):
         raise RuntimeError("Gemini returned an unsupported audio format; a WAV narration was expected.")
     return audio_bytes
