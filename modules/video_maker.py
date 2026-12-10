@@ -187,32 +187,47 @@ def _render_mp4(plan, duration, narration_audio):
             raise RuntimeError(f"Video rendering failed: {detail}")
         return output.read_bytes()
 
-def render_video_maker(
+def _render_video_maker(
     call_gemini,
     parse_json_response,
     generate_voice_audio,
     transcribe_voice_recording,
+    story_mode=False,
 ):
-    st.markdown("# 🎬 Aurelora Video Maker")
-    st.write("Create a 30–60 second educational video with spoken narration.")
-    st.info(
-        "Choose a length, then tell Aurelora what you want your video to be about. "
-        "**Review the script before pressing “Approve & create video”.**"
-    )
+    """Render either a standard explainer video or a story-led concept video."""
+    mode_prefix = "aur_story_video" if story_mode else "aur_video"
+    state_key = lambda name: f"{mode_prefix}_{name}"
+
+    if story_mode:
+        st.markdown("# 🎭 Aurelora Story Video Maker")
+        st.write("Explain a concept through a detailed, easy-to-follow story with spoken narration.")
+        st.info(
+            "Aurelora will turn your concept into a connected story with characters, a challenge, "
+            "a turning point, a resolution and a clear lesson — within your selected 30–60 seconds."
+        )
+        chat_placeholder = "Tell Aurelora which concept you want explained as a story…"
+    else:
+        st.markdown("# 🎬 Aurelora Video Maker")
+        st.write("Create a 30–60 second educational video with spoken narration.")
+        st.info(
+            "Choose a length, then tell Aurelora what you want your video to be about. "
+            "**Review the script before pressing “Approve & create video”.**"
+        )
+        chat_placeholder = "Tell Aurelora what video you would like to create…"
 
     duration = st.select_slider(
         "Choose video length",
         options=list(ALLOWED_DURATIONS),
-        value=st.session_state.get("aur_video_duration_picker", 45),
+        value=st.session_state.get(state_key("duration_picker"), 45),
         format_func=lambda x: f"{x} seconds",
-        key="aur_video_duration_picker",
+        key=state_key("duration_picker"),
     )
-    st.caption("Your message can be typed or recorded with the microphone.")
+    st.caption("Type your idea or use the microphone to dictate it.")
 
     chat_submission = st.chat_input(
-        "Tell Aurelora what video you'd like to create…",
+        chat_placeholder,
         max_chars=500,
-        key="aur_video_topic_chat_input",
+        key=state_key("topic_chat_input"),
         accept_audio=True,
         audio_sample_rate=16000,
     )
@@ -230,94 +245,133 @@ def render_video_maker(
                 st.warning(str(exc))
                 topic = ""
             except Exception:
-                st.error("I couldn't understand that recording. Please try again or type your idea.")
+                st.error("I could not understand that recording. Please try again or type your idea.")
                 topic = ""
 
         if not topic:
             if audio_recording is None:
-                st.warning("Please type or record a video idea first.")
+                st.warning("Please type or record an idea first.")
         else:
-            st.session_state["aur_video_topic"] = topic
-            st.session_state["aur_video_duration"] = int(duration)
-            st.session_state["aur_video_plan"] = None
-            st.session_state["aur_video_ready"] = None
-            st.session_state.pop("aur_video_output_signature", None)
-            messages = st.session_state.setdefault("aur_video_chat_messages", [])
+            st.session_state[state_key("topic")] = topic
+            st.session_state[state_key("duration")] = int(duration)
+            st.session_state[state_key("plan")] = None
+            st.session_state[state_key("ready")] = None
+            st.session_state.pop(state_key("output_signature"), None)
+            messages = st.session_state.setdefault(state_key("chat_messages"), [])
             messages.append({"role": "user", "content": topic})
-            st.session_state["aur_video_chat_messages"] = messages[-10:]
+            st.session_state[state_key("chat_messages")] = messages[-10:]
 
             scene_count = _scene_count(duration)
             target_words = int(duration * 2.0)
             words_per_scene = max(12, round(target_words / scene_count))
+            if story_mode:
+                script_style = (
+                    "Explain the requested concept through one cohesive story, not a list of facts. "
+                    "Create one memorable, age-appropriate main character and a simple setting. "
+                    "Show the character facing a realistic challenge that makes the concept matter. "
+                    "Let the character make a thoughtful choice, show the consequences, and resolve the problem. "
+                    "Weave a detailed but clear explanation of the concept naturally into the events and dialogue. "
+                    "Use a clear beginning, developing problem, turning point, resolution and memorable takeaway. "
+                    "Keep the same characters and story thread from scene to scene. "
+                    "Make the idea understandable within the selected runtime without rushing the narration."
+                )
+            else:
+                script_style = (
+                    "Create a clear educational explainer with a logical progression, practical examples "
+                    "and one helpful takeaway. Make it warm, factual and age-appropriate."
+                )
+
             prompt = (
                 "You are Aurelora AI's student-friendly educational video script writer. "
-                f"Topic: {json.dumps(topic, ensure_ascii=False)}. "
-                f"Create a spoken educational video script for exactly {duration} seconds with exactly {scene_count} scenes. "
+                f"Topic or concept: {json.dumps(topic, ensure_ascii=False)}. "
+                f"Create a spoken video script for exactly {duration} seconds with exactly {scene_count} scenes. "
                 f"Aim for about {target_words} spoken narration words in total, roughly {words_per_scene} words per scene, "
                 "so the voice can comfortably fit the selected duration. "
-                "Return only JSON with keys title and scenes. Each scene must contain heading, caption, narration. "
+                f"{script_style} "
+                "Return only JSON with keys title and scenes. Each scene must contain heading, caption and narration. "
                 "Keep each on-screen caption to 12 words or fewer. Narration should sound natural when spoken aloud, "
-                "with clear sentences and punctuation. Make it warm, factual, practical and age-appropriate. "
-                "Finish with one helpful takeaway. Do not include dangerous instructions, graphic content, shaming, "
+                "with clear sentences and punctuation. Avoid dangerous instructions, graphic content, shaming, "
                 "diagnoses, unsupported claims, personal data, or instructions to reveal private information."
             )
             try:
-                with st.spinner("Aurelora is preparing your video script…"):
+                with st.spinner("Aurelora is creating your story…" if story_mode else "Aurelora is preparing your video script…"):
                     raw = call_gemini(prompt, json_mode=True)
                     plan = _validate_plan(parse_json_response(raw), int(duration))
-                st.session_state["aur_video_plan"] = plan
-                st.session_state["aur_video_revision"] = st.session_state.get("aur_video_revision", 0) + 1
-                messages = st.session_state.get("aur_video_chat_messages", [])
-                messages.append({
-                    "role": "assistant",
-                    "content": (
-                        f"I've prepared a script for a {duration}-second video. "
+                st.session_state[state_key("plan")] = plan
+                st.session_state[state_key("revision")] = st.session_state.get(state_key("revision"), 0) + 1
+                messages = st.session_state.get(state_key("chat_messages"), [])
+                if story_mode:
+                    reply = (
+                        f"I have created a {duration}-second story that explains your concept. "
+                        "Review the characters, scenes and narration below, then approve it to create the narrated story video."
+                    )
+                else:
+                    reply = (
+                        f"I have prepared a script for a {duration}-second video. "
                         "Review the scenes below, make any edits, then approve it to create the narrated video."
-                    ),
-                })
-                st.session_state["aur_video_chat_messages"] = messages[-10:]
-                st.success("Your video script is ready for review.")
+                    )
+                messages.append({"role": "assistant", "content": reply})
+                st.session_state[state_key("chat_messages")] = messages[-10:]
+                st.success("Your story script is ready for review." if story_mode else "Your video script is ready for review.")
             except Exception as exc:
                 st.error(f"Could not create the script: {exc}")
 
-    for message in st.session_state.get("aur_video_chat_messages", []):
+    for message in st.session_state.get(state_key("chat_messages"), []):
         with st.chat_message(message["role"]):
             st.markdown(message["content"])
 
-    plan = st.session_state.get("aur_video_plan")
+    plan = st.session_state.get(state_key("plan"))
     if not plan:
         st.markdown("#### What happens next")
-        st.markdown(chr(10).join([
-            "1. Choose any length from 30 to 60 seconds.",
-            "2. Tell Aurelora your video idea in the chat composer.",
-            "3. Review the generated scenes and narration.",
-            "4. Approve the script to create a video with spoken voice audio.",
-        ]))
+        if story_mode:
+            steps = [
+                "1. Choose any length from 30 to 60 seconds.",
+                "2. Tell Aurelora which concept should be explained as a story.",
+                "3. Review the characters, story scenes and narration.",
+                "4. Approve the story to create a narrated story video.",
+            ]
+        else:
+            steps = [
+                "1. Choose any length from 30 to 60 seconds.",
+                "2. Tell Aurelora your video idea in the chat composer.",
+                "3. Review the generated scenes and narration.",
+                "4. Approve the script to create a video with spoken voice audio.",
+            ]
+        st.markdown(chr(10).join(steps))
         return
 
-    revision = st.session_state.get("aur_video_revision", 1)
-
+    revision = st.session_state.get(state_key("revision"), 1)
     st.divider()
-    st.subheader("1. Review and edit the script")
+    st.subheader("1. Review and edit the story" if story_mode else "1. Review and edit the script")
+    topic_label = "Concept" if story_mode else "Topic"
     st.caption(
-        f"Topic: {st.session_state.get('aur_video_topic', '')} · "
-        f"Length: {st.session_state.get('aur_video_duration', 45)} seconds"
+        f"{topic_label}: {st.session_state.get(state_key('topic'), '')} · "
+        f"Length: {st.session_state.get(state_key('duration'), 45)} seconds"
     )
-    title = st.text_input("Video title", value=plan["title"], key=f"aur_video_title_{revision}")
+    title = st.text_input(
+        "Story title" if story_mode else "Video title",
+        value=plan["title"],
+        key=f"{mode_prefix}_title_{revision}",
+    )
     edited_scenes = []
     for index, scene in enumerate(plan["scenes"]):
         with st.expander(f"Scene {index + 1}: {scene['heading']}", expanded=(index == 0)):
             heading = st.text_input(
-                "Scene heading", value=scene["heading"],
-                key=f"aur_video_heading_{revision}_{index}",
+                "Scene heading",
+                value=scene["heading"],
+                key=f"{mode_prefix}_heading_{revision}_{index}",
             )
             caption = st.text_area(
-                "On-screen caption", value=scene["caption"],
-                height=80, key=f"aur_video_caption_{revision}_{index}",
+                "On-screen caption",
+                value=scene["caption"],
+                height=80,
+                key=f"{mode_prefix}_caption_{revision}_{index}",
             )
             narration = st.text_area(
-                "Spoken narration", value=scene["narration"],
-                height=90, key=f"aur_video_narration_{revision}_{index}",
+                "Spoken narration",
+                value=scene["narration"],
+                height=90,
+                key=f"{mode_prefix}_narration_{revision}_{index}",
             )
             edited_scenes.append({
                 "heading": heading.strip(),
@@ -332,13 +386,14 @@ def render_video_maker(
 
     st.subheader("2. Permission before video creation")
     st.caption(
-        "Pressing the button confirms that you have reviewed the script and gives "
-        "Aurelora permission to generate the voice narration and create the video."
+        "Pressing the button confirms that you have reviewed the "
+        + ("story" if story_mode else "script")
+        + " and gives Aurelora permission to generate the voice narration and create the video."
     )
     create_clicked = st.button(
-        "Approve & create video",
+        "Approve & create story video" if story_mode else "Approve & create video",
         type="primary",
-        key=f"aur_video_create_{revision}_{signature}",
+        key=f"{mode_prefix}_create_{revision}_{signature}",
     )
     if create_clicked:
         if not edited_plan["title"] or any(
@@ -349,38 +404,57 @@ def render_video_maker(
         else:
             try:
                 narration_text = " ".join(scene["narration"] for scene in edited_scenes)
-                with st.spinner("Generating the voice narration…"):
+                with st.spinner("Generating the story narration…" if story_mode else "Generating the voice narration…"):
                     narration_audio = generate_voice_audio(narration_text)
-                with st.spinner("Creating your narrated MP4…"):
+                with st.spinner("Creating your narrated story MP4…" if story_mode else "Creating your narrated MP4…"):
                     video_bytes = _render_mp4(
                         edited_plan,
-                        int(st.session_state["aur_video_duration"]),
+                        int(st.session_state[state_key("duration")]),
                         narration_audio,
                     )
-                st.session_state["aur_video_ready"] = video_bytes
-                st.session_state["aur_video_filename"] = re.sub(
-                    r"[^A-Za-z0-9_-]+", "_", edited_plan["title"]
-                ).strip("_")[:60] or "aurelora_video"
-                st.session_state["aur_video_output_signature"] = signature
+                st.session_state[state_key("ready")] = video_bytes
+                safe_title = re.sub(r"[^A-Za-z0-9_-]+", "_", edited_plan["title"]).strip("_")[:60] or "output"
+                file_prefix = "aurelora_story_" if story_mode else "aurelora_video_"
+                st.session_state[state_key("filename")] = file_prefix + safe_title
+                st.session_state[state_key("output_signature")] = signature
             except Exception as exc:
                 st.error(f"Could not create the narrated video: {exc}")
 
     if (
-        st.session_state.get("aur_video_ready")
-        and st.session_state.get("aur_video_output_signature") == signature
+        st.session_state.get(state_key("ready"))
+        and st.session_state.get(state_key("output_signature")) == signature
     ):
         st.divider()
-        st.subheader("3. Your video is ready")
-        video_bytes = st.session_state["aur_video_ready"]
+        st.subheader("3. Your story video is ready" if story_mode else "3. Your video is ready")
+        video_bytes = st.session_state[state_key("ready")]
         st.video(video_bytes, format="video/mp4")
         st.download_button(
-            "⬇️ Download narrated MP4",
+            "⬇️ Download story MP4" if story_mode else "⬇️ Download narrated MP4",
             data=video_bytes,
-            file_name=st.session_state.get("aur_video_filename", "aurelora_video") + ".mp4",
+            file_name=st.session_state.get(state_key("filename"), "aurelora_video") + ".mp4",
             mime="video/mp4",
             type="primary",
         )
         st.caption(
-            "Your 16:9 video includes spoken narration and on-screen captions. "
-            "The voice is generated from the narration you reviewed above."
+            "Your 16:9 story video includes spoken narration and on-screen captions."
+            if story_mode
+            else "Your 16:9 video includes spoken narration and on-screen captions. "
+                 "The voice is generated from the narration you reviewed above."
         )
+
+
+def render_video_maker(call_gemini, parse_json_response, generate_voice_audio, transcribe_voice_recording):
+    """Standard educational video maker."""
+    _render_video_maker(
+        call_gemini, parse_json_response, generate_voice_audio, transcribe_voice_recording,
+        story_mode=False,
+    )
+
+
+def render_story_video_maker(call_gemini, parse_json_response, generate_voice_audio, transcribe_voice_recording):
+    """Separate story-led concept explainer video maker."""
+    _render_video_maker(
+        call_gemini, parse_json_response, generate_voice_audio, transcribe_voice_recording,
+        story_mode=True,
+    )
+
