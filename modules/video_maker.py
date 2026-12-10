@@ -289,7 +289,7 @@ def render_video_maker(
         st.markdown("#### What happens next")
         st.markdown(chr(10).join([
             "1. Choose any length from 30 to 60 seconds.",
-            "2. Tell Aurelora your video idea in the chat box above.",
+            "2. Tell Aurelora your video idea in the chat composer.",
             "3. Review the generated scenes and narration.",
             "4. Approve the script to create a video with spoken voice audio.",
         ]))
