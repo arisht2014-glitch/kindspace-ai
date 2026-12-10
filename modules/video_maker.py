@@ -280,6 +280,13 @@ def _make_animated_story_frame(scene, position, total, frame_index, frames_per_s
     draw.rounded_rectangle((52, 524, 908, 531), radius=4, fill=(255, 255, 255, 80))
     fill = int(856 * ((position - 1 + local) / total))
     draw.rounded_rectangle((52, 524, 52 + fill, 531), radius=4, fill=(89, 230, 189))
+
+    # Brief fade-through-dark at scene boundaries creates a clear story transition.
+    fade_in = max(0.0, (0.08 - local) / 0.08)
+    fade_out = max(0.0, (local - 0.92) / 0.08)
+    fade_alpha = int(145 * max(fade_in, fade_out))
+    if fade_alpha:
+        draw.rectangle((0, 0, width, height), fill=(7, 16, 36, fade_alpha))
     return image
 
 
