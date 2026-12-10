@@ -33,6 +33,7 @@ st.set_page_config(page_title="Aurelora AI", page_icon="✨", layout="wide")
 
 MODEL_ID = "gemini-3.5-flash-lite"
 VOICE_MODEL_ID = os.getenv("GEMINI_TRANSCRIPTION_MODEL", MODEL_ID)
+VIDEO_TTS_MODEL_ID = "gemini-3.8-flash-lite-tts"
 MAX_INLINE_AUDIO_BYTES = 14 * 1024 * 1024  # Leave room below Gemini's 20 MB inline request limit.
 
 api_key = st.secrets.get("GEMINI_API_KEY") or os.getenv("GEMINI_API_KEY")
@@ -267,6 +268,50 @@ def transcribe_voice_recording(audio_recording):
     if not isinstance(transcript, str) or not transcript.strip():
         raise ValueError("No clear speech was detected. Please try recording again.")
     return transcript.strip()
+
+
+def generate_video_voice_audio(narration_text):
+    """Generate a WAV narration track with Gemini TTS for the approved video."""
+    text = (narration_text or "").strip()
+    if not text:
+        raise ValueError("There is no narration text to speak.")
+
+    interaction = client.interactions.create(
+        model=VIDEO_TTS_MODEL_ID,
+        input=[
+            {
+                "type": "user_input",
+                "content": [
+                    {
+                        "type": "text",
+                        "text": text,
+                        "annotations": [
+                            {
+                                "type": "speech_metadata",
+                                "style": "Warm, friendly, clear educational narrator at a natural medium pace.",
+                            }
+                        ],
+                    }
+                ],
+            }
+        ],
+        response_format={"type": "audio"},
+        generation_config={"speech_config": [{"voice": "Kore"}]},
+    )
+    output_audio = getattr(interaction, "output_audio", None)
+    encoded_audio = getattr(output_audio, "data", None)
+    if not encoded_audio:
+        raise RuntimeError(
+            "Gemini did not return voice audio. Check that the configured API key "
+            "has access to the Gemini 3.8 Flash-Lite TTS model."
+        )
+    try:
+        audio_bytes = base64.b64decode(encoded_audio, validate=True)
+    except Exception as exc:
+        raise RuntimeError("Gemini returned an unreadable voice-audio file.") from exc
+    if not audio_bytes.startswith(b"RIFF"):
+        raise RuntimeError("Gemini returned an unsupported audio format; a WAV narration was expected.")
+    return audio_bytes
 
 
 def generate_academy_quiz(lesson):
@@ -903,7 +948,7 @@ selected_mode = st.selectbox(
 # Selecting Video Maker opens its dedicated workspace instead of sending
 # the topic through the ordinary chat-response pipeline.
 if selected_mode == "Video Maker":
-    render_video_maker(call_gemini, parse_json_response)
+    render_video_maker(call_gemini, parse_json_response, generate_video_voice_audio, transcribe_voice_recording)
     st.stop()
 
 # Display the conversation, like a familiar AI chat workspace.
