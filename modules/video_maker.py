@@ -306,6 +306,26 @@ def _render_mp4(plan, duration, narration_audio, story_mode=False, story_images=
             raise RuntimeError(f"Video rendering failed: {detail}")
         return output.read_bytes()
 
+def _friendly_illustration_error(exc):
+    """Turn image-model quota failures into an actionable, non-technical message."""
+    detail = str(exc)
+    lowered = detail.lower()
+    if "resource_exhausted" in lowered or "429" in lowered or "generate_content_free_tier_requests" in lowered:
+        return (
+            "Your story script is safe, but Google has set the free-tier image-generation quota "
+            "for this project/model to 0. A waiting period alone may not fix a zero quota. "
+            "Check the image model's availability in Google AI Studio and enable an eligible "
+            "paid billing tier if you want to generate the cartoon illustrations now. "
+            "You can retry the illustrations after the quota or billing issue is resolved."
+        )
+    if "permission_denied" in lowered or "403" in lowered:
+        return (
+            "Your story script is ready, but Google has not granted this project access to the "
+            "image-generation model. Check the model's availability, project and API key in Google AI Studio."
+        )
+    return f"Your story script is ready, but cartoon illustration generation failed: {detail[:500]}"
+
+
 def _render_video_maker(
     call_gemini,
     parse_json_response,
@@ -425,21 +445,41 @@ def _render_video_maker(
                 "diagnoses, unsupported claims, personal data, or instructions to reveal private information."
             )
             try:
+                # Script generation is independent of image generation. Save the script first
+                # so an image-model quota error never makes a successful script look lost.
                 with st.spinner("Aurelora is creating your story…" if story_mode else "Aurelora is preparing your video script…"):
                     raw = call_gemini(prompt, json_mode=True)
                     plan = _validate_plan(parse_json_response(raw), int(duration))
-                if story_mode:
-                    if generate_story_illustrations is None:
-                        raise RuntimeError("AI cartoon illustration generation is not configured.")
-                    with st.spinner("Creating AI cartoon illustrations for each story scene…"):
-                        illustrations = generate_story_illustrations(plan)
-                    if len(illustrations) != len(plan["scenes"]):
-                        raise RuntimeError("Aurelora could not create every story illustration. Please try again.")
-                    st.session_state[state_key("illustrations")] = illustrations
+
                 st.session_state[state_key("plan")] = plan
                 st.session_state[state_key("revision")] = st.session_state.get(state_key("revision"), 0) + 1
-                messages = st.session_state.get(state_key("chat_messages"), [])
+                st.session_state[state_key("ready")] = None
+                st.session_state.pop(state_key("output_signature"), None)
+
+                illustration_error = None
                 if story_mode:
+                    st.session_state[state_key("illustrations")] = []
+                    st.session_state[state_key("illustration_error")] = None
+                    try:
+                        if generate_story_illustrations is None:
+                            raise RuntimeError("AI cartoon illustration generation is not configured.")
+                        with st.spinner("Creating AI cartoon illustrations for each story scene…"):
+                            illustrations = generate_story_illustrations(plan)
+                        if len(illustrations) != len(plan["scenes"]):
+                            raise RuntimeError("Aurelora could not create every story illustration. Please try again.")
+                        st.session_state[state_key("illustrations")] = illustrations
+                    except Exception as image_exc:
+                        illustration_error = _friendly_illustration_error(image_exc)
+                        st.session_state[state_key("illustration_error")] = illustration_error
+
+                messages = st.session_state.get(state_key("chat_messages"), [])
+                if story_mode and illustration_error:
+                    reply = (
+                        f"I have created your {duration}-second story script. "
+                        "The cartoon illustrations are temporarily unavailable, but your script is saved. "
+                        "You can review the scenes now and retry the illustrations when image generation is available."
+                    )
+                elif story_mode:
                     reply = (
                         f"I have created a {duration}-second story that explains your concept. "
                         "Review the AI-generated cartoon illustrations, characters, scenes and narration below, then approve the narrated story video."
@@ -451,7 +491,16 @@ def _render_video_maker(
                     )
                 messages.append({"role": "assistant", "content": reply})
                 st.session_state[state_key("chat_messages")] = messages[-10:]
-                st.success("Your story script is ready for review." if story_mode else "Your video script is ready for review.")
+
+                if story_mode and illustration_error:
+                    st.success("Your story script is ready for review.")
+                    st.warning(illustration_error)
+                    st.markdown(
+                        "Check the [Google AI Studio rate-limit dashboard](https://ai.dev/rate-limit) "
+                        "and the [Gemini API billing and rate-limit guidance](https://ai.google.dev/gemini-api/docs/rate-limits)."
+                    )
+                else:
+                    st.success("Your story script and illustrations are ready for review." if story_mode else "Your video script is ready for review.")
             except Exception as exc:
                 st.error(f"Could not create the script: {exc}")
 
@@ -480,6 +529,31 @@ def _render_video_maker(
         return
 
     revision = st.session_state.get(state_key("revision"), 1)
+
+    # If only image generation failed, let the user retry the artwork without
+    # regenerating or losing the already-created story script.
+    if story_mode and st.session_state.get(state_key("illustration_error")):
+        st.warning(st.session_state[state_key("illustration_error")])
+        st.markdown(
+            "Review quota and billing in the [Google AI Studio rate-limit dashboard](https://ai.dev/rate-limit)."
+        )
+        if st.button("Retry AI cartoon illustrations", key=f"{mode_prefix}_retry_illustrations_{revision}"):
+            try:
+                if generate_story_illustrations is None:
+                    raise RuntimeError("AI cartoon illustration generation is not configured.")
+                with st.spinner("Retrying the AI cartoon illustrations…"):
+                    retry_images = generate_story_illustrations(plan)
+                if len(retry_images) != len(plan["scenes"]):
+                    raise RuntimeError("Aurelora could not create every story illustration. Please try again.")
+                st.session_state[state_key("illustrations")] = retry_images
+                st.session_state[state_key("illustration_error")] = None
+                st.success("Your AI cartoon illustrations are ready.")
+                st.rerun()
+            except Exception as image_exc:
+                friendly_error = _friendly_illustration_error(image_exc)
+                st.session_state[state_key("illustration_error")] = friendly_error
+                st.error(friendly_error)
+
     st.divider()
     st.subheader("1. Review and edit the story" if story_mode else "1. Review and edit the script")
     topic_label = "Concept" if story_mode else "Topic"
@@ -562,10 +636,14 @@ def _render_video_maker(
         + ("story" if story_mode else "script")
         + " and gives Aurelora permission to generate the voice narration and create the video."
     )
+    story_art_ready = bool(st.session_state.get(state_key("illustrations"), [])) if story_mode else True
+    if story_mode and not story_art_ready:
+        st.caption("Video approval will be available after the AI cartoon illustrations have been generated.")
     create_clicked = st.button(
         "Approve & create story video" if story_mode else "Approve & create video",
         type="primary",
         key=f"{mode_prefix}_create_{revision}_{signature}",
+        disabled=(story_mode and not story_art_ready),
     )
     if create_clicked:
         if not edited_plan["title"] or any(
