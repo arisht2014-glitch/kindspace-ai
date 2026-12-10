@@ -266,6 +266,7 @@ def render_video_maker(
                     raw = call_gemini(prompt, json_mode=True)
                     plan = _validate_plan(parse_json_response(raw), int(duration))
                 st.session_state["aur_video_plan"] = plan
+                st.session_state["aur_video_revision"] = st.session_state.get("aur_video_revision", 0) + 1
                 messages = st.session_state.get("aur_video_chat_messages", [])
                 messages.append({
                     "role": "assistant",
@@ -294,10 +295,6 @@ def render_video_maker(
         ]))
         return
 
-    revision = st.session_state.get("aur_video_revision", 0) + 1
-    if st.session_state.get("aur_video_plan_revision") != revision:
-        st.session_state["aur_video_revision"] = revision
-        st.session_state["aur_video_plan_revision"] = revision
     revision = st.session_state.get("aur_video_revision", 1)
 
     st.divider()
