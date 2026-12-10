@@ -343,7 +343,10 @@ def _render_video_maker(
                     "Weave a detailed but clear explanation of the concept naturally into the events and dialogue. "
                     "Use a clear beginning, developing problem, turning point, resolution and memorable takeaway. "
                     "Keep the same characters and story thread from scene to scene. "
-                    "Make the idea understandable within the selected runtime without rushing the narration."
+                    "Make the idea understandable within the selected runtime without rushing the narration. "
+                    "Also return a top-level character_guide with a detailed visual description of the recurring lead character "
+                    "and any recurring supporting character, including face, hair, age-appropriate clothing, colours and proportions. "
+                    "Keep those designs consistent in every scene."
                 )
             else:
                 script_style = (
