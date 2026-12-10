@@ -136,7 +136,7 @@ def _validate_plan(raw_data, duration):
 
 
 def _make_ai_story_frame(scene, scene_image_bytes, position, total, frame_index, frames_per_scene):
-    """Apply gentle camera motion and readable overlays to a Gemini-generated cartoon scene."""
+    """Apply gentle camera motion and readable overlays to a FLUX-generated cartoon scene."""
     import io
     import math
 
@@ -537,7 +537,7 @@ def _render_video_maker(
     if story_mode and st.session_state.get(state_key("illustration_error")):
         st.warning(st.session_state[state_key("illustration_error")])
         st.markdown(
-            "Review quota and billing in the [Google AI Studio rate-limit dashboard](https://ai.dev/rate-limit)."
+            "Review usage in the [Cloudflare Workers AI dashboard](https://dash.cloudflare.com/?to=/:account/workers-and-pages/ai)."
         )
         if st.button("Retry AI cartoon illustrations", key=f"{mode_prefix}_retry_illustrations_{revision}"):
             try:
