@@ -278,6 +278,7 @@ def generate_video_voice_audio(narration_text):
 
     interaction = client.interactions.create(
         model=VIDEO_TTS_MODEL_ID,
+        store=False,
         input=[
             {
                 "type": "user_input",
