@@ -1,7 +1,7 @@
 """Aurelora AI short-form video maker.
 
 The script is generated and reviewed first. A captioned MP4 is only rendered
-after the user explicitly gives permission in the approval checkbox.
+after the user explicitly approves creation with the final button.
 """
 import hashlib
 import json
@@ -151,8 +151,8 @@ def render_video_maker(call_gemini, parse_json_response):
     st.markdown("# 🎬 Aurelora Video Maker")
     st.write("Create a 30–60 second educational explainer from a topic you choose.")
     st.info(
-        "Aurelora creates a script preview first. **It will not render a video until you "
-        "review the script, give permission, and press the final creation button.**"
+        "Aurelora creates a script preview first. **Review it, then press “Approve & create video” "
+        "to give permission and start rendering.**"
     )
 
     with st.form("aurelora_video_topic_form"):
@@ -192,7 +192,7 @@ def render_video_maker(call_gemini, parse_json_response):
     plan = st.session_state.get("aur_video_plan")
     if not plan:
         st.markdown("#### How it works")
-        st.markdown("1. Enter a topic and choose 30, 45 or 60 seconds.\n2. Review and edit the AI-generated scenes.\n3. Give explicit permission.\n4. Create and download the captioned MP4.")
+        st.markdown("1. Enter a topic and choose 30, 45 or 60 seconds.\n2. Review and edit the AI-generated scenes.\n3. Press “Approve & create video” to give permission.\n4. Download the captioned MP4.")
         return
 
     revision = st.session_state.get("aur_video_revision", 1)
@@ -222,15 +222,13 @@ def render_video_maker(call_gemini, parse_json_response):
     ).hexdigest()[:12]
 
     st.subheader("2. Permission before video creation")
-    approval = st.checkbox(
-        "I have reviewed this script and give Aurelora AI permission to create this video.",
-        key=f"aur_video_approve_{revision}_{signature}",
+    st.caption(
+        "Pressing the button below confirms that you have reviewed this script "
+        "and gives Aurelora AI permission to create the video."
     )
-    st.caption("Changing the title or any scene resets approval. The video is rendered only after this permission is checked.")
     create_clicked = st.button(
         "Approve & create video",
         type="primary",
-        disabled=not approval,
         key=f"aur_video_create_{revision}_{signature}",
     )
     if create_clicked:
