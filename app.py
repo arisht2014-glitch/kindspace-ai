@@ -12,6 +12,7 @@ from google.genai import types
 
 from modules.dashboard import record_activity, record_session_start
 from modules.academy import render_academy, validate_generated_quiz
+from modules.video_maker import render_video_maker
 from modules.safespace import render_safespace_dashboard
 from modules.history import (
     add_message,
@@ -508,7 +509,7 @@ st.session_state.setdefault("ks_pending_prompt", None)
 
 # Apply landing-card navigation before the keyed sidebar radio is instantiated.
 pending_section = st.session_state.pop("ks_pending_section", None)
-if pending_section in {"Home", "Chat", "Digital Citizenship Academy", "SafeSpace Dashboard"}:
+if pending_section in {"Home", "Chat", "Digital Citizenship Academy", "SafeSpace Dashboard", "Short Video Maker"}:
     st.session_state["ks_active_section"] = pending_section
 
 with st.sidebar:
@@ -525,7 +526,7 @@ with st.sidebar:
     st.markdown("**Explore Aurelora**")
     active_section = st.radio(
         "Choose a workspace",
-        ["Home", "Chat", "Digital Citizenship Academy", "SafeSpace Dashboard", "About Us"],
+        ["Home", "Chat", "Digital Citizenship Academy", "SafeSpace Dashboard", "Short Video Maker", "About Us"],
         key="ks_active_section",
         label_visibility="collapsed",
     )
@@ -724,6 +725,10 @@ if active_section == "Home":
     )
     st.stop()
 
+if active_section == "Short Video Maker":
+    render_video_maker(call_gemini, parse_json_response)
+    st.stop()
+
 if active_section == "Digital Citizenship Academy":
     render_academy(generate_academy_quiz)
     st.stop()
@@ -765,6 +770,8 @@ if active_section == "About Us":
         st.write("Practise rewriting messages respectfully and responding without escalating conflict.")
         st.markdown("### 📊 SafeSpace Dashboard")
         st.write("View session-based learning activity and safety trends in the app.")
+        st.markdown("### 🎬 Short Video Maker")
+        st.write("Create short educational videos from a topic, review the script and approve before rendering.")
         st.markdown("### 💬 Ask Aurelora")
         st.write("Ask questions about empathy, privacy, misinformation and responsible technology use.")
 
@@ -837,6 +844,11 @@ if not conversation["messages"]:
             "title": "📊 SafeSpace Dashboard",
             "description": "Review privacy-preserving safety activity, learning trends and quiz progress.",
             "section": "SafeSpace Dashboard",
+        },
+        {
+            "title": "🎬 Short Video Maker",
+            "description": "Turn a topic into a 30–60 second educational video, review the script, and approve before rendering.",
+            "section": "Short Video Maker",
         },
         {
             "title": "✨ Rewrite with kindness",
