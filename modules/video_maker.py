@@ -148,7 +148,7 @@ def _render_mp4(plan, duration):
 
 
 def render_video_maker(call_gemini, parse_json_response):
-    st.markdown("# 🎬 Aurelora Short Video Maker")
+    st.markdown("# 🎬 Aurelora Video Maker")
     st.write("Create a 30–60 second educational explainer from a topic you choose.")
     st.info(
         "Aurelora creates a script preview first. **It will not render a video until you "
