@@ -33,7 +33,8 @@ from kindspace_core import SYSTEM_INSTRUCTION
 # ---------------------------------------------------------------------
 st.set_page_config(page_title="Aurelora AI", page_icon="✨", layout="wide")
 
-MODEL_ID = "gemini-3.5-flash-lite"
+MODEL_ID = os.getenv("AURELORA_TEXT_MODEL", "gemini-3.5-flash-lite")
+TEXT_FALLBACK_MODEL_ID = os.getenv("AURELORA_TEXT_FALLBACK_MODEL", "gemini-4-hydrogen")
 VOICE_MODEL_ID = os.getenv("GEMINI_TRANSCRIPTION_MODEL", MODEL_ID)
 VIDEO_TTS_MODEL_ID = "gemini-3.8-flash-lite-tts"
 STORY_IMAGE_MODEL_ID = "@cf/black-forest-labs/flux-2-klein-4b"
@@ -210,23 +211,89 @@ def is_distress_alert(text):
     return any(keyword in lowered for keyword in DISTRESS_KEYWORDS)
 
 
+def _is_transient_model_unavailable(error):
+    """Detect temporary model-capacity errors that are safe to retry or fail over."""
+    message = str(error).lower()
+    return (
+        "503" in message
+        or "unavailable" in message
+        or "high demand" in message
+        or "temporarily overloaded" in message
+        or "service unavailable" in message
+    )
+
+
+def _generate_content_with_retry(model, contents, config, attempts=3):
+    """Retry only transient capacity errors using short exponential backoff."""
+    last_error = None
+    for attempt in range(attempts):
+        try:
+            return client.models.generate_content(
+                model=model,
+                contents=contents,
+                config=config,
+            )
+        except Exception as exc:
+            last_error = exc
+            if not _is_transient_model_unavailable(exc) or attempt >= attempts - 1:
+                raise
+            delay_seconds = min(2 ** attempt, 4)
+            time.sleep(delay_seconds)
+    raise last_error
+
+
 def call_gemini(prompt, image_file=None, json_mode=False):
+    """Generate text with retries and an automatic Gemini 4 Hydrogen failover."""
     contents = [prompt]
     if image_file is not None:
         image_file.seek(0)
         contents.append(Image.open(image_file).convert("RGB"))
 
-    config = types.GenerateContentConfig(
+    response_format = "application/json" if json_mode else "text/plain"
+    primary_config = types.GenerateContentConfig(
         temperature=0.5,
-        response_mime_type="application/json" if json_mode else "text/plain",
+        response_mime_type=response_format,
     )
-    response = client.models.generate_content(
-        model=MODEL_ID,
-        contents=contents,
-        config=config,
-    )
-    if not response.text:
-        raise RuntimeError("The AI returned an empty response.")
+
+    try:
+        response = _generate_content_with_retry(
+            MODEL_ID, contents, primary_config, attempts=3
+        )
+    except Exception as primary_error:
+        if not _is_transient_model_unavailable(primary_error):
+            raise
+
+        if not TEXT_FALLBACK_MODEL_ID or TEXT_FALLBACK_MODEL_ID == MODEL_ID:
+            raise RuntimeError(
+                f"{MODEL_ID} is temporarily unavailable after automatic retries. "
+                "Please submit your request again in a few minutes."
+            ) from primary_error
+
+        # Gemini 4 Hydrogen ignores sampling temperature; use its supported LOW
+        # thinking level for this short script-writing task.
+        fallback_config = types.GenerateContentConfig(
+            response_mime_type=response_format,
+            max_output_tokens=2048,
+            thinking_config=types.ThinkingConfig(thinking_level="LOW"),
+        )
+        try:
+            response = _generate_content_with_retry(
+                TEXT_FALLBACK_MODEL_ID, contents, fallback_config, attempts=2
+            )
+            st.info(
+                f"Aurelora used its backup text model ({TEXT_FALLBACK_MODEL_ID}) "
+                "because the primary model was temporarily busy."
+            )
+        except Exception as fallback_error:
+            raise RuntimeError(
+                "Google's text-generation service is temporarily busy. "
+                f"Aurelora retried {MODEL_ID} and then tried {TEXT_FALLBACK_MODEL_ID}, "
+                "but neither model was available. Your idea has not been deleted; "
+                "please submit it again after a short pause."
+            ) from fallback_error
+
+    if not getattr(response, "text", None):
+        raise RuntimeError("The AI returned an empty response. Please try again.")
     return response.text
 
 
