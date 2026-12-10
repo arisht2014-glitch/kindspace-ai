@@ -345,7 +345,7 @@ def _render_video_maker(
         st.markdown("# 🎭 Aurelora Story Video Maker")
         st.write("Explain a concept through a detailed story with AI-made cartoon illustrations and spoken narration.")
         st.info(
-            "Aurelora creates polished cartoon-style story artwork with consistent characters, "
+            "Aurelora creates polished cartoon-style story artwork with FLUX.2 Klein 4B and reference-guided recurring characters, "
             "then adds gentle camera movement, scene transitions and voice narration — all within 30–60 seconds."
         )
         st.caption(
@@ -543,7 +543,7 @@ def _render_video_maker(
             try:
                 if generate_story_illustrations is None:
                     raise RuntimeError("AI cartoon illustration generation is not configured.")
-                with st.spinner("Retrying the AI cartoon illustrations…"):
+                with st.spinner("Retrying the FLUX.2 Klein cartoon illustrations…"):
                     retry_images = generate_story_illustrations(plan)
                 if len(retry_images) != len(plan["scenes"]):
                     raise RuntimeError("Aurelora could not create every story illustration. Please try again.")
