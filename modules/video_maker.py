@@ -705,19 +705,3 @@ def render_video_maker(call_gemini, parse_json_response, generate_voice_audio, t
         call_gemini, parse_json_response, generate_voice_audio, transcribe_voice_recording,
         story_mode=False,
     )
-
-
-def render_story_video_maker(
-    call_gemini,
-    parse_json_response,
-    generate_voice_audio,
-    transcribe_voice_recording,
-    generate_story_illustrations,
-):
-    """Separate AI-illustrated, story-led concept video maker."""
-    _render_video_maker(
-        call_gemini, parse_json_response, generate_voice_audio, transcribe_voice_recording,
-        generate_story_illustrations=generate_story_illustrations,
-        story_mode=True,
-    )
-
