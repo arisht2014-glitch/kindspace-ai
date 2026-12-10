@@ -41,7 +41,7 @@ if not api_key:
     st.error("Missing GEMINI_API_KEY. Add it to Streamlit Secrets or environment variables.")
     st.stop()
 
-client = genai.Client(api_key=api_key)
+client = genai.Client(api_key=api_key, http_options={"api_version": "v1beta"})
 
 TASKS = [
     "Ask Aurelora anything",
