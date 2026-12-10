@@ -563,7 +563,8 @@ def _render_video_maker(
                 "Return only JSON with keys title and scenes. Each scene must contain heading, caption and narration. "
                 + (
                     "For every story scene, also include setting, visual_action, main_character and supporting_character. "
-                    "Describe a clear visual action that can be animated, keep the same main character name and appearance throughout, "
+                    "Describe a clear visual action that can be animated; when suitable, use walk, wave, think, celebrate, surprise or help. "
+                    "Keep the same main character name and appearance throughout, "
                     "and use a supporting character only when the scene needs one. "
                     if story_mode else ""
                 )
