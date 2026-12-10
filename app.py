@@ -51,6 +51,7 @@ TASKS = [
     "Help me reply safely",
     "Create an interactive kindness story",
     "Check a screenshot or meme (Image AI)",
+    "Short Video Maker",
 ]
 DISTRESS_KEYWORDS = [
     "want to die", "kill myself", "hurt myself", "suicide",
@@ -898,6 +899,12 @@ selected_mode = st.selectbox(
     key="ks_mode",
     label_visibility="collapsed",
 )
+
+# Selecting Short Video Maker opens its dedicated workspace instead of sending
+# the topic through the ordinary chat-response pipeline.
+if selected_mode == "Short Video Maker":
+    render_video_maker(call_gemini, parse_json_response)
+    st.stop()
 
 # Display the conversation, like a familiar AI chat workspace.
 for message in conversation["messages"]:
