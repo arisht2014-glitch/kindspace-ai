@@ -51,7 +51,7 @@ TASKS = [
     "Help me reply safely",
     "Create an interactive kindness story",
     "Check a screenshot or meme (Image AI)",
-    "Short Video Maker",
+    "Video Maker",
 ]
 DISTRESS_KEYWORDS = [
     "want to die", "kill myself", "hurt myself", "suicide",
@@ -510,7 +510,7 @@ st.session_state.setdefault("ks_pending_prompt", None)
 
 # Apply landing-card navigation before the keyed sidebar radio is instantiated.
 pending_section = st.session_state.pop("ks_pending_section", None)
-if pending_section in {"Home", "Chat", "Digital Citizenship Academy", "SafeSpace Dashboard", "Short Video Maker"}:
+if pending_section in {"Home", "Chat", "Digital Citizenship Academy", "SafeSpace Dashboard", "Video Maker"}:
     st.session_state["ks_active_section"] = pending_section
 
 with st.sidebar:
@@ -527,7 +527,7 @@ with st.sidebar:
     st.markdown("**Explore Aurelora**")
     active_section = st.radio(
         "Choose a workspace",
-        ["Home", "Chat", "Digital Citizenship Academy", "SafeSpace Dashboard", "Short Video Maker", "About Us"],
+        ["Home", "Chat", "Digital Citizenship Academy", "SafeSpace Dashboard", "Video Maker", "About Us"],
         key="ks_active_section",
         label_visibility="collapsed",
     )
@@ -726,7 +726,7 @@ if active_section == "Home":
     )
     st.stop()
 
-if active_section == "Short Video Maker":
+if active_section == "Video Maker":
     render_video_maker(call_gemini, parse_json_response)
     st.stop()
 
@@ -771,7 +771,7 @@ if active_section == "About Us":
         st.write("Practise rewriting messages respectfully and responding without escalating conflict.")
         st.markdown("### 📊 SafeSpace Dashboard")
         st.write("View session-based learning activity and safety trends in the app.")
-        st.markdown("### 🎬 Short Video Maker")
+        st.markdown("### 🎬 Video Maker")
         st.write("Create short educational videos from a topic, review the script and approve before rendering.")
         st.markdown("### 💬 Ask Aurelora")
         st.write("Ask questions about empathy, privacy, misinformation and responsible technology use.")
@@ -847,9 +847,9 @@ if not conversation["messages"]:
             "section": "SafeSpace Dashboard",
         },
         {
-            "title": "🎬 Short Video Maker",
+            "title": "🎬 Video Maker",
             "description": "Turn a topic into a 30–60 second educational video, review the script, and approve before rendering.",
-            "section": "Short Video Maker",
+            "section": "Video Maker",
         },
         {
             "title": "✨ Rewrite with kindness",
@@ -900,9 +900,9 @@ selected_mode = st.selectbox(
     label_visibility="collapsed",
 )
 
-# Selecting Short Video Maker opens its dedicated workspace instead of sending
+# Selecting Video Maker opens its dedicated workspace instead of sending
 # the topic through the ordinary chat-response pipeline.
-if selected_mode == "Short Video Maker":
+if selected_mode == "Video Maker":
     render_video_maker(call_gemini, parse_json_response)
     st.stop()
 
