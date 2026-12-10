@@ -365,8 +365,8 @@ def _validate_plan(raw_data, duration):
 
 
 
-def _render_mp4(plan, duration, narration_audio):
-    """Render the visual slides and mix in the generated spoken narration."""
+def _render_mp4(plan, duration, narration_audio, story_mode=False):
+    """Render slides or animated story scenes, then mix in the spoken narration."""
     try:
         import imageio_ffmpeg
     except ImportError as exc:
@@ -394,34 +394,49 @@ def _render_mp4(plan, duration, narration_audio):
 
     with tempfile.TemporaryDirectory(prefix="aurelora_video_") as folder:
         work = Path(folder)
-        slides = []
-        scenes = plan["scenes"]
-        for i, scene in enumerate(scenes, start=1):
-            slide_path = work / f"scene_{i:02d}.png"
-            _make_slide(scene["heading"], scene["caption"], i, len(scenes)).save(slide_path, "PNG", optimize=True)
-            slides.append(slide_path)
-
-        concat_file = work / "slides.txt"
         voice_file = work / "narration.wav"
         voice_file.write_bytes(narration_audio)
-        each_duration = duration / len(slides)
-        entries = []
-        for path in slides:
-            escaped = path.as_posix().replace("'", r"'\\''")
-            entries.extend([f"file '{escaped}'", f"duration {each_duration:.4f}"])
-        last = slides[-1].as_posix().replace("'", r"'\\''")
-        entries.append(f"file '{last}'")
-        concat_file.write_text(chr(10).join(entries), encoding="utf-8")
-
         output = work / "aurelora_video.mp4"
+        ffmpeg_exe = imageio_ffmpeg.get_ffmpeg_exe()
+
+        if story_mode:
+            # Story mode renders 2D character animation frame-by-frame.
+            visual_video = work / "aurelora_story_animation.mp4"
+            _render_animated_story_video(plan, duration, visual_video, ffmpeg_exe)
+            video_input = str(visual_video)
+        else:
+            # Standard Video Maker keeps its original scene-card visual style.
+            slides = []
+            scenes = plan["scenes"]
+            for i, scene in enumerate(scenes, start=1):
+                slide_path = work / f"scene_{i:02d}.png"
+                _make_slide(scene["heading"], scene["caption"], i, len(scenes)).save(slide_path, "PNG", optimize=True)
+                slides.append(slide_path)
+
+            concat_file = work / "slides.txt"
+            each_duration = duration / len(slides)
+            entries = []
+            for path in slides:
+                escaped = path.as_posix().replace("'", r"'\\''")
+                entries.extend([f"file '{escaped}'", f"duration {each_duration:.4f}"])
+            last = slides[-1].as_posix().replace("'", r"'\\''")
+            entries.append(f"file '{last}'")
+            concat_file.write_text(chr(10).join(entries), encoding="utf-8")
+            video_input = str(concat_file)
+
         audio_filters = []
         if tempo > 1.02:
             audio_filters.append(f"atempo={tempo:.3f}")
         # Keep the video at the selected length even when the speech finishes early.
         audio_filters.append(f"apad=pad_dur={duration}")
+
+        if story_mode:
+            video_args = ["-i", video_input]
+        else:
+            video_args = ["-f", "concat", "-safe", "0", "-i", video_input]
         command = [
-            imageio_ffmpeg.get_ffmpeg_exe(), "-y", "-hide_banner", "-loglevel", "error",
-            "-f", "concat", "-safe", "0", "-i", str(concat_file),
+            ffmpeg_exe, "-y", "-hide_banner", "-loglevel", "error",
+            *video_args,
             "-i", str(voice_file),
             "-map", "0:v:0", "-map", "1:a:0",
             "-vf", "fps=24,scale=1280:720,format=yuv420p",
@@ -431,7 +446,7 @@ def _render_mp4(plan, duration, narration_audio):
             "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart",
             str(output),
         ]
-        result = subprocess.run(command, capture_output=True, text=True, timeout=300)
+        result = subprocess.run(command, capture_output=True, text=True, timeout=360)
         if result.returncode or not output.exists() or output.stat().st_size < 5000:
             detail = (result.stderr or result.stdout or "FFmpeg did not create an MP4.")[-1600:]
             raise RuntimeError(f"Video rendering failed: {detail}")
@@ -539,7 +554,13 @@ def _render_video_maker(
                 "so the voice can comfortably fit the selected duration. "
                 f"{script_style} "
                 "Return only JSON with keys title and scenes. Each scene must contain heading, caption and narration. "
-                "Keep each on-screen caption to 12 words or fewer. Narration should sound natural when spoken aloud, "
+                + (
+                    "For every story scene, also include setting, visual_action, main_character and supporting_character. "
+                    "Describe a clear visual action that can be animated, keep the same main character name and appearance throughout, "
+                    "and use a supporting character only when the scene needs one. "
+                    if story_mode else ""
+                )
+                + "Keep each on-screen caption to 12 words or fewer. Narration should sound natural when spoken aloud, "
                 "with clear sentences and punctuation. Avoid dangerous instructions, graphic content, shaming, "
                 "diagnoses, unsupported claims, personal data, or instructions to reveal private information."
             )
@@ -623,11 +644,40 @@ def _render_video_maker(
                 height=90,
                 key=f"{mode_prefix}_narration_{revision}_{index}",
             )
-            edited_scenes.append({
+            edited_scene = {
                 "heading": heading.strip(),
                 "caption": caption.strip(),
                 "narration": narration.strip(),
-            })
+            }
+            if story_mode:
+                setting = st.text_input(
+                    "Animated setting",
+                    value=scene.get("setting", "A bright, welcoming story setting"),
+                    key=f"{mode_prefix}_setting_{revision}_{index}",
+                )
+                visual_action = st.text_area(
+                    "Character action and animation",
+                    value=scene.get("visual_action", scene["heading"]),
+                    height=70,
+                    key=f"{mode_prefix}_visual_action_{revision}_{index}",
+                )
+                main_character = st.text_input(
+                    "Main character",
+                    value=scene.get("main_character", "Alex"),
+                    key=f"{mode_prefix}_main_character_{revision}_{index}",
+                )
+                supporting_character = st.text_input(
+                    "Supporting character (optional)",
+                    value=scene.get("supporting_character", ""),
+                    key=f"{mode_prefix}_supporting_character_{revision}_{index}",
+                )
+                edited_scene.update({
+                    "setting": setting.strip(),
+                    "visual_action": visual_action.strip(),
+                    "main_character": main_character.strip(),
+                    "supporting_character": supporting_character.strip(),
+                })
+            edited_scenes.append(edited_scene)
 
     edited_plan = {"title": title.strip(), "scenes": edited_scenes}
     signature = hashlib.sha256(
@@ -661,6 +711,7 @@ def _render_video_maker(
                         edited_plan,
                         int(st.session_state[state_key("duration")]),
                         narration_audio,
+                        story_mode=story_mode,
                     )
                 st.session_state[state_key("ready")] = video_bytes
                 safe_title = re.sub(r"[^A-Za-z0-9_-]+", "_", edited_plan["title"]).strip("_")[:60] or "output"
@@ -686,7 +737,7 @@ def _render_video_maker(
             type="primary",
         )
         st.caption(
-            "Your 16:9 story video includes spoken narration and on-screen captions."
+            "Your 16:9 story video includes moving 2D characters, animated actions, spoken narration and on-screen captions."
             if story_mode
             else "Your 16:9 video includes spoken narration and on-screen captions. "
                  "The voice is generated from the narration you reviewed above."
