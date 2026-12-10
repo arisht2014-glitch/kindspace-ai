@@ -34,6 +34,7 @@ st.set_page_config(page_title="Aurelora AI", page_icon="✨", layout="wide")
 MODEL_ID = "gemini-3.5-flash-lite"
 VOICE_MODEL_ID = os.getenv("GEMINI_TRANSCRIPTION_MODEL", MODEL_ID)
 VIDEO_TTS_MODEL_ID = "gemini-3.8-flash-lite-tts"
+STORY_IMAGE_MODEL_ID = os.getenv("AURELORA_STORY_IMAGE_MODEL", "gemini-nano-banana-3")
 MAX_INLINE_AUDIO_BYTES = 14 * 1024 * 1024  # Leave room below Gemini's 20 MB inline request limit.
 
 api_key = st.secrets.get("GEMINI_API_KEY") or os.getenv("GEMINI_API_KEY")
@@ -316,6 +317,107 @@ def generate_video_voice_audio(narration_text):
     if not audio_bytes.startswith(b"RIFF"):
         raise RuntimeError("Gemini returned an unsupported audio format; a WAV narration was expected.")
     return audio_bytes
+
+
+def _generate_story_image(prompt, reference_image=None):
+    """Generate a cinematic cartoon illustration and return normalized PNG bytes."""
+    from io import BytesIO
+
+    contents = [prompt]
+    if reference_image:
+        contents = [
+            types.Part.from_bytes(data=reference_image, mime_type="image/png"),
+            prompt,
+        ]
+
+    response = client.models.generate_content(
+        model=STORY_IMAGE_MODEL_ID,
+        contents=contents,
+        config=types.GenerateContentConfig(
+            response_modalities=["IMAGE"],
+            image_config=types.ImageConfig(
+                aspect_ratio="16:9",
+                image_size="1K",
+            ),
+        ),
+    )
+
+    generated_bytes = None
+    for candidate in getattr(response, "candidates", []) or []:
+        candidate_content = getattr(candidate, "content", None)
+        for part in getattr(candidate_content, "parts", []) or []:
+            inline_image = getattr(part, "inline_data", None)
+            image_data = getattr(inline_image, "data", None)
+            if image_data:
+                generated_bytes = image_data
+                break
+        if generated_bytes:
+            break
+
+    if not generated_bytes:
+        raise RuntimeError(
+            "Gemini did not return a story illustration. Check that your API key "
+            f"can use the {STORY_IMAGE_MODEL_ID} image-generation model."
+        )
+
+    image = Image.open(BytesIO(generated_bytes)).convert("RGB")
+    output = BytesIO()
+    image.save(output, format="PNG", optimize=True)
+    return output.getvalue()
+
+
+def generate_story_illustrations(plan):
+    """Create a character reference sheet and consistent AI-cartoon art for every scene."""
+    character_guide = (plan.get("character_guide") or "").strip()
+    if not character_guide:
+        first_scene = plan["scenes"][0]
+        character_guide = (
+            f"Main character: {first_scene.get('main_character', 'Alex')}. "
+            f"Supporting character: {first_scene.get('supporting_character', '')}. "
+            "Use a memorable, friendly, age-appropriate animated character design."
+        )
+
+    reference_prompt = (
+        "Create a professional character-design reference sheet for a polished, AI-made, "
+        "family-friendly 3D cartoon story video. Show the recurring characters clearly, "
+        "full-body, standing side by side, against a simple clean studio background. "
+        "Give them expressive faces, appealing proportions, detailed hair and clothing, "
+        "soft cinematic lighting, rich but tasteful colours, dimensional materials and "
+        "the polished finish of a high-quality animated feature film. "
+        "Keep the character designs simple enough to remain visually consistent in a sequence. "
+        "Do not include text, labels, logos, borders or watermarks.\n\n"
+        f"CHARACTER DESIGN: {character_guide}"
+    )
+    with st.spinner("Designing the story characters…"):
+        character_reference = _generate_story_image(reference_prompt)
+
+    illustrations = []
+    for index, scene in enumerate(plan["scenes"], start=1):
+        visual_prompt = (
+            "Create one beautiful 16:9 cinematic cartoon illustration for a scene in a "
+            "polished AI-generated animated story video. Use the attached character reference "
+            "image to preserve the exact same character identity, face, hairstyle, clothing, "
+            "body proportions and colour palette. Do not show the reference sheet or a lineup; "
+            "redraw the characters naturally inside this new scene. "
+            "Make the image look like a high-quality 3D animated family film: expressive characters, "
+            "beautifully detailed environment, appealing lighting, layered depth, rich colours, "
+            "soft cinematic shadows and a carefully composed story moment. "
+            "Show a clear, emotionally readable action. Keep visual continuity with the other scenes. "
+            "Leave a little uncluttered space near the bottom for captions. "
+            "Do not render any words, letters, subtitles, speech bubbles, logos, borders or watermarks.\n\n"
+            f"STORY TITLE: {plan.get('title', 'Aurelora Story')}\n"
+            f"SCENE {index} OF {len(plan['scenes'])}: {scene.get('heading', '')}\n"
+            f"SETTING: {scene.get('setting', 'A welcoming story setting')}\n"
+            f"ACTION: {scene.get('visual_action', scene.get('heading', ''))}\n"
+            f"MAIN CHARACTER: {scene.get('main_character', 'Alex')}\n"
+            f"SUPPORTING CHARACTER: {scene.get('supporting_character', '')}\n"
+            f"STORY CONTEXT: {scene.get('narration', '')}"
+        )
+        with st.spinner(f"Illustrating story scene {index} of {len(plan['scenes'])}…"):
+            illustration = _generate_story_image(visual_prompt, character_reference)
+        illustrations.append(illustration)
+
+    return illustrations
 
 
 def generate_academy_quiz(lesson):
@@ -958,7 +1060,7 @@ selected_mode = st.selectbox(
 
 # Story Video Maker is a separate story-led mode with its own saved draft and chat.
 if selected_mode == "Story Video Maker":
-    render_story_video_maker(call_gemini, parse_json_response, generate_video_voice_audio, transcribe_voice_recording)
+    render_story_video_maker(call_gemini, parse_json_response, generate_video_voice_audio, transcribe_voice_recording, generate_story_illustrations)
     st.stop()
 
 # Selecting Video Maker opens its dedicated workspace instead of sending
