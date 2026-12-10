@@ -349,8 +349,9 @@ def _render_video_maker(
             "then adds gentle camera movement, scene transitions and voice narration — all within 30–60 seconds."
         )
         st.caption(
-            "The story script uses a text model. AI cartoon illustrations use Gemini Nano Banana 3, "
-            "which Google currently lists as unavailable on the Gemini API Free tier."
+            "Story illustrations use Cloudflare Workers AI FLUX.2 Klein 4B with a recurring character reference image. "
+            "Connect your Cloudflare Account ID and API token in Streamlit Secrets. The Cloudflare Free plan includes "
+            "10,000 AI neurons per day."
         )
         chat_placeholder = "Tell Aurelora which concept you want explained as a story…"
     else:
