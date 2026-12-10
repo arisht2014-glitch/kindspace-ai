@@ -310,18 +310,21 @@ def _friendly_illustration_error(exc):
     """Turn image-model quota failures into an actionable, non-technical message."""
     detail = str(exc)
     lowered = detail.lower()
-    if "resource_exhausted" in lowered or "429" in lowered or "generate_content_free_tier_requests" in lowered:
+    if "cloudflare_account_id" in lowered or "cloudflare_api_token" in lowered:
         return (
-            "Your story script is safe, but Google has set the free-tier image-generation quota "
-            "for this project/model to 0. A waiting period alone may not fix a zero quota. "
-            "Check the image model's availability in Google AI Studio and enable an eligible "
-            "paid billing tier if you want to generate the cartoon illustrations now. "
-            "You can retry the illustrations after the quota or billing issue is resolved."
+            "Your story script is ready. To create the cartoon artwork, connect Cloudflare Workers AI "
+            "by adding CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN to Streamlit Secrets."
         )
-    if "permission_denied" in lowered or "403" in lowered:
+    if "429" in lowered or "daily free allocation" in lowered or "temporarily busy" in lowered:
         return (
-            "Your story script is ready, but Google has not granted this project access to the "
-            "image-generation model. Check the model's availability, project and API key in Google AI Studio."
+            "Your story script is ready, but Cloudflare Workers AI has reached its free daily image "
+            "allocation or is temporarily busy. Its free allocation resets daily at 00:00 UTC. "
+            "Please retry later."
+        )
+    if "401" in lowered or "403" in lowered or "workers ai read" in lowered:
+        return (
+            "Your story script is ready, but Cloudflare rejected the API token. Check that the token "
+            "has Workers AI Read and Workers AI Edit permissions and belongs to the configured account."
         )
     return f"Your story script is ready, but cartoon illustration generation failed: {detail[:500]}"
 
