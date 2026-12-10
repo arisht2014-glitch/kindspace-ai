@@ -3,6 +3,8 @@ import json
 import os
 import re
 import time
+import urllib.error
+import urllib.request
 from pathlib import Path
 
 import streamlit as st
@@ -34,7 +36,7 @@ st.set_page_config(page_title="Aurelora AI", page_icon="✨", layout="wide")
 MODEL_ID = "gemini-3.5-flash-lite"
 VOICE_MODEL_ID = os.getenv("GEMINI_TRANSCRIPTION_MODEL", MODEL_ID)
 VIDEO_TTS_MODEL_ID = "gemini-3.8-flash-lite-tts"
-STORY_IMAGE_MODEL_ID = os.getenv("AURELORA_STORY_IMAGE_MODEL", "gemini-nano-banana-3")
+STORY_IMAGE_MODEL_ID = "@cf/black-forest-labs/flux-1-schnell"
 MAX_INLINE_AUDIO_BYTES = 14 * 1024 * 1024  # Leave room below Gemini's 20 MB inline request limit.
 
 api_key = st.secrets.get("GEMINI_API_KEY") or os.getenv("GEMINI_API_KEY")
@@ -319,93 +321,111 @@ def generate_video_voice_audio(narration_text):
     return audio_bytes
 
 
-def _generate_story_image(prompt, reference_image=None):
-    """Generate a cinematic cartoon illustration and return normalized PNG bytes."""
+def _generate_story_image(prompt, seed=8101):
+    """Generate a cartoon illustration using Cloudflare Workers AI FLUX.1 Schnell."""
     from io import BytesIO
 
-    contents = [prompt]
-    if reference_image:
-        contents = [
-            types.Part.from_bytes(data=reference_image, mime_type="image/png"),
-            prompt,
-        ]
-
-    response = client.models.generate_content(
-        model=STORY_IMAGE_MODEL_ID,
-        contents=contents,
-        config=types.GenerateContentConfig(
-            response_modalities=["IMAGE"],
-            image_config=types.ImageConfig(
-                aspect_ratio="16:9",
-                image_size="1K",
-            ),
-        ),
-    )
-
-    generated_bytes = None
-    for candidate in getattr(response, "candidates", []) or []:
-        candidate_content = getattr(candidate, "content", None)
-        for part in getattr(candidate_content, "parts", []) or []:
-            inline_image = getattr(part, "inline_data", None)
-            image_data = getattr(inline_image, "data", None)
-            if image_data:
-                generated_bytes = image_data
-                break
-        if generated_bytes:
-            break
-
-    if not generated_bytes:
+    account_id = st.secrets.get("CLOUDFLARE_ACCOUNT_ID") or os.getenv("CLOUDFLARE_ACCOUNT_ID")
+    api_token = st.secrets.get("CLOUDFLARE_API_TOKEN") or os.getenv("CLOUDFLARE_API_TOKEN")
+    if not account_id or not api_token:
         raise RuntimeError(
-            "Gemini did not return a story illustration. Check that your API key "
-            f"can use the {STORY_IMAGE_MODEL_ID} image-generation model."
+            "Cloudflare image generation is not connected yet. Create a free Cloudflare account, "
+            "enable Workers AI, and add CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN "
+            "to Streamlit Secrets. See https://developers.cloudflare.com/workers-ai/get-started/rest-api/."
         )
 
-    image = Image.open(BytesIO(generated_bytes)).convert("RGB")
+    endpoint = (
+        "https://api.cloudflare.com/client/v4/accounts/"
+        f"{account_id}/ai/run/{STORY_IMAGE_MODEL_ID}"
+    )
+    payload = json.dumps({
+        "prompt": (prompt or "")[:2048],
+        "steps": 4,
+        "seed": int(seed),
+    }).encode("utf-8")
+    request = urllib.request.Request(
+        endpoint,
+        data=payload,
+        headers={
+            "Authorization": f"Bearer {api_token}",
+            "Content-Type": "application/json",
+            "Accept": "application/json",
+        },
+        method="POST",
+    )
+
+    try:
+        with urllib.request.urlopen(request, timeout=180) as response:
+            result = json.loads(response.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        detail = exc.read().decode("utf-8", errors="replace")[:1200]
+        if exc.code == 429:
+            raise RuntimeError(
+                "Cloudflare Workers AI has reached its free daily allocation or is temporarily busy. "
+                "The free allocation resets daily at 00:00 UTC. Please retry later. "
+                f"Details: {detail}"
+            ) from exc
+        if exc.code in (401, 403):
+            raise RuntimeError(
+                "Cloudflare rejected the API token. Check that it belongs to the correct account "
+                "and has Workers AI Read and Workers AI Edit permissions. "
+                f"Details: {detail}"
+            ) from exc
+        raise RuntimeError(f"Cloudflare image generation returned HTTP {exc.code}: {detail}") from exc
+    except urllib.error.URLError as exc:
+        raise RuntimeError(f"Could not connect to Cloudflare Workers AI: {exc.reason}") from exc
+    except TimeoutError as exc:
+        raise RuntimeError("Cloudflare image generation timed out. Please retry.") from exc
+
+    if not result.get("success", False):
+        errors = result.get("errors") or result.get("messages") or []
+        raise RuntimeError(f"Cloudflare image generation failed: {errors}")
+
+    image_base64 = (result.get("result") or {}).get("image")
+    if not image_base64:
+        raise RuntimeError("Cloudflare returned no image data for this story scene.")
+
+    try:
+        generated_bytes = base64.b64decode(image_base64)
+        image = Image.open(BytesIO(generated_bytes)).convert("RGB")
+    except Exception as exc:
+        raise RuntimeError("Cloudflare returned image data in an unsupported format.") from exc
+
+    # FLUX.1 Schnell produces a landscape-friendly artwork canvas; the video renderer
+    # applies a consistent 16:9 crop and cinematic pan/zoom when assembling the MP4.
     output = BytesIO()
     image.save(output, format="PNG", optimize=True)
     return output.getvalue()
 
 
 def generate_story_illustrations(plan):
-    """Create a character reference sheet and consistent AI-cartoon art for every scene."""
+    """Create scene-by-scene cartoon art with consistent written character direction."""
     character_guide = (plan.get("character_guide") or "").strip()
     if not character_guide:
         first_scene = plan["scenes"][0]
         character_guide = (
             f"Main character: {first_scene.get('main_character', 'Alex')}. "
             f"Supporting character: {first_scene.get('supporting_character', '')}. "
-            "Use a memorable, friendly, age-appropriate animated character design."
+            "Use one memorable, friendly, age-appropriate animated character design."
         )
 
-    reference_prompt = (
-        "Create a professional character-design reference sheet for a polished, AI-made, "
-        "family-friendly 3D cartoon story video. Show the recurring characters clearly, "
-        "full-body, standing side by side, against a simple clean studio background. "
-        "Give them expressive faces, appealing proportions, detailed hair and clothing, "
-        "soft cinematic lighting, rich but tasteful colours, dimensional materials and "
-        "the polished finish of a high-quality animated feature film. "
-        "Keep the character designs simple enough to remain visually consistent in a sequence. "
-        "Do not include text, labels, logos, borders or watermarks.\n\n"
-        f"CHARACTER DESIGN: {character_guide}"
-    )
-    with st.spinner("Designing the story characters…"):
-        character_reference = _generate_story_image(reference_prompt)
-
     illustrations = []
+    story_title = plan.get("title", "Aurelora Story")
     for index, scene in enumerate(plan["scenes"], start=1):
         visual_prompt = (
-            "Create one beautiful 16:9 cinematic cartoon illustration for a scene in a "
-            "polished AI-generated animated story video. Use the attached character reference "
-            "image to preserve the exact same character identity, face, hairstyle, clothing, "
-            "body proportions and colour palette. Do not show the reference sheet or a lineup; "
-            "redraw the characters naturally inside this new scene. "
-            "Make the image look like a high-quality 3D animated family film: expressive characters, "
-            "beautifully detailed environment, appealing lighting, layered depth, rich colours, "
-            "soft cinematic shadows and a carefully composed story moment. "
-            "Show a clear, emotionally readable action. Keep visual continuity with the other scenes. "
-            "Leave a little uncluttered space near the bottom for captions. "
-            "Do not render any words, letters, subtitles, speech bubbles, logos, borders or watermarks.\n\n"
-            f"STORY TITLE: {plan.get('title', 'Aurelora Story')}\n"
+            "Create one polished, AI-generated 3D cartoon illustration for a family-friendly "
+            "animated story video. Landscape widescreen composition, cinematic animated-film "
+            "quality, expressive characters, attractive detailed environment, dimensional "
+            "materials, soft global illumination, gentle cinematic shadows, rich balanced colours, "
+            "clear emotional storytelling and professional composition. "
+            "Keep the recurring character designs exactly aligned to the descriptions below in "
+            "every scene: same face shape, skin/fur tone where applicable, hairstyle, clothing, "
+            "accessories, age, body proportions and colour palette. Do not redesign the characters. "
+            "Show a clear visual action and natural pose. Leave a little uncluttered space near "
+            "the bottom for captions. No words, letters, subtitles, speech bubbles, logos, "
+            "borders or watermarks.\n\n"
+            f"STORY TITLE: {story_title}\n"
+            f"RECURRING CHARACTER DESIGN — KEEP CONSISTENT: {character_guide}\n"
             f"SCENE {index} OF {len(plan['scenes'])}: {scene.get('heading', '')}\n"
             f"SETTING: {scene.get('setting', 'A welcoming story setting')}\n"
             f"ACTION: {scene.get('visual_action', scene.get('heading', ''))}\n"
@@ -413,12 +433,12 @@ def generate_story_illustrations(plan):
             f"SUPPORTING CHARACTER: {scene.get('supporting_character', '')}\n"
             f"STORY CONTEXT: {scene.get('narration', '')}"
         )
-        with st.spinner(f"Illustrating story scene {index} of {len(plan['scenes'])}…"):
-            illustration = _generate_story_image(visual_prompt, character_reference)
+        with st.spinner(f"Illustrating story scene {index} of {len(plan['scenes'])} with FLUX.1 Schnell…"):
+            # Same base seed encourages visual continuity; scene details still vary the composition.
+            illustration = _generate_story_image(visual_prompt, seed=8100 + index)
         illustrations.append(illustration)
 
     return illustrations
-
 
 def generate_academy_quiz(lesson):
     """Generate a short, checked quiz using only the selected curated lesson as the topic."""
