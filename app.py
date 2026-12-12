@@ -835,7 +835,7 @@ if active_section == "About Us":
         st.markdown("### 📊 SafeSpace Dashboard")
         st.write("View session-based learning activity and safety trends in the app.")
         st.markdown("### 🎬 Video Maker")
-        st.write("Create more detailed storybook-style cartoon videos with animated characters and optional spoken narration.")
+        st.write("Create cinematic AI-generated 3D storybook videos with moving characters, connected scenes and synchronized sound.")
         st.markdown("### 💬 Ask Aurelora")
         st.write("Ask questions about empathy, privacy, misinformation and responsible technology use.")
 
@@ -911,7 +911,7 @@ if not conversation["messages"]:
         },
         {
             "title": "🎬 Video Maker",
-            "description": "Create detailed cartoon videos with optional spoken narration and downloadable audio.",
+            "description": "Create cinematic AI-generated 3D storybook videos with moving characters and synchronized audio.",
             "mode": "Video Maker",
         },
         {
