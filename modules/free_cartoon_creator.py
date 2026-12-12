@@ -337,6 +337,7 @@ function playVoice(index){
 async function prepareNarration(){
  if(!AUDIO_CLIPS.length)return;
  if(!audioContext){audioContext=new (window.AudioContext||window.webkitAudioContext)();audioDestination=audioContext.createMediaStreamDestination()}
+ const resumePromise=audioContext.resume();
  if(decodedClips.length!==AUDIO_CLIPS.length){
   decodedClips=[];
   for(const encoded of AUDIO_CLIPS){
@@ -346,7 +347,7 @@ async function prepareNarration(){
    decodedClips.push(buffer);
   }
  }
- await audioContext.resume();
+ await resumePromise;
 }
 function drawScene(elapsed){
  const safe=Math.min(elapsed,STORY.duration-.001),index=Math.min(STORY.scenes.length-1,Math.floor(safe/SCENE)),local=safe-index*SCENE;
