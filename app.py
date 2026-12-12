@@ -12,6 +12,7 @@ from google.genai import types
 
 from modules.dashboard import record_activity, record_session_start
 from modules.academy import render_academy, validate_generated_quiz
+from modules.animated_story_creator import render_animated_story_creator
 from modules.safespace import render_safespace_dashboard
 from modules.history import (
     add_message,
@@ -51,6 +52,7 @@ TASKS = [
     "Help me reply safely",
     "Create an interactive kindness story",
     "Check a screenshot or meme (Image AI)",
+    "Animated Story Creator",
 ]
 DISTRESS_KEYWORDS = [
     "want to die", "kill myself", "hurt myself", "suicide",
@@ -832,6 +834,8 @@ if active_section == "About Us":
         st.write("Practise rewriting messages respectfully and responding without escalating conflict.")
         st.markdown("### 📊 SafeSpace Dashboard")
         st.write("View session-based learning activity and safety trends in the app.")
+        st.markdown("### 🎬 Animated Story Creator")
+        st.write("Turn an idea into a multi-scene animated short film with moving characters, narration and captions.")
         st.markdown("### 💬 Ask Aurelora")
         st.write("Ask questions about empathy, privacy, misinformation and responsible technology use.")
 
@@ -906,6 +910,11 @@ if not conversation["messages"]:
             "section": "SafeSpace Dashboard",
         },
         {
+            "title": "🎬 Animated Story Creator",
+            "description": "Create a short animated story from your idea, with moving scenes, narration and captions.",
+            "mode": "Animated Story Creator",
+        },
+        {
             "title": "✨ Rewrite with kindness",
             "description": "Turn a difficult message into respectful, clear and constructive language.",
             "mode": "Rewrite it kindly",
@@ -956,6 +965,10 @@ selected_mode = st.selectbox(
     key="ks_mode",
     label_visibility="collapsed",
 )
+
+if selected_mode == "Animated Story Creator":
+    render_animated_story_creator(call_gemini, parse_json_response)
+    st.stop()
 
 # Display the conversation, like a familiar AI chat workspace.
 for message in conversation["messages"]:
