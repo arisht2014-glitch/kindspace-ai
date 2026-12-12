@@ -844,9 +844,10 @@ if active_section == "About Us":
     st.divider()
     st.markdown("## How Aurelora is built")
     st.write(
-        "Aurelora is built with Python and Streamlit, with Google's Gemini API powering "
-        "AI-supported conversations and learning activities. The project is developed using "
-        "GitHub and deployed through Streamlit Community Cloud."
+        "Aurelora is built with Python and Streamlit. Gemini powers the main chat, learning "
+        "and voice-dictation tools, while local Ollama models write animated story scripts and "
+        "Three.js renders the 3D cartoon scenes in the browser. The project is developed using "
+        "GitHub and can run locally or through Streamlit Community Cloud."
     )
 
     st.markdown("## Our promise")
