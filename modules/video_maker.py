@@ -22,7 +22,7 @@ MODEL_ACCESS_URL = "https://huggingface.co/Lightricks/LTX-2.5-Diffusers"
 THEMES = ("Kindness", "Friendship", "Online safety", "Cyberbullying awareness", "Teamwork", "Confidence")
 
 
-def _story_plan(idea: str, theme: str, hero: str, friend: str, looks: str) -> dict:
+def _gemini_story_plan(idea: str, theme: str, hero: str, friend: str, looks: str) -> dict:
     key = st.secrets.get("GEMINI_API_KEY") or os.getenv("GEMINI_API_KEY")
     if not key:
         raise RuntimeError("GEMINI_API_KEY is not configured.")
@@ -69,6 +69,55 @@ Return only JSON:
     story["characters"] = {"hero": hero, "friend": friend, "looks": looks}
     return story
 
+
+
+def _story_plan(idea: str, theme: str, hero: str, friend: str, looks: str) -> dict:
+    """Use Gemini when available, but never block story creation during a Gemini outage."""
+    try:
+        plan = _gemini_story_plan(idea, theme, hero, friend, looks)
+        plan["planning_mode"] = "gemini"
+        return plan
+    except Exception as exc:
+        # This fallback keeps the free video generator usable even when text API access fails.
+        style = (
+            "Premium cinematic 3D animated storybook film, dimensional stylized characters, expressive faces, "
+            "detailed hair and clothing, richly modelled 3D environment, soft global illumination, natural shadows, "
+            "cinematic camera movement and natural body animation. No flat illustration, no text or subtitles."
+        )
+        identity = (
+            f"Keep the same two recurring characters in every scene: {hero} and {friend}. "
+            f"Preserve their exact visual appearance: {looks}."
+        )
+        opening = (
+            f"Story premise: {idea}. {hero} and {friend} appear in the same scene. "
+            "Show a small challenge or emotional moment beginning, with a clear visible reaction."
+        )
+        ending = (
+            f"Continue the story: {hero} and {friend} work together and reach a positive outcome. "
+            "Show visible movement, a natural interaction, expressive smiles and a warm ending."
+        )
+        plan = {
+            "title": idea.strip()[:70] or f"A {theme.lower()} story",
+            "logline": idea.strip(),
+            "scenes": [
+                {
+                    "heading": "The beginning",
+                    "story_beat": opening,
+                    "video_prompt": f"{style} {identity} Opening wide shot. {opening} Gentle camera dolly-in.",
+                    "dialogue_and_audio": f'{hero}: "Let us see what we can do." Soft environmental ambience.',
+                },
+                {
+                    "heading": "A happy ending",
+                    "story_beat": ending,
+                    "video_prompt": f"{style} {identity} Continue directly from the preceding moment with identical characters. {ending} Finish on a cinematic two-shot.",
+                    "dialogue_and_audio": f'{friend}: "We did it together!" Gentle uplifting sound and natural ambience.',
+                },
+            ],
+            "characters": {"hero": hero, "friend": friend, "looks": looks},
+            "planning_mode": "local_fallback",
+            "planner_note": f"{type(exc).__name__}: {str(exc)[:220]}",
+        }
+        return plan
 
 def _local_video(value) -> Path:
     if isinstance(value, dict):
@@ -176,9 +225,14 @@ def render_video_maker() -> None:
                 with st.spinner("Writing the story and planning the shots..."):
                     st.session_state["aurelora_ltx_story"] = _story_plan(idea.strip(), theme, hero.strip(), friend.strip(), looks.strip())
                 st.session_state.pop("aurelora_ltx_video", None)
-                st.success("Your story is ready. Review the scenes below.")
+                if st.session_state["aurelora_ltx_story"].get("planning_mode") == "local_fallback":
+                    st.warning("Gemini's story service is unavailable. Aurelora created a local two-scene plan, so you can still try AI video generation.")
+                    with st.expander("Story-planning diagnostic"):
+                        st.code(st.session_state["aurelora_ltx_story"].get("planner_note", "No extra details."))
+                else:
+                    st.success("Your AI-written story is ready. Review the scenes below.")
             except Exception as exc:
-                st.error(f"Could not create the story plan ({type(exc).__name__}). Check the Gemini setup and try again.")
+                st.error(f"Could not create the story plan: {type(exc).__name__}: {str(exc)[:300]}")
 
     story = st.session_state.get("aurelora_ltx_story")
     if not story:
