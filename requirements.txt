@@ -1,4 +1,6 @@
 streamlit>=1.52.0
 google-genai>=2.33.0
 pillow
+magic_hour
+imageio-ffmpeg>=0.5.1
 requests>=2.31.0
