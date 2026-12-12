@@ -13,6 +13,7 @@ from google.genai import types
 from modules.dashboard import record_activity, record_session_start
 from modules.academy import render_academy, validate_generated_quiz
 from modules.animated_story_creator import render_animated_story_creator
+from modules.free_cartoon_creator import render_free_cartoon_creator
 from modules.safespace import render_safespace_dashboard
 from modules.history import (
     add_message,
@@ -53,6 +54,7 @@ TASKS = [
     "Create an interactive kindness story",
     "Check a screenshot or meme (Image AI)",
     "Animated Story Creator",
+    "Free Cartoon Video Maker",
 ]
 DISTRESS_KEYWORDS = [
     "want to die", "kill myself", "hurt myself", "suicide",
@@ -911,8 +913,13 @@ if not conversation["messages"]:
         },
         {
             "title": "🎬 Animated Story Creator",
-            "description": "Create a short animated story from your idea, with moving scenes, narration and captions.",
+            "description": "Create AI-generated animated scenes with captions and optional narration.",
             "mode": "Animated Story Creator",
+        },
+        {
+            "title": "🎨 Free Cartoon Video Maker",
+            "description": "Create unlimited template-driven cartoon videos in your browser without video API credits.",
+            "mode": "Free Cartoon Video Maker",
         },
         {
             "title": "✨ Rewrite with kindness",
@@ -968,6 +975,10 @@ selected_mode = st.selectbox(
 
 if selected_mode == "Animated Story Creator":
     render_animated_story_creator(call_gemini, parse_json_response)
+    st.stop()
+
+if selected_mode == "Free Cartoon Video Maker":
+    render_free_cartoon_creator()
     st.stop()
 
 # Display the conversation, like a familiar AI chat workspace.
