@@ -12,7 +12,6 @@ from google.genai import types
 
 from modules.dashboard import record_activity, record_session_start
 from modules.academy import render_academy, validate_generated_quiz
-from modules.video_maker import render_video_maker
 from modules.safespace import render_safespace_dashboard
 from modules.history import (
     add_message,
@@ -34,7 +33,6 @@ st.set_page_config(page_title="Aurelora AI", page_icon="✨", layout="wide")
 MODEL_ID = os.getenv("AURELORA_TEXT_MODEL", "gemini-3.5-flash-lite")
 TEXT_FALLBACK_MODEL_ID = os.getenv("AURELORA_TEXT_FALLBACK_MODEL", "gemini-4-hydrogen")
 VOICE_MODEL_ID = os.getenv("GEMINI_TRANSCRIPTION_MODEL", MODEL_ID)
-VIDEO_TTS_MODEL_ID = "gemini-3.8-flash-lite-tts"
 MAX_INLINE_AUDIO_BYTES = 14 * 1024 * 1024  # Leave room below Gemini's 20 MB inline request limit.
 
 api_key = st.secrets.get("GEMINI_API_KEY") or os.getenv("GEMINI_API_KEY")
@@ -53,7 +51,6 @@ TASKS = [
     "Help me reply safely",
     "Create an interactive kindness story",
     "Check a screenshot or meme (Image AI)",
-    "Video Maker",
 ]
 DISTRESS_KEYWORDS = [
     "want to die", "kill myself", "hurt myself", "suicide",
@@ -337,53 +334,6 @@ def transcribe_voice_recording(audio_recording):
     return transcript.strip()
 
 
-def generate_video_voice_audio(narration_text):
-    """Generate a WAV narration track with Gemini TTS after video approval."""
-    text = (narration_text or "").strip()
-    if not text:
-        raise ValueError("There is no narration text to speak.")
-
-    response = client.models.generate_content(
-        model=VIDEO_TTS_MODEL_ID,
-        contents=[{
-            "role": "user",
-            "parts": [{
-                "text": text,
-                "speech_metadata": {
-                    "style": "Warm, friendly, clear educational narrator at a natural medium pace."
-                },
-            }],
-        }],
-        config={
-            "response_modalities": ["AUDIO"],
-            "speech_config": {"voice_config": {"voice": "Kore"}},
-        },
-    )
-
-    audio_bytes = None
-    for candidate in getattr(response, "candidates", []) or []:
-        candidate_content = getattr(candidate, "content", None)
-        for part in getattr(candidate_content, "parts", []) or []:
-            inline_audio = getattr(part, "inline_data", None)
-            data = getattr(inline_audio, "data", None)
-            if data:
-                audio_bytes = data
-                break
-        if audio_bytes:
-            break
-
-    if not audio_bytes:
-        raise RuntimeError(
-            "Gemini did not return voice audio. Check that your API key has access "
-            "to the Gemini 3.8 Flash-Lite TTS model."
-        )
-    if not isinstance(audio_bytes, bytes):
-        audio_bytes = bytes(audio_bytes)
-    if not audio_bytes.startswith(b"RIFF"):
-        raise RuntimeError("Gemini returned an unsupported audio format; a WAV narration was expected.")
-    return audio_bytes
-
-
 def generate_academy_quiz(lesson):
     """Generate a short, checked quiz using only the selected curated lesson as the topic."""
     prompt = (
@@ -612,10 +562,6 @@ if not st.session_state.get("ks_active_conversation"):
 st.session_state.setdefault("ks_mode", TASKS[0])
 record_session_start()
 st.session_state.setdefault("ks_pending_prompt", None)
-
-# Video Maker now opens from the AI tool dropdown, not the workspace navigation.
-if st.session_state.get("ks_active_section") == "Video Maker":
-    st.session_state["ks_active_section"] = "Home"
 
 # ---------------------------------------------------------------------
 # ChatGPT-style sidebar: New chat first, then recent history
@@ -886,8 +832,6 @@ if active_section == "About Us":
         st.write("Practise rewriting messages respectfully and responding without escalating conflict.")
         st.markdown("### 📊 SafeSpace Dashboard")
         st.write("View session-based learning activity and safety trends in the app.")
-        st.markdown("### 🎬 Video Maker")
-        st.write("Create short educational videos from a topic, review the script and approve before rendering.")
         st.markdown("### 💬 Ask Aurelora")
         st.write("Ask questions about empathy, privacy, misinformation and responsible technology use.")
 
@@ -962,11 +906,6 @@ if not conversation["messages"]:
             "section": "SafeSpace Dashboard",
         },
         {
-            "title": "🎬 Video Maker",
-            "description": "Turn a topic into a 30–60 second educational video, review the script, and approve before rendering.",
-            "mode": "Video Maker",
-        },
-        {
             "title": "✨ Rewrite with kindness",
             "description": "Turn a difficult message into respectful, clear and constructive language.",
             "mode": "Rewrite it kindly",
@@ -1008,21 +947,15 @@ if not conversation["messages"]:
 
 # Keep the active tool visible and changeable in the main workspace.
 st.caption("Choose what Aurelora should help with:")
-# If an older session still has Story Video Maker selected, move it to regular Video Maker.
-if st.session_state.get("ks_mode") == "Story Video Maker":
-    st.session_state["ks_mode"] = "Video Maker"
+# Clear an old selection for the removed slide-style video maker.
+if st.session_state.get("ks_mode") not in TASKS:
+    st.session_state["ks_mode"] = TASKS[0]
 selected_mode = st.selectbox(
     "AI tool",
     TASKS,
     key="ks_mode",
     label_visibility="collapsed",
 )
-
-# Selecting Video Maker opens its dedicated workspace instead of sending
-# the topic through the ordinary chat-response pipeline.
-if selected_mode == "Video Maker":
-    render_video_maker(call_gemini, parse_json_response, generate_video_voice_audio, transcribe_voice_recording)
-    st.stop()
 
 # Display the conversation, like a familiar AI chat workspace.
 for message in conversation["messages"]:
