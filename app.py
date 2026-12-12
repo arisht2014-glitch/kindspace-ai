@@ -12,8 +12,7 @@ from google.genai import types
 
 from modules.dashboard import record_activity, record_session_start
 from modules.academy import render_academy, validate_generated_quiz
-from modules.animated_story_creator import render_animated_story_creator
-from modules.free_cartoon_creator import render_free_cartoon_creator
+from modules.free_cartoon_creator import render_video_maker
 from modules.safespace import render_safespace_dashboard
 from modules.history import (
     add_message,
@@ -53,8 +52,7 @@ TASKS = [
     "Help me reply safely",
     "Create an interactive kindness story",
     "Check a screenshot or meme (Image AI)",
-    "Animated Story Creator",
-    "Free Cartoon Video Maker",
+    "Video Maker",
 ]
 DISTRESS_KEYWORDS = [
     "want to die", "kill myself", "hurt myself", "suicide",
@@ -836,8 +834,8 @@ if active_section == "About Us":
         st.write("Practise rewriting messages respectfully and responding without escalating conflict.")
         st.markdown("### 📊 SafeSpace Dashboard")
         st.write("View session-based learning activity and safety trends in the app.")
-        st.markdown("### 🎬 Animated Story Creator")
-        st.write("Turn an idea into a multi-scene animated short film with moving characters, narration and captions.")
+        st.markdown("### 🎬 Video Maker")
+        st.write("Create more detailed storybook-style cartoon videos with animated characters and optional spoken narration.")
         st.markdown("### 💬 Ask Aurelora")
         st.write("Ask questions about empathy, privacy, misinformation and responsible technology use.")
 
@@ -912,14 +910,9 @@ if not conversation["messages"]:
             "section": "SafeSpace Dashboard",
         },
         {
-            "title": "🎬 Animated Story Creator",
-            "description": "Create AI-generated animated scenes with captions and optional narration.",
-            "mode": "Animated Story Creator",
-        },
-        {
-            "title": "🎨 Free Cartoon Video Maker",
-            "description": "Create unlimited template-driven cartoon videos in your browser without video API credits.",
-            "mode": "Free Cartoon Video Maker",
+            "title": "🎬 Video Maker",
+            "description": "Create detailed cartoon videos with optional spoken narration and downloadable audio.",
+            "mode": "Video Maker",
         },
         {
             "title": "✨ Rewrite with kindness",
@@ -973,12 +966,8 @@ selected_mode = st.selectbox(
     label_visibility="collapsed",
 )
 
-if selected_mode == "Animated Story Creator":
-    render_animated_story_creator(call_gemini, parse_json_response)
-    st.stop()
-
-if selected_mode == "Free Cartoon Video Maker":
-    render_free_cartoon_creator()
+if selected_mode == "Video Maker":
+    render_video_maker()
     st.stop()
 
 # Display the conversation, like a familiar AI chat workspace.
