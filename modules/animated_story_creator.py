@@ -24,11 +24,42 @@ SCENE_SECONDS = 5
 DURATION_OPTIONS = (10, 15, 20, 30)
 
 
-def _api_key() -> str | None:
+def _find_nested_secret(container, target: str) -> str | None:
+    """Find a named key at the root or inside a TOML section, without displaying it."""
     try:
-        return st.secrets.get("MAGIC_HOUR_API_KEY") or os.getenv("MAGIC_HOUR_API_KEY") or None
+        items = container.items()
     except Exception:
-        return os.getenv("MAGIC_HOUR_API_KEY") or None
+        return None
+
+    for key, value in items:
+        if str(key).strip().casefold() == target.casefold():
+            if value is not None and str(value).strip():
+                return str(value).strip()
+
+    for value in container.values():
+        if hasattr(value, "items"):
+            found = _find_nested_secret(value, target)
+            if found:
+                return found
+    return None
+
+
+def _api_key() -> str | None:
+    # Prefer the documented top-level setting, but also accept a key placed
+    # inside a TOML section such as [api_keys] or [magic_hour].
+    try:
+        direct = st.secrets.get("MAGIC_HOUR_API_KEY")
+        if direct is not None and str(direct).strip():
+            return str(direct).strip()
+        nested = _find_nested_secret(st.secrets, "MAGIC_HOUR_API_KEY")
+        if nested:
+            return nested
+    except Exception:
+        pass
+
+    # Environment variables are also supported for deployments that use them.
+    env_value = os.getenv("MAGIC_HOUR_API_KEY")
+    return env_value.strip() if env_value and env_value.strip() else None
 
 
 def _headers(api_key: str) -> dict[str, str]:
@@ -347,10 +378,14 @@ def render_animated_story_creator(call_gemini, parse_json_response) -> None:
 
     api_key = _api_key()
     if not api_key:
-        st.warning("Connect Magic Hour to enable animated video generation.")
-        st.code('MAGIC_HOUR_API_KEY = "your_actual_magic_hour_key"', language="toml")
-        st.markdown("Create a key in the [Magic Hour Developer Hub](https://magichour.ai/developer), then add it under Streamlit Cloud → Manage app → Settings → Secrets.")
+        st.warning("Aurelora cannot detect MAGIC_HOUR_API_KEY in this app's Streamlit Secrets or environment variables.")
+        st.markdown("In the **Secrets** tab for this exact deployed app, paste the two key lines below at the top level (do not put them under a [section] heading):")
+        st.code('GEMINI_API_KEY = "your_existing_gemini_key"\nMAGIC_HOUR_API_KEY = "your_actual_magic_hour_key"', language="toml")
+        st.markdown("Then click **Save** and reboot the app. Make sure you are editing the same Streamlit app URL that displays this screen.")
+        st.markdown("Create or copy your key from the [Magic Hour Developer Hub](https://magichour.ai/developer). Never paste the real key into GitHub or this chat.")
         return
+
+    st.success("Magic Hour API key detected. Checking access to the video and voice services…")
 
     try:
         voices = _fetch_voices(api_key)
