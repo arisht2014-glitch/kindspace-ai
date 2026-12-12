@@ -22,7 +22,7 @@ MODEL_ACCESS_URL = "https://huggingface.co/Lightricks/LTX-2.5-Diffusers"
 THEMES = ("Kindness", "Friendship", "Online safety", "Cyberbullying awareness", "Teamwork", "Confidence")
 
 
-def _gemini_story_plan(idea: str, theme: str, hero: str, friend: str, looks: str) -> dict:
+def _gemini_story_plan(idea: str, theme: str, hero: str, friend: str, looks: str, model: str | None = None) -> dict:
     key = st.secrets.get("GEMINI_API_KEY") or os.getenv("GEMINI_API_KEY")
     if not key:
         raise RuntimeError("GEMINI_API_KEY is not configured.")
@@ -52,7 +52,7 @@ Return only JSON:
 }}
 """
     response = genai.Client(api_key=key).models.generate_content(
-        model=os.getenv("AURELORA_TEXT_MODEL", "gemini-3.5-flash-lite"),
+        model=model or os.getenv("AURELORA_TEXT_MODEL", "gemini-3.5-flash-lite"),
         contents=prompt,
         config=types.GenerateContentConfig(response_mime_type="application/json", temperature=0.65, max_output_tokens=2000),
     )
@@ -73,13 +73,20 @@ Return only JSON:
 
 def _story_plan(idea: str, theme: str, hero: str, friend: str, looks: str) -> dict:
     """Use Gemini when available, but never block story creation during a Gemini outage."""
-    try:
-        plan = _gemini_story_plan(idea, theme, hero, friend, looks)
-        plan["planning_mode"] = "gemini"
-        return plan
-    except Exception as exc:
-        # This fallback keeps the free video generator usable even when text API access fails.
-        style = (
+    errors = []
+    configured_model = os.getenv("AURELORA_TEXT_MODEL", "gemini-3.5-flash-lite")
+    fallback_model = os.getenv("AURELORA_TEXT_FALLBACK_MODEL", "gemini-3.8-flash")
+    for model in dict.fromkeys([configured_model, fallback_model]):
+        try:
+            plan = _gemini_story_plan(idea, theme, hero, friend, looks, model=model)
+            plan["planning_mode"] = "gemini"
+            plan["planner_model"] = model
+            return plan
+        except Exception as exc:
+            errors.append(f"{model}: {type(exc).__name__}: {str(exc)[:180]}")
+
+    # This fallback keeps the free video generator usable even when text API access fails.
+    style = (
             "Premium cinematic 3D animated storybook film, dimensional stylized characters, expressive faces, "
             "detailed hair and clothing, richly modelled 3D environment, soft global illumination, natural shadows, "
             "cinematic camera movement and natural body animation. No flat illustration, no text or subtitles."
@@ -115,7 +122,7 @@ def _story_plan(idea: str, theme: str, hero: str, friend: str, looks: str) -> di
             ],
             "characters": {"hero": hero, "friend": friend, "looks": looks},
             "planning_mode": "local_fallback",
-            "planner_note": f"{type(exc).__name__}: {str(exc)[:220]}",
+            "planner_note": " | ".join(errors),
         }
         return plan
 
