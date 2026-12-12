@@ -385,9 +385,12 @@ async function begin(makeRecording){
   setButtons(false);return;
  }
  if(objectUrl){URL.revokeObjectURL(objectUrl);objectUrl=null}
- stopVoice();download.style.display="none";video.style.display="none";active=-1;playing=true;recording=makeRecording;start=performance.now();setButtons(true);drawScene(0);
+ stopVoice();download.style.display="none";video.style.display="none";active=-1;playing=true;recording=makeRecording;start=performance.now();setButtons(true);
  if(makeRecording){
   if(!window.MediaRecorder||!canvas.captureStream){playing=false;recording=false;setButtons(false);status.textContent="This browser does not support video recording. Please try Chrome or Edge.";return}
+  // Paint the opening frame before capture, but wait to start narration until
+  // the recorder is already running so the first spoken word is not clipped.
+  active=0;drawScene(0);
   const canvasStream=canvas.captureStream(30),tracks=canvasStream.getVideoTracks();
   if(audioDestination)audioDestination.stream.getAudioTracks().forEach(track=>tracks.push(track));
   const stream=new MediaStream(tracks);
@@ -405,8 +408,12 @@ async function begin(makeRecording){
    status.textContent=AUDIO_CLIPS.length?"Your video with spoken narration is ready. Download it below.":"Your video is ready. Download it below.";
   };
   recorder.start(250);
+  active=-1;drawScene(0);
   status.textContent=AUDIO_CLIPS.length?"Recording picture and narration audio together… keep this tab open.":"Recording your video… keep this tab open.";
- }else status.textContent=AUDIO_CLIPS.length?"Preview playing with narration…":"Preview playing…";
+ }else{
+  drawScene(0);
+  status.textContent=AUDIO_CLIPS.length?"Preview playing with narration…":"Preview playing…";
+ }
  frame=requestAnimationFrame(tick);
 }
 previewBtn.addEventListener("click",()=>begin(false));
