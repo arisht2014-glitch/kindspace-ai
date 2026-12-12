@@ -305,6 +305,7 @@ def _generate_story_video(api_key: str, plan: dict, visual_style: str, voice: di
             final_clips.append(captioned)
 
         narration_path = None
+        narration_failed = False
         try:
             narration_dir = work / "narration"
             narration_dir.mkdir(parents=True, exist_ok=True)
@@ -323,12 +324,17 @@ def _generate_story_video(api_key: str, plan: dict, visual_style: str, voice: di
             voice_downloads = list(getattr(voice_result, "downloaded_paths", []) or [])
             if voice_downloads and Path(voice_downloads[0]).exists():
                 narration_path = Path(voice_downloads[0])
+            else:
+                narration_failed = True
         except Exception:
             # Keep the animation deliverable even when the optional narration service fails.
             narration_path = None
+            narration_failed = True
 
         output_path = work / "aurelora_animated_story.mp4"
         _assemble_video(final_clips, narration_path, output_path, len(plan["scenes"]) * SCENE_SECONDS)
+        if narration_failed:
+            st.warning("Your animated scenes and captions are ready, but Magic Hour could not create the voice narration. The MP4 will have no spoken audio; check your voice-generation credits and try again.")
         progress.progress(1.0, text="Your animated story is ready")
         return output_path.read_bytes()
 
