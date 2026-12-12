@@ -225,9 +225,9 @@ function drawCharacter(x,y,colour,name,action,t,phase){
 function drawScene(elapsed){
  const safe=Math.min(elapsed,STORY.duration-.001),index=Math.min(STORY.scenes.length-1,Math.floor(safe/SCENE)),local=safe-index*SCENE;
  const scene=STORY.scenes[index];
- if(index!==active){active=index;status.textContent=scene.heading+" — "+scene.actionText}
+ if(index!==active){active=index;status.textContent=scene.heading+" — "+scene.action_text}
  background(scene.setting,local);
- const actionA=scene.actionA,actionB=scene.actionB;
+ const actionA=scene.action_a,actionB=scene.action_b;
  drawCharacter(460,300,STORY.colours[0],STORY.names[0],actionA,local,0);
  drawCharacter(805,300,STORY.colours[1],STORY.names[1],actionB,local,1.4);
  // title and scene badge
