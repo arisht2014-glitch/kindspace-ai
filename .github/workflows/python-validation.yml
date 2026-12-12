@@ -1,0 +1,29 @@
+name: Python syntax validation
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "app.py"
+      - "modules/**"
+      - "requirements.txt"
+      - ".github/workflows/python-validation.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "app.py"
+      - "modules/**"
+      - "requirements.txt"
+
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Compile application and modules
+        run: python -m compileall -q app.py modules
