@@ -1,5 +1,7 @@
 """Aurelora Video Maker: richer 2.5D cartoons with downloadable spoken narration.
 
+This module is browser-rendered, so every visitor uses their own device for video frames.
+
 Video frames are rendered in each visitor's browser. Optional speech is created
 with edge-tts, then mixed into the browser MediaRecorder stream so the exported
 WebM contains both video and narration audio.
