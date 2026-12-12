@@ -91,40 +91,40 @@ def _story_plan(idea: str, theme: str, hero: str, friend: str, looks: str) -> di
             "detailed hair and clothing, richly modelled 3D environment, soft global illumination, natural shadows, "
             "cinematic camera movement and natural body animation. No flat illustration, no text or subtitles."
         )
-        identity = (
-            f"Keep the same two recurring characters in every scene: {hero} and {friend}. "
-            f"Preserve their exact visual appearance: {looks}."
-        )
-        opening = (
-            f"Story premise: {idea}. {hero} and {friend} appear in the same scene. "
-            "Show a small challenge or emotional moment beginning, with a clear visible reaction."
-        )
-        ending = (
-            f"Continue the story: {hero} and {friend} work together and reach a positive outcome. "
-            "Show visible movement, a natural interaction, expressive smiles and a warm ending."
-        )
-        plan = {
-            "title": idea.strip()[:70] or f"A {theme.lower()} story",
-            "logline": idea.strip(),
-            "scenes": [
-                {
-                    "heading": "The beginning",
-                    "story_beat": opening,
-                    "video_prompt": f"{style} {identity} Opening wide shot. {opening} Gentle camera dolly-in.",
-                    "dialogue_and_audio": f'{hero}: "Let us see what we can do." Soft environmental ambience.',
-                },
-                {
-                    "heading": "A happy ending",
-                    "story_beat": ending,
-                    "video_prompt": f"{style} {identity} Continue directly from the preceding moment with identical characters. {ending} Finish on a cinematic two-shot.",
-                    "dialogue_and_audio": f'{friend}: "We did it together!" Gentle uplifting sound and natural ambience.',
-                },
-            ],
-            "characters": {"hero": hero, "friend": friend, "looks": looks},
-            "planning_mode": "local_fallback",
-            "planner_note": " | ".join(errors),
-        }
-        return plan
+    identity = (
+        f"Keep the same two recurring characters in every scene: {hero} and {friend}. "
+        f"Preserve their exact visual appearance: {looks}."
+    )
+    opening = (
+        f"Story premise: {idea}. {hero} and {friend} appear in the same scene. "
+        "Show a small challenge or emotional moment beginning, with a clear visible reaction."
+    )
+    ending = (
+        f"Continue the story: {hero} and {friend} work together and reach a positive outcome. "
+        "Show visible movement, a natural interaction, expressive smiles and a warm ending."
+    )
+    plan = {
+        "title": idea.strip()[:70] or f"A {theme.lower()} story",
+        "logline": idea.strip(),
+        "scenes": [
+            {
+                "heading": "The beginning",
+                "story_beat": opening,
+                "video_prompt": f"{style} {identity} Opening wide shot. {opening} Gentle camera dolly-in.",
+                "dialogue_and_audio": f'{hero}: "Let us see what we can do." Soft environmental ambience.',
+            },
+            {
+                "heading": "A happy ending",
+                "story_beat": ending,
+                "video_prompt": f"{style} {identity} Continue directly from the preceding moment with identical characters. {ending} Finish on a cinematic two-shot.",
+                "dialogue_and_audio": f'{friend}: "We did it together!" Gentle uplifting sound and natural ambience.',
+            },
+        ],
+        "characters": {"hero": hero, "friend": friend, "looks": looks},
+        "planning_mode": "local_fallback",
+        "planner_note": " | ".join(errors),
+    }
+    return plan
 
 def _local_video(value) -> Path:
     if isinstance(value, dict):
