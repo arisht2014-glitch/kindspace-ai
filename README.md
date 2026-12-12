@@ -11,6 +11,7 @@ KindSpace AI is the GitHub project and repository name. The app interface is bra
 - **Rewrite it kindly:** express a reasonable point more respectfully.
 - **Help me reply safely:** practise a calm response and know when to stop, block/report, or ask a trusted adult.
 - **Create a kindness mini-story:** learn through a short, fictional story.
+- **Animated Story Creator:** turn a prompt into multiple five-second AI-generated animated clips, with captions, voice narration and a downloadable MP4. The app estimates Magic Hour credits before generation. Character consistency is guided by repeated written prompts and can vary between clips.
 - **Voice dictation:** record a short message, transcribe it with Gemini, review or edit the transcript, and then send it to Aurelora.
 
 Voice dictation is built directly into the chat composer using Streamlit's microphone icon (`st.chat_input(accept_audio=True)`) and the Gemini Interactions API. The browser asks for microphone permission. Users record from the microphone icon; the app transcribes the recording and places the transcript directly into the same message box for review and editing. The transcript is not sent as a chat message until the user presses Send. The app requests `store=False` for the transcription interaction and does not add the raw audio recording to chat history. Transcript text then passes through the app's existing email, phone-number, and @username redaction before it is added to the conversation. This redaction does not detect every identifier, so do not speak real names, school names, addresses, passwords, or other sensitive information. The `store=False` option requests that the interaction not be stored as an Interactions resource; it does not override Google's terms or guarantee that no service logs exist. Audio and transcript processing remains subject to Google's current Gemini API terms and data-use policies.
@@ -20,6 +21,7 @@ Chat conversations, Academy scores, activity counts and SafeSpace trends are kep
 ## Technology
 - Python and Streamlit (1.52.0 or later)
 - Gemini Developer API using Google's google-genai SDK (2.3.0 or later for the Interactions API)
+- Magic Hour Python SDK for animated video clips and narration (optional; requires `MAGIC_HOUR_API_KEY` and account credits)
 - GitHub and Streamlit Community Cloud
 
 ## Run locally
@@ -42,7 +44,7 @@ Task-specific instructions live in `kindspace_core.py`, separately from the Stre
 The Gemini client is cached for reuse during Streamlit reruns. Each model request has a bounded timeout. Provider errors are not displayed verbatim.
 
 ## Deploy
-Use `app.py` as the Streamlit main file. Add `GEMINI_API_KEY` to Streamlit app Secrets, then restart the app after changing dependencies or secrets.
+Use `app.py` as the Streamlit main file. Add `GEMINI_API_KEY` to Streamlit app Secrets. Add `MAGIC_HOUR_API_KEY` as well to enable Animated Story Creator. Restart the app after changing dependencies or secrets.
 
 ## Safety and privacy limitations
 Aurelora can make mistakes and cannot reliably identify every instance of bullying, misinformation, distress, abuse, or danger. It does not contact an adult, report content, block users, or provide emergency support. For serious situations, students should tell a trusted adult immediately; if someone is in immediate danger, get an adult and contact local emergency services.
