@@ -12,7 +12,7 @@ from google.genai import types
 
 from modules.dashboard import record_activity, record_session_start
 from modules.academy import render_academy, validate_generated_quiz
-from modules.free_cartoon_creator import render_video_maker
+from modules.video_maker import render_video_maker
 from modules.safespace import render_safespace_dashboard
 from modules.history import (
     add_message,
