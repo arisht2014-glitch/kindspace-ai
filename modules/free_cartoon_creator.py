@@ -317,5 +317,5 @@ def render_free_cartoon_creator() -> None:
     st.divider()
     st.subheader("Preview and export")
     st.caption("Select Preview to watch the animation. Select Create video to record and download the complete cartoon.")
-    st.iframe(_render_html(story), height=650, scrolling=False)
+    st.iframe(_render_html(story), height=650, alt="Free cartoon video preview and recorder")
     st.caption("Video rendering runs in each visitor's browser. There is no per-video generation charge to Aurelora. The browser must support canvas recording; Chrome and Edge on desktop are recommended.")
