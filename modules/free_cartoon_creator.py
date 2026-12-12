@@ -1,11 +1,19 @@
-"""Free, browser-rendered cartoon video maker for Aurelora.
+"""Aurelora Video Maker: richer 2.5D cartoons with downloadable spoken narration.
 
-No video-generation API, provider credits, GPU server, or local Ollama install is used.
-Each visitor's browser renders and records the animation as WebM.
+Video frames are rendered in each visitor's browser. Optional speech is created
+with edge-tts, then mixed into the browser MediaRecorder stream so the exported
+WebM contains both video and narration audio.
 """
 from __future__ import annotations
 
+import asyncio
+import base64
+import hashlib
 import json
+import tempfile
+from pathlib import Path
+
+import edge_tts
 import streamlit as st
 
 THEMES = (
@@ -18,6 +26,10 @@ THEMES = (
 )
 DURATIONS = (15, 20, 30)
 CHARACTER_COLOURS = ("#38b7ad", "#9277df", "#ed927e", "#4d91df", "#e9bd55", "#70b87c")
+VOICE_OPTIONS = {
+    "Neerja · Indian English · Female": "en-IN-NeerjaNeural",
+    "Prabhat · Indian English · Male": "en-IN-PrabhatNeural",
+}
 
 
 def _clean_name(value: str, fallback: str) -> str:
@@ -81,11 +93,9 @@ def _theme_scenes(theme: str) -> list[dict[str, str]]:
 
 def _build_story(topic: str, theme: str, first_name: str, second_name: str, duration: int) -> dict:
     names = [_clean_name(first_name, "Ari"), _clean_name(second_name, "Mira")]
-    beats = _theme_scenes(theme)
-    count = duration // 5
-    selected = beats[:count]
+    selected = _theme_scenes(theme)[: duration // 5]
     scenes = []
-    for index, (heading, action_text, setting, action_a, action_b, caption) in enumerate(selected):
+    for heading, action_text, setting, action_a, action_b, caption in selected:
         scenes.append({
             "heading": heading,
             "action_text": action_text,
@@ -93,7 +103,7 @@ def _build_story(topic: str, theme: str, first_name: str, second_name: str, dura
             "action_a": action_a,
             "action_b": action_b,
             "caption": caption,
-            "narration": f"{names[0]} and {names[1]}: {caption}",
+            "narration": f"{names[0]} and {names[1]}. {caption}",
         })
     short_topic = " ".join((topic or "").split())[:76]
     title = short_topic if short_topic else f"A {theme.lower()} story"
@@ -108,9 +118,35 @@ def _build_story(topic: str, theme: str, first_name: str, second_name: str, dura
     }
 
 
-def _render_html(story: dict) -> str:
+def _story_signature(story: dict, voice: str) -> str:
+    payload = json.dumps({"story": story, "voice": voice}, sort_keys=True, ensure_ascii=False)
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+
+def _generate_narration(story: dict, voice: str) -> list[str]:
+    """Generate one MP3 voice clip per scene using an online neural TTS voice."""
+    async def build_clips(folder: Path) -> list[str]:
+        encoded_clips: list[str] = []
+        for index, scene in enumerate(story["scenes"], start=1):
+            text = " ".join(str(scene["narration"]).split())[:350]
+            if not text:
+                text = str(scene["caption"])
+            target = folder / f"scene_{index:02d}.mp3"
+            communicator = edge_tts.Communicate(text=text, voice=voice, rate="+8%")
+            await asyncio.wait_for(communicator.save(str(target)), timeout=45)
+            if not target.exists() or target.stat().st_size < 500:
+                raise RuntimeError(f"The speech service returned an empty audio clip for scene {index}.")
+            encoded_clips.append(base64.b64encode(target.read_bytes()).decode("ascii"))
+        return encoded_clips
+
+    with tempfile.TemporaryDirectory(prefix="aurelora_voice_") as temporary:
+        return asyncio.run(build_clips(Path(temporary)))
+
+
+def _render_html(story: dict, narration_clips: list[str] | None = None) -> str:
     safe_data = json.dumps(story, ensure_ascii=True, separators=(",", ":"))
     safe_data = safe_data.replace("</", "<\\/").replace("\u2028", "\\u2028").replace("\u2029", "\\u2029")
+    safe_audio = json.dumps(narration_clips or [], separators=(",", ":"))
     page = r"""<!doctype html>
 <html lang="en">
 <head>
@@ -119,7 +155,7 @@ def _render_html(story: dict) -> str:
 <style>
 *{box-sizing:border-box}
 body{margin:0;padding:10px;background:transparent;color:#edf3ff;font-family:Inter,system-ui,Arial,sans-serif}
-.shell{overflow:hidden;border:1px solid rgba(145,172,220,.28);border-radius:19px;background:#101a32;box-shadow:0 12px 32px rgba(0,0,0,.18)}
+.shell{overflow:hidden;border:1px solid rgba(145,172,220,.28);border-radius:19px;background:#101a32;box-shadow:0 12px 32px rgba(0,0,0,.2)}
 canvas{display:block;width:100%;height:auto;aspect-ratio:16/9;background:#91cbee}
 .controls{display:flex;gap:9px;align-items:center;flex-wrap:wrap;padding:12px}
 button{border:1px solid rgba(230,239,255,.16);border-radius:10px;padding:10px 14px;background:#293b5b;color:#fff;font-weight:700;cursor:pointer}
@@ -139,105 +175,196 @@ video{display:none;width:calc(100% - 24px);margin:0 12px 12px;border-radius:11px
 <button class="primary" id="previewBtn">▶ Preview</button>
 <button id="recordBtn">● Create video</button>
 <button id="stopBtn" disabled>■ Stop</button>
-<small>Cartoon animation · 16:9 · __DURATION__ sec</small>
+<small>2.5D storybook · 16:9 · __DURATION__ sec</small>
 </div>
 <div class="status" id="status">Your story is ready to preview.</div>
 <video id="videoPreview" controls playsinline></video>
 <a class="download" id="downloadLink">⬇ Download your video</a>
-<div class="note">Made in your browser. Video rendering does not use AI video credits.</div>
+<div class="note">Narration is mixed into the recording when enabled. Keep this tab open until export finishes.</div>
 </div>
 <script>
 (function(){
 "use strict";
-const STORY=__STORY__, canvas=document.getElementById("film"),ctx=canvas.getContext("2d");
+const STORY=__STORY__, AUDIO_CLIPS=__AUDIO__;
+const canvas=document.getElementById("film"),ctx=canvas.getContext("2d");
 const status=document.getElementById("status"),previewBtn=document.getElementById("previewBtn");
 const recordBtn=document.getElementById("recordBtn"),stopBtn=document.getElementById("stopBtn");
 const video=document.getElementById("videoPreview"),download=document.getElementById("downloadLink");
 const W=canvas.width,H=canvas.height,SCENE=STORY.duration/STORY.scenes.length;
 const palettes={
-park:["#8bd0ed","#76b86c"],garden:["#b2e3dc","#69b982"],school:["#a9c9ea","#b8c8d5"],
-playground:["#9bd4ef","#79c078"],classroom:["#b6cdea","#c6c3a7"],bedroom:["#b7a8e8","#b99fa7"],
-home:["#c5b8eb","#c4b4a1"]
+ park:["#8fc9e7","#79b87b","#d2e4ce"],garden:["#b2dfdc","#73b983","#dce8cb"],
+ school:["#a8c8e7","#b8c8d5","#e2d8c3"],playground:["#a3d4ee","#80bd7d","#e7dfc0"],
+ classroom:["#b7cee4","#c7c0a6","#c4a77c"],bedroom:["#b7a8e8","#b99fa7","#d8c9bd"],
+ home:["#c5b8eb","#c4b4a1","#e8d9c5"]
 };
 let active=-1,playing=false,recording=false,start=0,frame=0,recorder=null,chunks=[],objectUrl=null;
+let audioContext=null,audioDestination=null,decodedClips=[],currentVoice=null;
 
 function rounded(c,x,y,w,h,r){c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);c.arcTo(x+w,y+h,x,y+h,r);c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath()}
 function ellipse(x,y,rx,ry,colour){ctx.fillStyle=colour;ctx.beginPath();ctx.ellipse(x,y,rx,ry,0,0,Math.PI*2);ctx.fill()}
-function line(x1,y1,x2,y2,width,colour){ctx.strokeStyle=colour;ctx.lineWidth=width;ctx.lineCap="round";ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke()}
-function background(kind,t){
- const p=palettes[kind]||palettes.park,grad=ctx.createLinearGradient(0,0,0,H);
- grad.addColorStop(0,p[0]);grad.addColorStop(.7,"#e8eff3");grad.addColorStop(1,p[1]);
- ctx.fillStyle=grad;ctx.fillRect(0,0,W,H);
- ellipse(1060,125,54,54,"#ffe5a0");
- for(let i=0;i<4;i++){
-  let x=(130+i*330-(t*10)%1400+1400)%1400-60,y=110+(i%2)*70;
-  ellipse(x,y,52,17,"rgba(255,255,255,.55)");ellipse(x+34,y-10,35,20,"rgba(255,255,255,.55)");ellipse(x+62,y,43,16,"rgba(255,255,255,.55)");
- }
- ctx.fillStyle=p[1];ctx.fillRect(0,475,W,245);
- if(["park","garden","playground"].includes(kind)){
-  for(let i=0;i<5;i++){
-   let x=80+i*285;
-   line(x,490,x,350,18,"#80563a");ellipse(x,335,72,76,i%2?"#55a56b":"#64b579");ellipse(x-28,304,36,36,"#81c985");
-  }
- }else if(["school","classroom"].includes(kind)){
-  ctx.fillStyle="#e7d5b9";ctx.fillRect(120,250,1040,230);
-  ctx.fillStyle="#6f87a7";ctx.fillRect(180,285,170,145);ctx.fillRect(930,285,170,145);
-  ctx.fillStyle="#7e684e";ctx.fillRect(0,465,W,18);
-  if(kind==="classroom"){ctx.fillStyle="#38716f";ctx.fillRect(410,270,460,145);ctx.fillStyle="#fff";ctx.font="bold 30px Arial";ctx.fillText("WELCOME!",540,350)}
- }else if(kind==="bedroom"||kind==="home"){
-  ctx.fillStyle="#8977ae";ctx.fillRect(150,380,340,115);ctx.fillStyle="#f6e8dd";ctx.fillRect(175,345,130,55);
-  ctx.fillStyle="#806b9d";ctx.fillRect(920,210,210,270);
- }
+function strokePath(points,width,colour){ctx.strokeStyle=colour;ctx.lineWidth=width;ctx.lineCap="round";ctx.lineJoin="round";ctx.beginPath();ctx.moveTo(points[0][0],points[0][1]);for(let i=1;i<points.length;i++)ctx.lineTo(points[i][0],points[i][1]);ctx.stroke()}
+function makeGradient(x1,y1,x2,y2,stops){const g=ctx.createLinearGradient(x1,y1,x2,y2);stops.forEach(s=>g.addColorStop(s[0],s[1]));return g}
+function cloud(x,y,s){ellipse(x,y,45*s,17*s,"rgba(255,255,255,.72)");ellipse(x+28*s,y-11*s,32*s,23*s,"rgba(255,255,255,.76)");ellipse(x+57*s,y,42*s,18*s,"rgba(255,255,255,.7)")}
+function tree(x,base,scale,shade){
+ const trunk=makeGradient(x-12,base-150,x+18,base,[[0,"#a97a52"],[.55,"#795137"],[1,"#4e3a2c"]]);
+ ctx.fillStyle=trunk;rounded(ctx,x-13*scale,base-150*scale,26*scale,155*scale,8*scale);ctx.fill();
+ for(let i=0;i<8;i++){const a=i*1.7;const cx=x+Math.cos(a)*34*scale,cy=base-172*scale+Math.sin(a)*27*scale;const r=(31+(i%3)*8)*scale;const g=makeGradient(cx-r,cy-r,cx+r,cy+r,[[0,"#9bd18d"],[.5,shade],[1,"#347b53"]]);ellipse(cx,cy,r,r*.87,g)}
 }
-function drawCharacter(x,y,colour,name,action,t,phase){
- const skin="#e9b58f",hair=phase?"#382e46":"#4a352c",shirt=colour;
- let bob=action==="jump"?Math.abs(Math.sin(t*5+phase))*34:action==="celebrate"?Math.abs(Math.sin(t*6+phase))*12:Math.sin(t*3+phase)*3;
- let px=x+(action==="walk"?Math.sin(t*2+phase)*35:0),py=y-bob;
- const walk=Math.sin(t*8+phase),wave=Math.sin(t*8+phase);
- // shadow and shoes
- ellipse(px,535,73,14,"rgba(24,42,55,.18)");
- // legs
- let leftLeg=action==="walk"?walk*28:0,rightLeg=-leftLeg;
- line(px-18,py+112,px-22+leftLeg,py+176,18,"#35445c");
- line(px+18,py+112,px+22+rightLeg,py+176,18,"#35445c");
- ellipse(px-22+leftLeg,py+180,22,10,"#26374f");ellipse(px+22+rightLeg,py+180,22,10,"#26374f");
- // torso
- const body=ctx.createLinearGradient(px-45,py+50,px+50,py+145);body.addColorStop(0,shirt);body.addColorStop(1,"#ffffff");
- ctx.fillStyle=body;rounded(ctx,px-42,py+45,84,92,22);ctx.fill();
- // arms
- let la=action==="wave"?-1.3:action==="celebrate"||action==="jump"?-1.7:action==="comfort"?-.5:action==="point"?-.95:action==="walk"?walk*.45:.18;
- let ra=action==="wave"?-1.5+wave*.25:action==="celebrate"||action==="jump"?1.7:action==="comfort"?1.0:action==="point"?1.4:action==="walk"?-walk*.45:-.18;
+function background(kind,t){
+ const p=palettes[kind]||palettes.park;
+ const sky=makeGradient(0,0,0,H,[[0,p[0]],[.58,"#e7edf0"],[1,p[1]]]);
+ ctx.fillStyle=sky;ctx.fillRect(0,0,W,H);
+ const sun=ctx.createRadialGradient(1060,135,8,1060,135,120);sun.addColorStop(0,"rgba(255,249,220,.9)");sun.addColorStop(1,"rgba(255,249,220,0)");
+ ctx.fillStyle=sun;ctx.fillRect(900,0,320,300);ellipse(1060,135,45,45,"#fff0ba");
+ for(let i=0;i<4;i++){const x=(100+i*360-(t*7)%1550+1550)%1550-80;cloud(x,100+(i%2)*58,.8+(i%3)*.1)}
+ if(["park","garden","playground"].includes(kind)){
+  // Distant rolling hills and layered ground
+  ctx.fillStyle="#b6d9c1";ctx.beginPath();ctx.moveTo(0,380);ctx.quadraticCurveTo(230,265,430,370);ctx.quadraticCurveTo(770,230,1000,365);ctx.quadraticCurveTo(1160,285,1280,365);ctx.lineTo(1280,720);ctx.lineTo(0,720);ctx.fill();
+  const ground=makeGradient(0,390,0,720,[[0,p[1]],[.7,"#659e65"],[1,"#477b52"]]);ctx.fillStyle=ground;ctx.fillRect(0,390,W,330);
+  // A light winding path gives the landscape depth
+  ctx.fillStyle="#d8c7a3";ctx.beginPath();ctx.moveTo(470,720);ctx.quadraticCurveTo(550,570,615,510);ctx.quadraticCurveTo(700,460,785,720);ctx.fill();
+  tree(95,450,1.05,"#5a9d66");tree(1160,455,1.12,"#4f995f");tree(260,440,.68,"#70b77a");
+  for(let i=0;i<10;i++){const x=40+i*130;ellipse(x,490+(i%3)*12,5,5,i%2?"#f6d48a":"#efb8c9")}
+ }else if(["school","classroom"].includes(kind)){
+  ctx.fillStyle="#e6d8c1";ctx.fillRect(110,215,1060,300);
+  ctx.fillStyle="#c9b99f";ctx.fillRect(110,215,1060,24);
+  // windows with layered panes and reflections
+  for(const x of [165,935]){
+   ctx.fillStyle="#5d7895";rounded(ctx,x,275,180,170,12);ctx.fill();
+   ctx.fillStyle="#b5d7e8";ctx.fillRect(x+9,284,162,152);
+   ctx.fillStyle="rgba(255,255,255,.34)";ctx.fillRect(x+15,290,52,135);
+   strokePath([[x+90,284],[x+90,436]],7,"#6d8398");strokePath([[x+9,360],[x+171,360]],7,"#6d8398");
+  }
+  if(kind==="classroom"){
+   ctx.fillStyle="#477a74";rounded(ctx,415,260,450,160,10);ctx.fill();
+   ctx.fillStyle="#f4f1da";ctx.font="bold 34px Georgia";ctx.fillText("WELCOME!",535,350);
+   ctx.fillStyle="#8a6a4a";ctx.fillRect(0,495,W,225);
+   for(let x of [230,1030]){ctx.fillStyle="#9c724d";ctx.fillRect(x-55,442,110,14);ctx.fillRect(x-44,456,9,58);ctx.fillRect(x+35,456,9,58)}
+  }else{
+   ctx.fillStyle="#8b6e55";ctx.fillRect(0,495,W,225);
+  }
+ }else{
+  ctx.fillStyle="#e7daca";ctx.fillRect(0,430,W,290);
+  if(kind==="bedroom"||kind==="home"){
+   ctx.fillStyle="#79678f";rounded(ctx,125,365,360,145,22);ctx.fill();
+   ctx.fillStyle="#f3e5dc";rounded(ctx,150,330,140,64,18);ctx.fill();
+   ctx.fillStyle="#a37d69";ctx.fillRect(110,505,390,18);
+   ctx.fillStyle="#927da6";ctx.fillRect(925,190,210,315);
+   ctx.fillStyle="#b7d8e6";ctx.fillRect(945,210,170,135);
+   ctx.fillStyle="rgba(255,255,255,.5)";ctx.fillRect(953,218,48,118);
+   ctx.fillStyle="#9a7857";ctx.fillRect(1020,350,16,155);
+  }
+ }
+ // Subtle foreground vignette and floor shading
+ const vignette=ctx.createRadialGradient(640,350,230,640,350,850);vignette.addColorStop(0,"rgba(12,30,45,0)");vignette.addColorStop(1,"rgba(12,30,45,.16)");ctx.fillStyle=vignette;ctx.fillRect(0,0,W,H);
+}
+function drawCharacter(x,groundY,colour,name,action,t,phase){
+ const skinTone=phase?"#c98765":"#e8b18c",hairTone=phase?"#302a3e":"#49342c";
+ const bob=action==="jump"?Math.abs(Math.sin(t*5+phase))*.48:action==="celebrate"?Math.abs(Math.sin(t*5+phase))*.16:Math.sin(t*2.6+phase)*.025;
+ const px=x+(action==="walk"?Math.sin(t*2.1+phase)*30:0),base=groundY-bob*60;
+ const walk=Math.sin(t*7.2+phase),armWave=Math.sin(t*7+phase);
+ // Soft contact shadow and floor glow
+ const shadow=ctx.createRadialGradient(px,groundY-3,8,px,groundY-3,92);shadow.addColorStop(0,"rgba(24,41,48,.30)");shadow.addColorStop(1,"rgba(24,41,48,0)");
+ ctx.fillStyle=shadow;ctx.beginPath();ctx.ellipse(px,groundY-3,100,22,0,0,Math.PI*2);ctx.fill();
+ // Legs with denim shading and moving knees
+ const legL=action==="walk"?walk*22:action==="sit"?-8:0,legR=-legL;
+ const jeans=makeGradient(px-35,base-112,px+35,base-4,[[0,"#536b89"],[.42,"#344d6d"],[1,"#273a56"]]);
+ strokePath([[px-19,base-105],[px-22+legL*.55,base-54],[px-26+legL,base-13]],23,jeans);
+ strokePath([[px+19,base-105],[px+22+legR*.55,base-54],[px+26+legR,base-13]],23,jeans);
+ strokePath([[px-28+legL,base-35],[px-25+legL,base-17]],3,"rgba(220,232,246,.25)");
+ strokePath([[px+24+legR,base-35],[px+27+legR,base-17]],3,"rgba(220,232,246,.25)");
+ // Shoes with highlight and sole
+ const shoe=(sx)=>{ellipse(sx,base-5,25,12,"#202e43");ellipse(sx-2,base-11,24,10,"#425b76");strokePath([[sx-10,base-13],[sx+7,base-13]],2,"#d8e5ee")};
+ shoe(px-26+legL);shoe(px+27+legR);
+ // Neck and body
+ const shirt=makeGradient(px-55,base-245,px+55,base-90,[[0,"#ffffff"],[.18,colour],[.66,colour],[1,"#36506a"]]);
+ ctx.fillStyle=skinTone;rounded(ctx,px-14,base-236,28,35,9);ctx.fill();
+ ctx.fillStyle=shirt;ctx.beginPath();ctx.moveTo(px-37,base-225);ctx.quadraticCurveTo(px,base-244,px+37,base-225);ctx.lineTo(px+53,base-109);ctx.quadraticCurveTo(px,base-88,px-53,base-109);ctx.closePath();ctx.fill();
+ // Collar, seams and pocket
+ ctx.fillStyle="rgba(255,255,255,.72)";ctx.beginPath();ctx.moveTo(px-16,base-225);ctx.lineTo(px,base-205);ctx.lineTo(px+17,base-225);ctx.lineTo(px+7,base-195);ctx.lineTo(px,base-190);ctx.lineTo(px-8,base-195);ctx.closePath();ctx.fill();
+ strokePath([[px-32,base-119],[px+31,base-119]],2,"rgba(255,255,255,.25)");
+ ctx.fillStyle="rgba(255,255,255,.18)";rounded(ctx,px+13,base-166,22,26,4);ctx.fill();
+ // Arms use two articulated segments with skin hands
+ let leftAngle=action==="wave"?-2.45:action==="celebrate"||action==="jump"?-2.5:action==="comfort"?-.8:action==="point"?-1.8:action==="walk"?-.45+walk*.35:-.18;
+ let rightAngle=action==="wave"?2.45+armWave*.16:action==="celebrate"||action==="jump"?2.5:action==="comfort"?1.15:action==="point"?1.75:action==="walk"?.45-walk*.35:.18;
  const arm=(side,angle)=>{
-  let sx=px+side*37,sy=py+66;
-  let ex=sx+Math.sin(angle)*65,ey=sy+Math.cos(angle)*65;
-  line(sx,sy,ex,ey,17,shirt);ellipse(ex,ey,11,11,skin);
+  const sx=px+side*41,sy=base-211;
+  const ex=sx+Math.sin(angle)*40,ey=sy+Math.cos(angle)*40;
+  const hx=sx+Math.sin(angle)*77,hy=sy+Math.cos(angle)*77;
+  const armShade=makeGradient(sx-12,sy,sx+18,hy,[[0,"#f2c6a6"],[.4,colour],[1,"#36516f"]]);
+  strokePath([[sx,sy],[ex,ey],[hx,hy]],20,armShade);
+  ellipse(ex,ey,11,11,skinTone);ellipse(hx,hy,11,12,skinTone);
+  ellipse(hx-3,hy-4,4,3,"rgba(255,255,255,.3)");
  };
- arm(-1,la);arm(1,ra);
- // head
- ellipse(px,py+8,48,52,skin);
- ctx.fillStyle=hair;ctx.beginPath();ctx.arc(px,py-2,49,Math.PI,Math.PI*2);ctx.lineTo(px+47,py+3);ctx.quadraticCurveTo(px+25,py-12,px,py+2);ctx.quadraticCurveTo(px-25,py-12,px-47,py+3);ctx.fill();
- ellipse(px-17,py+9,5,7,"#273347");ellipse(px+17,py+9,5,7,"#273347");
- ctx.strokeStyle="#934c50";ctx.lineWidth=3;ctx.beginPath();ctx.arc(px,py+22,13,.15,Math.PI-.15);ctx.stroke();
- // name tag
- ctx.fillStyle="rgba(13,28,49,.72)";rounded(ctx,px-65,py-65,130,28,12);ctx.fill();
- ctx.fillStyle="#fff";ctx.font="bold 16px Arial";ctx.textAlign="center";ctx.fillText(name,px,py-45);ctx.textAlign="left";
+ arm(-1,leftAngle);arm(1,rightAngle);
+ // Head: shaded cheeks, jaw and ears
+ const headY=base-292;
+ const face=makeGradient(px-65,headY-55,px+66,headY+65,[[0,"#ffe0bd"],[.48,skinTone],[1,"#b9795c"]]);
+ ellipse(px,headY,65,73,face);
+ ellipse(px-62,headY+5,11,17,skinTone);ellipse(px+62,headY+5,11,17,skinTone);
+ // Hair cap and side locks
+ const hair=makeGradient(px-60,headY-65,px+52,headY+8,[[0,"#725344"],[.42,hairTone],[1,"#211e2b"]]);
+ ctx.fillStyle=hair;ctx.beginPath();ctx.moveTo(px-62,headY-4);ctx.quadraticCurveTo(px-73,headY-82,px-5,headY-78);ctx.quadraticCurveTo(px+65,headY-82,px+63,headY-5);ctx.quadraticCurveTo(px+33,headY-22,px+19,headY-48);ctx.quadraticCurveTo(px-7,headY-18,px-28,headY-36);ctx.quadraticCurveTo(px-41,headY-13,px-62,headY-4);ctx.fill();
+ ellipse(px-48,headY+13,13,31,hairTone);ellipse(px+49,headY+10,13,28,hairTone);
+ // Eyebrows, eyes, pupils and tiny catchlights
+ strokePath([[px-30,headY-15],[px-13,headY-19]],4,hairTone);
+ strokePath([[px+12,headY-19],[px+30,headY-15]],4,hairTone);
+ ellipse(px-22,headY+1,10,13,"#fffdf8");ellipse(px+22,headY+1,10,13,"#fffdf8");
+ ellipse(px-20,headY+3,5,8,"#344b68");ellipse(px+24,headY+3,5,8,"#344b68");
+ ellipse(px-22,headY,2.2,3,"#fff");ellipse(px+22,headY,2.2,3,"#fff");
+ ellipse(px-38,headY+28,10,5,"rgba(238,130,123,.22)");ellipse(px+38,headY+28,10,5,"rgba(238,130,123,.22)");
+ // Nose and smile
+ strokePath([[px,headY+9],[px-3,headY+19],[px+3,headY+21]],2,"rgba(139,83,68,.6)");
+ ctx.strokeStyle="#914e4b";ctx.lineWidth=3.2;ctx.beginPath();ctx.arc(px,headY+29,15,.2,Math.PI-.2);ctx.stroke();
+ // Soft highlight on cheek and top of head
+ ellipse(px-20,headY-28,18,8,"rgba(255,255,255,.17)");
+ // Small name label sits below shoes, away from captions
+ ctx.fillStyle="rgba(18,32,52,.72)";rounded(ctx,px-60,base+8,120,25,12);ctx.fill();
+ ctx.fillStyle="#fff";ctx.font="bold 15px Arial";ctx.textAlign="center";ctx.fillText(name,px,base+26);ctx.textAlign="left";
+}
+function stopVoice(){if(currentVoice){try{currentVoice.stop()}catch(e){}currentVoice=null}}
+function playVoice(index){
+ if(!decodedClips.length||!audioContext)return;
+ stopVoice();
+ const clip=decodedClips[index];if(!clip)return;
+ const source=audioContext.createBufferSource(),gain=audioContext.createGain();
+ source.buffer=clip;gain.gain.value=.92;source.connect(gain);
+ gain.connect(audioContext.destination);
+ if(audioDestination)gain.connect(audioDestination);
+ source.onended=()=>{if(currentVoice===source)currentVoice=null};
+ source.start(0);currentVoice=source;
+}
+async function prepareNarration(){
+ if(!AUDIO_CLIPS.length)return;
+ if(!audioContext){audioContext=new (window.AudioContext||window.webkitAudioContext)();audioDestination=audioContext.createMediaStreamDestination()}
+ if(decodedClips.length!==AUDIO_CLIPS.length){
+  decodedClips=[];
+  for(const encoded of AUDIO_CLIPS){
+   const binary=atob(encoded),bytes=new Uint8Array(binary.length);
+   for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
+   const buffer=await audioContext.decodeAudioData(bytes.buffer.slice(0));
+   decodedClips.push(buffer);
+  }
+ }
+ await audioContext.resume();
 }
 function drawScene(elapsed){
  const safe=Math.min(elapsed,STORY.duration-.001),index=Math.min(STORY.scenes.length-1,Math.floor(safe/SCENE)),local=safe-index*SCENE;
  const scene=STORY.scenes[index];
- if(index!==active){active=index;status.textContent=scene.heading+" — "+scene.action_text}
+ if(index!==active){active=index;status.textContent=scene.heading+" — "+scene.action_text;playVoice(index)}
  background(scene.setting,local);
- const actionA=scene.action_a,actionB=scene.action_b;
- drawCharacter(460,300,STORY.colours[0],STORY.names[0],actionA,local,0);
- drawCharacter(805,300,STORY.colours[1],STORY.names[1],actionB,local,1.4);
- // title and scene badge
- ctx.fillStyle="rgba(12,28,52,.68)";rounded(ctx,44,36,710,75,18);ctx.fill();
- ctx.fillStyle="#fff";ctx.font="bold 30px Arial";ctx.fillText(STORY.title,68,83);
- ctx.fillStyle="rgba(12,28,52,.86)";rounded(ctx,42,555,1196,120,22);ctx.fill();
- ctx.fillStyle="#a8f5df";ctx.font="bold 20px Arial";ctx.fillText("SCENE "+(index+1)+" / "+STORY.scenes.length+"  ·  "+STORY.theme.toUpperCase(),70,590);
- ctx.fillStyle="#fff";ctx.font="bold 31px Arial";ctx.fillText(scene.heading,70,630);
- ctx.fillStyle="#e1eaf7";ctx.font="20px Arial";ctx.fillText(scene.caption,70,660);
- ctx.fillStyle="rgba(255,255,255,.4)";ctx.fillRect(52,704,1176,5);ctx.fillStyle="#a7f2df";ctx.fillRect(52,704,1176*Math.min(1,safe/STORY.duration),5);
+ drawCharacter(440,532,STORY.colours[0],STORY.names[0],scene.action_a,local,0);
+ drawCharacter(840,532,STORY.colours[1],STORY.names[1],scene.action_b,local,1.4);
+ // Cinematic title plate
+ ctx.fillStyle="rgba(12,27,47,.76)";rounded(ctx,42,31,850,75,18);ctx.fill();
+ ctx.fillStyle="#a8f5df";ctx.font="bold 16px Arial";ctx.fillText(STORY.theme.toUpperCase()+"  ·  AURELORA VIDEO MAKER",66,57);
+ ctx.fillStyle="#fff";ctx.font="bold 29px Georgia";ctx.fillText(STORY.title.slice(0,54),66,91);
+ // Caption plate and progress line
+ ctx.fillStyle="rgba(12,27,47,.88)";rounded(ctx,42,582,1196,98,20);ctx.fill();
+ ctx.fillStyle="#a8f5df";ctx.font="bold 16px Arial";ctx.fillText("SCENE "+(index+1)+" / "+STORY.scenes.length,68,610);
+ ctx.fillStyle="#fff";ctx.font="bold 27px Georgia";ctx.fillText(scene.heading,68,646);
+ ctx.fillStyle="#e1eaf7";ctx.font="19px Arial";ctx.fillText(scene.caption,68,671);
+ ctx.fillStyle="rgba(255,255,255,.35)";ctx.fillRect(52,704,1176,5);ctx.fillStyle="#a7f2df";ctx.fillRect(52,704,1176*Math.min(1,safe/STORY.duration),5);
 }
 function setButtons(activeState){previewBtn.disabled=activeState;recordBtn.disabled=activeState;stopBtn.disabled=!activeState}
 function tick(now){
@@ -246,48 +373,57 @@ function tick(now){
  if(elapsed>=STORY.duration){drawScene(STORY.duration-.001);playing=false;if(recording&&recorder&&recorder.state!=="inactive")recorder.stop();else setButtons(false);return}
  drawScene(elapsed);frame=requestAnimationFrame(tick);
 }
-function begin(makeRecording){
+async function begin(makeRecording){
  if(playing)return;
+ try{
+  await prepareNarration();
+ }catch(error){
+  status.textContent="Narration audio could not be loaded. Please regenerate the voice track and try again.";
+  setButtons(false);return;
+ }
  if(objectUrl){URL.revokeObjectURL(objectUrl);objectUrl=null}
- download.style.display="none";video.style.display="none";active=-1;playing=true;recording=makeRecording;start=performance.now();setButtons(true);drawScene(0);
+ stopVoice();download.style.display="none";video.style.display="none";active=-1;playing=true;recording=makeRecording;start=performance.now();setButtons(true);drawScene(0);
  if(makeRecording){
-  if(!window.MediaRecorder||!canvas.captureStream){playing=false;recording=false;setButtons(false);status.textContent="Your browser does not support video recording. Please try Chrome or Edge.";return}
-  const stream=canvas.captureStream(30);
-  const mimeTypes=["video/webm;codecs=vp9","video/webm;codecs=vp8","video/webm","video/mp4"];
+  if(!window.MediaRecorder||!canvas.captureStream){playing=false;recording=false;setButtons(false);status.textContent="This browser does not support video recording. Please try Chrome or Edge.";return}
+  const canvasStream=canvas.captureStream(30),tracks=canvasStream.getVideoTracks();
+  if(audioDestination)audioDestination.stream.getAudioTracks().forEach(track=>tracks.push(track));
+  const stream=new MediaStream(tracks);
+  const mimeTypes=["video/webm;codecs=vp9,opus","video/webm;codecs=vp8,opus","video/webm"];
   const mime=mimeTypes.find(type=>MediaRecorder.isTypeSupported(type))||"";
-  try{recorder=mime?new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:4500000}):new MediaRecorder(stream)}catch(err){recorder=new MediaRecorder(stream)}
+  try{recorder=mime?new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:5200000}):new MediaRecorder(stream)}catch(err){recorder=new MediaRecorder(stream)}
   chunks=[];recorder.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
   recorder.onstop=()=>{
-   recording=false;setButtons(false);
+   stopVoice();recording=false;setButtons(false);
    const type=recorder.mimeType||"video/webm",blob=new Blob(chunks,{type});
    objectUrl=URL.createObjectURL(blob);download.href=objectUrl;
-   const extension=type.includes("mp4")?"mp4":"webm";
-   download.download="aurelora-"+STORY.theme.toLowerCase().replace(/[^a-z0-9]+/g,"-")+"."+extension;
-   download.textContent="⬇ Download your video ("+extension.toUpperCase()+")";download.style.display="block";
-   video.src=objectUrl;video.style.display="block";status.textContent="Your cartoon video is ready. Download it below.";
+   download.download="aurelora-"+STORY.theme.toLowerCase().replace(/[^a-z0-9]+/g,"-")+".webm";
+   download.textContent="⬇ Download your video with audio (WEBM)";download.style.display="block";
+   video.src=objectUrl;video.style.display="block";
+   status.textContent=AUDIO_CLIPS.length?"Your video with spoken narration is ready. Download it below.":"Your video is ready. Download it below.";
   };
-  recorder.start(250);status.textContent="Creating your video in this browser… please keep this tab open.";
- }else status.textContent="Playing preview…";
+  recorder.start(250);
+  status.textContent=AUDIO_CLIPS.length?"Recording picture and narration audio together… keep this tab open.":"Recording your video… keep this tab open.";
+ }else status.textContent=AUDIO_CLIPS.length?"Preview playing with narration…":"Preview playing…";
  frame=requestAnimationFrame(tick);
 }
 previewBtn.addEventListener("click",()=>begin(false));
 recordBtn.addEventListener("click",()=>begin(true));
-stopBtn.addEventListener("click",()=>{playing=false;cancelAnimationFrame(frame);if(recording&&recorder&&recorder.state!=="inactive")recorder.stop();else setButtons(false)});
+stopBtn.addEventListener("click",()=>{playing=false;cancelAnimationFrame(frame);stopVoice();if(recording&&recorder&&recorder.state!=="inactive")recorder.stop();else setButtons(false)});
 drawScene(0);
 })();
 </script>
 </body>
 </html>"""
-    return page.replace("__STORY__", safe_data).replace("__DURATION__", str(story["duration"]))
+    return page.replace("__STORY__", safe_data).replace("__AUDIO__", safe_audio).replace("__DURATION__", str(story["duration"]))
 
 
-def render_free_cartoon_creator() -> None:
-    """Show the no-credit, client-side cartoon creator to public Aurelora visitors."""
-    st.markdown("# 🎨 Free Cartoon Video Maker")
-    st.write("Create and download short animated cartoon videos directly in your browser.")
-    st.caption("No video API keys, Ollama installation, provider credits or video-generation quotas. The animation is template-driven and rendered on the viewer's device.")
+def render_video_maker() -> None:
+    """Show Aurelora's richer no-video-credit cartoon maker with optional recorded narration."""
+    st.markdown("# 🎬 Aurelora Video Maker")
+    st.write("Create short storybook-style cartoon videos with more detailed characters, layered scenes and optional spoken narration.")
+    st.caption("The animation runs in each visitor's browser. Voice narration is generated online and mixed into the downloadable video. No paid video-generation API or per-video video credits are used.")
 
-    with st.form("aurelora_free_cartoon_form"):
+    with st.form("aurelora_video_maker_form"):
         topic = st.text_input(
             "Give your video a title or idea",
             placeholder="Example: A small act of kindness makes a new student feel welcome",
@@ -300,22 +436,57 @@ def render_free_cartoon_creator() -> None:
         with right:
             second_name = st.text_input("Character 2 name", value="Mira", max_chars=22)
         duration = st.selectbox("Video duration", DURATIONS, index=1, format_func=lambda x: f"{x} seconds")
-        create = st.form_submit_button("✨ Build my free cartoon", type="primary", use_container_width=True)
+        create = st.form_submit_button("✨ Build my video", type="primary", use_container_width=True)
 
     if create:
         story = _build_story(topic, theme, first_name, second_name, int(duration))
-        st.session_state["aurelora_free_cartoon_story"] = story
-        st.success("Your cartoon storyboard is ready. Preview it, then record the video.")
+        st.session_state["aurelora_video_story"] = story
+        st.session_state.pop("aurelora_video_audio", None)
+        st.session_state.pop("aurelora_video_audio_signature", None)
+        st.success("Your video storyboard is ready. Choose a narrator, generate the voice track, then preview and export.")
 
-    story = st.session_state.get("aurelora_free_cartoon_story")
+    story = st.session_state.get("aurelora_video_story")
     if not story:
-        st.markdown("### What you can create")
-        st.write("Short cartoons about kindness, friendship, online safety, cyberbullying awareness, teamwork and confidence. Pick two fictional character names and a duration.")
-        st.info("The free maker creates template-driven cartoon stories. It does not generate photorealistic AI footage or spoken narration.")
+        st.markdown("### Create your cartoon")
+        st.write("Choose a theme, give your characters names and build a short animated story. Add spoken narration to the video before exporting.")
+        st.info("This is a stylised 2.5D storybook animation rather than photorealistic AI footage. The voiceover is optional.")
         return
 
     st.divider()
-    st.subheader("Preview and export")
-    st.caption("Select Preview to watch the animation. Select Create video to record and download the complete cartoon.")
-    st.iframe(_render_html(story), height=650, alt="Free cartoon video preview and recorder")
-    st.caption("Video rendering runs in each visitor's browser. There is no per-video generation charge to Aurelora. The browser must support canvas recording; Chrome and Edge on desktop are recommended.")
+    st.subheader("1. Add spoken narration")
+    voice_label = st.selectbox("Narrator voice", list(VOICE_OPTIONS.keys()), index=0, key="aurelora_video_voice")
+    voice = VOICE_OPTIONS[voice_label]
+    include_audio = st.checkbox("Include spoken narration in my downloaded video", value=True, key="aurelora_video_audio_enabled")
+    signature = _story_signature(story, voice)
+    audio_state = st.session_state.get("aurelora_video_audio")
+    audio_ready = bool(
+        include_audio
+        and isinstance(audio_state, list)
+        and st.session_state.get("aurelora_video_audio_signature") == signature
+        and len(audio_state) == len(story["scenes"])
+    )
+
+    if include_audio:
+        if audio_ready:
+            st.success(f"Voice narration is ready for all {len(audio_state)} scenes. It will be included in the video recording.")
+        else:
+            st.caption("Generate a spoken line for every scene. The audio will play during preview and be mixed into the downloaded WebM.")
+            if st.button("🔊 Generate voice narration", type="primary", use_container_width=True):
+                try:
+                    with st.spinner("Creating the spoken narration for each scene…"):
+                        clips = _generate_narration(story, voice)
+                    st.session_state["aurelora_video_audio"] = clips
+                    st.session_state["aurelora_video_audio_signature"] = signature
+                    st.success("Narration generated successfully. The video will include this audio track.")
+                    st.rerun()
+                except Exception as exc:
+                    st.error("The voice service could not create the narration. Check your internet connection and try again. Details: " + str(exc)[:260])
+    else:
+        st.info("Narration is switched off. The exported video will be silent.")
+
+    st.divider()
+    st.subheader("2. Preview and export")
+    st.caption("Press Preview to watch and hear the narration. Press Create video to record the picture and audio together.")
+    narration_clips = audio_state if audio_ready else []
+    st.iframe(_render_html(story, narration_clips), height=720, alt="Aurelora Video Maker animation preview and video recorder")
+    st.caption("Export format: WebM with Opus audio when narration is enabled. Narration text is sent to Microsoft's online speech service to create the voice track; do not include private or identifying information in story names or text.")
