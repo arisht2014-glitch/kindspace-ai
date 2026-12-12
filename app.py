@@ -37,11 +37,9 @@ VOICE_MODEL_ID = os.getenv("GEMINI_TRANSCRIPTION_MODEL", MODEL_ID)
 MAX_INLINE_AUDIO_BYTES = 14 * 1024 * 1024  # Leave room below Gemini's 20 MB inline request limit.
 
 api_key = st.secrets.get("GEMINI_API_KEY") or os.getenv("GEMINI_API_KEY")
-if not api_key:
-    st.error("Missing GEMINI_API_KEY. Add it to Streamlit Secrets or environment variables.")
-    st.stop()
-
-client = genai.Client(api_key=api_key, http_options={"api_version": "v1beta"})
+# The local Animated Story Creator uses Ollama and can run without a Gemini key.
+# Other Aurelora learning/chat tools still use Gemini when a key is configured.
+client = genai.Client(api_key=api_key, http_options={"api_version": "v1beta"}) if api_key else None
 
 TASKS = [
     "Ask Aurelora anything",
@@ -239,6 +237,8 @@ def _generate_content_with_retry(model, contents, config, attempts=3):
 
 def call_gemini(prompt, image_file=None, json_mode=False):
     """Generate text with retries and an automatic Gemini 4 Hydrogen failover."""
+    if client is None:
+        raise RuntimeError("This Aurelora feature needs GEMINI_API_KEY. The Animated Story Creator uses local Ollama and does not need a Gemini key.")
     contents = [prompt]
     if image_file is not None:
         image_file.seek(0)
@@ -302,6 +302,8 @@ def parse_json_response(raw):
 
 def transcribe_voice_recording(audio_recording):
     """Transcribe a short WAV recording. Raw audio is not added to chat history."""
+    if client is None:
+        raise RuntimeError("Voice dictation needs GEMINI_API_KEY. Add it to your local Streamlit Secrets.")
     audio_bytes = audio_recording.getvalue()
     if not audio_bytes:
         raise ValueError("The recording is empty.")
@@ -835,7 +837,7 @@ if active_section == "About Us":
         st.markdown("### 📊 SafeSpace Dashboard")
         st.write("View session-based learning activity and safety trends in the app.")
         st.markdown("### 🎬 Animated Story Creator")
-        st.write("Turn an idea into a multi-scene animated short film with moving characters, narration and captions.")
+        st.write("Turn an idea into a multi-scene 3D cartoon with moving characters and story captions.")
         st.markdown("### 💬 Ask Aurelora")
         st.write("Ask questions about empathy, privacy, misinformation and responsible technology use.")
 
@@ -911,7 +913,7 @@ if not conversation["messages"]:
         },
         {
             "title": "🎬 Animated Story Creator",
-            "description": "Create a short animated story from your idea, with moving scenes, narration and captions.",
+            "description": "Create a short 3D cartoon story from your idea, with moving characters, scenes and captions.",
             "mode": "Animated Story Creator",
         },
         {
@@ -967,7 +969,7 @@ selected_mode = st.selectbox(
 )
 
 if selected_mode == "Animated Story Creator":
-    render_animated_story_creator(call_gemini, parse_json_response)
+    render_animated_story_creator()
     st.stop()
 
 # Display the conversation, like a familiar AI chat workspace.
