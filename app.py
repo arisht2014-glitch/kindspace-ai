@@ -1050,8 +1050,7 @@ chat_submission = st.chat_input(
     audio_sample_rate=16000,
 )
 
-# Scroll to the actual interaction area after a feature is selected, and to the
-# newest response after Aurelora replies.
+# Jump straight to the bottom of the workspace after selecting a feature or receiving a reply.
 focus_chat = st.session_state.pop("ks_focus_chat_input", False)
 scroll_to_workspace = st.session_state.pop("ks_scroll_to_workspace", False)
 scroll_chat_bottom = st.session_state.pop("ks_scroll_chat_bottom", False)
@@ -1060,22 +1059,24 @@ if focus_chat or scroll_to_workspace or scroll_chat_bottom:
         """
         <script>
         const parentDoc = window.parent.document;
-        const scrollToInteraction = () => {
-          const composer = parentDoc.querySelector('[data-testid="stChatInput"]');
-          const uploader = parentDoc.querySelector('[data-testid="stFileUploader"]');
-          const target = uploader || composer;
-          if (target) {
-            target.scrollIntoView({behavior: 'instant', block: 'center'});
-          } else {
-            parentDoc.defaultView.scrollTo({
-              top: parentDoc.documentElement.scrollHeight,
-              behavior: 'instant'
-            });
-          }
+        const jumpToWorkspaceBottom = () => {
+          const candidates = [
+            parentDoc.querySelector('[data-testid="stMain"]'),
+            parentDoc.querySelector('section.main'),
+            parentDoc.querySelector('[data-testid="stAppViewContainer"]'),
+            parentDoc.scrollingElement,
+            parentDoc.documentElement
+          ].filter(Boolean);
+          candidates.forEach((element) => {
+            if (element.scrollHeight > element.clientHeight) {
+              element.scrollTop = element.scrollHeight;
+            }
+          });
+          parentDoc.defaultView.scrollTo(0, parentDoc.documentElement.scrollHeight);
           const input = parentDoc.querySelector('[data-testid="stChatInput"] textarea');
           if (input && FOCUS_CHAT) input.focus({preventScroll: true});
         };
-        requestAnimationFrame(scrollToInteraction);
+        requestAnimationFrame(jumpToWorkspaceBottom);
         </script>
         """.replace("FOCUS_CHAT", "true" if focus_chat else "false"),
         height=0,
