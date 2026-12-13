@@ -32,10 +32,11 @@ class CanvaError(RuntimeError):
     pass
 
 
+DEFAULT_REDIRECT_URI = "https://numberguessinggame-k54yvrmdximyeymanxav2o.streamlit.app/"
+
 _CANVA_SETTING_NAMES = (
     "CANVA_CLIENT_ID",
     "CANVA_CLIENT_SECRET",
-    "CANVA_REDIRECT_URI",
 )
 
 
@@ -77,6 +78,10 @@ def _setting_with_source(name):
     env_value = str(os.getenv(name, "")).strip()
     if env_value and not _is_placeholder(env_value):
         return env_value, "environment"
+
+    # The deployed app URL is fixed, so this value should not require a secret.
+    if name == "CANVA_REDIRECT_URI":
+        return DEFAULT_REDIRECT_URI, "built-in app URL"
     return "", "not visible to this app"
 
 
