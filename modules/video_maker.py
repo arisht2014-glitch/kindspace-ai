@@ -12,6 +12,10 @@ import streamlit.components.v1 as components
 from PIL import Image, ImageDraw, ImageFont, ImageOps
 
 from modules.history import add_message, get_active_conversation
+from modules.canva_integration import (
+    CanvaError, create_presentation, handle_oauth_callback,
+    is_configured as canva_is_configured, start_oauth,
+)
 
 ALLOWED_DURATIONS = tuple(range(30, 61))
 WIDTH, HEIGHT = 1280, 720
@@ -326,6 +330,38 @@ def _render_mp4(plan, duration, generate_presentation_image=None):
             raise RuntimeError(f"Audio/video export failed: {detail}")
         return output.read_bytes()
 
+
+def _render_fallback_pptx(plan):
+    """Build a PowerPoint backup using Aurelora's existing slide renderer."""
+    try:
+        from pptx import Presentation
+        from pptx.util import Inches
+    except ImportError as exc:
+        raise RuntimeError("PowerPoint export package is missing. Install python-pptx.") from exc
+
+    with tempfile.TemporaryDirectory(prefix="aurelora_pptx_") as folder:
+        work = Path(folder)
+        presentation = Presentation()
+        presentation.slide_width = Inches(13.333)
+        presentation.slide_height = Inches(7.5)
+        blank = presentation.slide_layouts[6]
+        for index, scene in enumerate(plan["scenes"], start=1):
+            image_path = work / f"slide_{index:02d}.png"
+            _make_slide(
+                scene["heading"], scene["caption"], index, len(plan["scenes"]),
+                plan.get("title", "Aurelora AI")
+            ).save(image_path, "PNG", optimize=True)
+            slide = presentation.slides.add_slide(blank)
+            slide.shapes.add_picture(
+                str(image_path), 0, 0,
+                width=presentation.slide_width,
+                height=presentation.slide_height,
+            )
+        output = work / "aurelora_presentation.pptx"
+        presentation.save(output)
+        return output.read_bytes()
+
+
 def render_video_maker(call_gemini, parse_json_response, generate_presentation_image=None):
     conversation = get_active_conversation()
     conversation_id = conversation["id"]
@@ -334,6 +370,26 @@ def render_video_maker(call_gemini, parse_json_response, generate_presentation_i
 
     st.markdown("# 🎬 Aurelora PPT Video Creator")
     st.write("Turn any topic into a presentation-style video with AI voice narration.")
+
+    # Canva is the primary presentation engine; Aurelora's built-in renderer is the
+    # automatic backup when Canva is not connected or a Canva operation fails.
+    try:
+        connected_now = handle_oauth_callback()
+        if connected_now:
+            st.success("Canva connected successfully. New presentations will use Canva by default.")
+    except CanvaError as exc:
+        st.warning(str(exc))
+
+    if canva_is_configured() and not st.session_state.get("canva_access_token"):
+        try:
+            st.link_button("Connect Canva", start_oauth(), type="primary")
+            st.caption("Connect once to let Aurelora create editable Canva presentations and export them as PowerPoint.")
+        except CanvaError as exc:
+            st.info(str(exc))
+    elif not canva_is_configured():
+        st.caption("Canva connection setup is pending. Video Maker will use its built-in PowerPoint backup until Canva is configured.")
+    elif st.session_state.get("canva_access_token"):
+        st.caption("✨ Canva is connected — it is the default presentation engine.")
 
     # Reuse the exact same active conversation used by Aurelora's other tools.
     for message in conversation["messages"]:
@@ -399,9 +455,28 @@ def render_video_maker(call_gemini, parse_json_response, generate_presentation_i
             "diagnoses, unsupported claims, or personal data."
         )
         try:
-            with st.spinner("Aurelora is writing your slides and preparing the voice-over..."):
+            with st.spinner("Aurelora is writing your slide outline and narration..."):
                 raw = call_gemini(prompt, json_mode=True)
                 plan = _validate_plan(parse_json_response(raw), int(duration))
+
+            pptx_bytes = None
+            canva_url = None
+            presentation_engine = "Aurelora backup"
+            if st.session_state.get("canva_access_token"):
+                try:
+                    with st.spinner("✨ Canva is designing your editable presentation..."):
+                        pptx_bytes, canva_url = create_presentation(topic.strip(), plan)
+                    presentation_engine = "Canva"
+                except Exception as canva_error:
+                    st.warning(
+                        "Canva could not complete this presentation, so Aurelora automatically "
+                        f"switched to its built-in PowerPoint generator. Details: {str(canva_error)[:220]}"
+                    )
+
+            if pptx_bytes is None:
+                with st.spinner("Creating the Aurelora PowerPoint backup..."):
+                    pptx_bytes = _render_fallback_pptx(plan)
+
             with st.spinner("🎙️ Creating AI narration and rendering your video..."):
                 video_bytes = _render_mp4(plan, int(duration), generate_presentation_image)
             filename = re.sub(
@@ -411,6 +486,9 @@ def render_video_maker(call_gemini, parse_json_response, generate_presentation_i
                 "plan": plan,
                 "video": video_bytes,
                 "filename": filename,
+                "pptx": pptx_bytes,
+                "presentation_engine": presentation_engine,
+                "canva_url": canva_url,
                 "duration": int(duration),
             })
             slide_titles = "; ".join(scene["heading"] for scene in plan["scenes"])
@@ -419,7 +497,8 @@ def render_video_maker(call_gemini, parse_json_response, generate_presentation_i
                 f"Your video **{plan['title']}** is ready! "
                 f"Duration selected: **{duration} seconds**. "
                 f"Slides: {slide_titles}. "
-                "Preview it below and use the download button to save the MP4 with narration."
+                f"Presentation engine: **{presentation_engine}**. "
+                "Download the editable PowerPoint and the narrated MP4 below."
             )
             st.session_state["ks_scroll_chat_bottom"] = True
         except Exception:
@@ -434,7 +513,21 @@ def render_video_maker(call_gemini, parse_json_response, generate_presentation_i
     video_bytes = video_state.get("video")
     if video_bytes:
         st.divider()
-        st.subheader("🎬 Your video is ready")
+        st.subheader("📊 Your presentation")
+        pptx_bytes = video_state.get("pptx")
+        if pptx_bytes:
+            st.download_button(
+                "⬇️ Download PowerPoint (.pptx)",
+                data=pptx_bytes,
+                file_name=video_state.get("filename", "aurelora_presentation") + ".pptx",
+                mime="application/vnd.openxmlformats-officedocument.presentationml.presentation",
+                type="primary",
+                key=f"aur_pptx_download_{conversation_id}",
+            )
+        if video_state.get("canva_url"):
+            st.link_button("Open editable Canva presentation", video_state["canva_url"])
+        st.caption(f"Presentation created with: {video_state.get('presentation_engine', 'Aurelora backup')}")
+        st.subheader("🎬 Your narrated video")
         st.video(video_bytes, format="video/mp4")
         st.download_button(
             "⬇️ Download video with audio (MP4)",
