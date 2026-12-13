@@ -23,7 +23,7 @@ from modules.canva_integration import (
 
 ALLOWED_DURATIONS = tuple(range(30, 61))
 WIDTH, HEIGHT = 1280, 720
-VIDEO_ENGINE_VERSION = "2026.12.13-canva-video-v17"
+VIDEO_ENGINE_VERSION = "2026.12.13-canva-video-v18"
 
 
 def _font(size, bold=False):
@@ -738,6 +738,60 @@ def render_video_maker(call_gemini, parse_json_response, generate_presentation_i
         )
 
     if topic and topic.strip():
+        video_loader = st.empty()
+        video_loader.markdown(
+            """
+            <style>
+            @keyframes aurelora-loader-spin {
+                to { transform: rotate(360deg); }
+            }
+            @keyframes aurelora-loader-pulse {
+                0%, 100% { opacity: .62; transform: scale(.94); }
+                50% { opacity: 1; transform: scale(1.04); }
+            }
+            .aurelora-video-loader {
+                display: flex; align-items: center; gap: 14px;
+                padding: 18px 20px; margin: 12px 0 20px;
+                border: 1px solid rgba(117, 230, 210, .24);
+                border-radius: 16px;
+                background: linear-gradient(110deg, rgba(13, 38, 59, .96), rgba(24, 27, 63, .94));
+                box-shadow: 0 8px 28px rgba(0, 0, 0, .16);
+            }
+            .aurelora-video-loader-ring {
+                width: 30px; height: 30px; flex: 0 0 30px;
+                border-radius: 50%;
+                border: 3px solid rgba(119, 235, 214, .18);
+                border-top-color: #7df3d8;
+                border-right-color: #a89cff;
+                animation: aurelora-loader-spin .85s linear infinite;
+                box-shadow: 0 0 16px rgba(91, 226, 202, .18);
+            }
+            .aurelora-video-loader-title {
+                color: #f4fbff; font-size: 16px; font-weight: 650;
+                letter-spacing: .01em; line-height: 1.35;
+            }
+            .aurelora-video-loader-subtitle {
+                color: #a9bfd1; font-size: 12px; margin-top: 4px;
+            }
+            .aurelora-video-loader-spark {
+                display: inline-block; margin-right: 6px;
+                animation: aurelora-loader-pulse 1.5s ease-in-out infinite;
+            }
+            </style>
+            <div class="aurelora-video-loader" role="status" aria-live="polite">
+                <div class="aurelora-video-loader-ring"></div>
+                <div>
+                    <div class="aurelora-video-loader-title">
+                        <span class="aurelora-video-loader-spark">✦</span>Aurelora is creating your video…
+                    </div>
+                    <div class="aurelora-video-loader-subtitle">
+                        Designing visuals · Adding voice narration · Rendering your MP4
+                    </div>
+                </div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
         add_message("user", topic.strip())
         scene_count = 4 + (int(duration) - 30) // 15
         prompt = (
@@ -782,12 +836,11 @@ def render_video_maker(call_gemini, parse_json_response, generate_presentation_i
             )
 
         try:
-            with st.spinner("Aurelora is writing your slide outline and narration..."):
-                raw = call_gemini(prompt, json_mode=True)
-                plan = _validate_plan(parse_json_response(raw), int(duration))
-                plan["sources"] = learning_library.get("sources", [])
-                plan["reference_slides"] = learning_library.get("reference_slides", [])
-                plan["learning_context"] = learning_library.get("context", "")
+            raw = call_gemini(prompt, json_mode=True)
+            plan = _validate_plan(parse_json_response(raw), int(duration))
+            plan["sources"] = learning_library.get("sources", [])
+            plan["reference_slides"] = learning_library.get("reference_slides", [])
+            plan["learning_context"] = learning_library.get("context", "")
 
             if not st.session_state.get("canva_access_token"):
                 if canva_is_configured():
@@ -801,10 +854,9 @@ def render_video_maker(call_gemini, parse_json_response, generate_presentation_i
                 )
 
             try:
-                with st.spinner("✨ Canva AI is generating your presentation slides..."):
-                    canva_url, canva_slide_images, canva_video_bytes = create_presentation(
-                        topic.strip(), plan
-                    )
+                canva_url, canva_slide_images, canva_video_bytes = create_presentation(
+                    topic.strip(), plan
+                )
                 presentation_engine = "Canva AI"
                 canva_warning = None
             except CanvaError as canva_generation_error:
@@ -816,16 +868,15 @@ def render_video_maker(call_gemini, parse_json_response, generate_presentation_i
                 if not quota_error:
                     raise
 
-                with st.spinner("Aurelora is designing editable slides and importing them into Canva..."):
-                    pptx_bytes = _build_canva_import_pptx(
-                        plan, generate_presentation_image
-                    )
-                    canva_url, canva_slide_images = import_presentation_pptx(
-                        pptx_bytes,
-                        plan.get("title") or topic.strip(),
-                        expected_pages=len(plan["scenes"]),
-                    )
-                    canva_video_bytes = None
+                pptx_bytes = _build_canva_import_pptx(
+                    plan, generate_presentation_image
+                )
+                canva_url, canva_slide_images = import_presentation_pptx(
+                    pptx_bytes,
+                    plan.get("title") or topic.strip(),
+                    expected_pages=len(plan["scenes"]),
+                )
+                canva_video_bytes = None
                 presentation_engine = "Canva (Aurelora-designed import)"
                 canva_warning = None
 
@@ -835,11 +886,10 @@ def render_video_maker(call_gemini, parse_json_response, generate_presentation_i
                     "Aurelora did not create a substitute video."
                 )
 
-            with st.spinner("🎙️ Building the video from Canva's exported slides and adding narration..."):
-                video_bytes, video_render_source, video_render_warning = _render_mp4(
-                    plan, int(duration), generate_presentation_image,
-                    canva_slide_images, canva_video_bytes, generate_speech_audio,
-                )
+            video_bytes, video_render_source, video_render_warning = _render_mp4(
+                plan, int(duration), generate_presentation_image,
+                canva_slide_images, canva_video_bytes, generate_speech_audio,
+            )
             filename = re.sub(
                 r"[^A-Za-z0-9_-]+", "_", plan["title"]
             ).strip("_")[:60] or "aurelora_video"
