@@ -17,11 +17,10 @@ from modules.canva_integration import (
     CanvaError, create_presentation, handle_oauth_callback,
     is_configured as canva_is_configured, start_oauth,
 )
-from modules.slide_library import get_relevant_learning_sources, render_library_panel
 
 ALLOWED_DURATIONS = tuple(range(30, 61))
 WIDTH, HEIGHT = 1280, 720
-VIDEO_ENGINE_VERSION = "2026.12.13-canva-video-v6"
+VIDEO_ENGINE_VERSION = "2026.12.13-canva-video-v7"
 
 
 def _font(size, bold=False):
@@ -58,7 +57,7 @@ def _wrap(draw, text, font, max_width):
     return lines or [""]
 
 
-def _make_slide(title, caption, position, total, video_title="Aurelora AI", visual=None, sources=None):
+def _make_slide(title, caption, position, total, video_title="Aurelora AI", visual=None):
     """Create varied, polished 16:9 slides with an editorial presentation system."""
     image = Image.new("RGB", (WIDTH, HEIGHT), "#081426")
     draw = ImageDraw.Draw(image, "RGBA")
@@ -256,12 +255,6 @@ def _make_slide(title, caption, position, total, video_title="Aurelora AI", visu
         draw_caption(850, 484, 290, size=20, max_lines=4)
 
     # Footer and progress bar.
-    if sources:
-        attribution = "Learning references: " + " · ".join(
-            source.get("attribution", source.get("title", "")) for source in sources
-        )
-        draw.text((76, 620), attribution[:180], font=_font(9),
-                  fill=(139, 166, 197, 255))
     draw.text((76, 646), "LEARN  /  REFLECT  /  GROW",
               font=_font(12, True), fill=(139, 166, 197, 255))
     draw.text((1000, 646), "AURELORA AI  •  LEARNING STUDIO",
@@ -430,15 +423,6 @@ def _render_mp4(
                         canva_slide.convert("RGB"), (WIDTH, HEIGHT),
                         method=Image.Resampling.LANCZOS,
                     )
-                    if i == frame_count - 1 and plan.get("sources"):
-                        attribution = "Learning references: " + " · ".join(
-                            item.get("attribution", item.get("title", ""))
-                            for item in plan["sources"]
-                        )
-                        credit_draw = ImageDraw.Draw(frame, "RGBA")
-                        credit_draw.rectangle((0, 610, WIDTH, 645), fill=(8, 20, 38, 225))
-                        credit_draw.text((76, 620), attribution[:180], font=_font(10),
-                                         fill=(205, 220, 239, 255))
                     frame.save(slide_path, "PNG", optimize=True)
             else:
                 visual = None
@@ -460,7 +444,7 @@ def _render_mp4(
                 _make_slide(
                     scene["heading"], scene["caption"], i + 1, frame_count,
                     plan.get("title", "Aurelora AI"), visual=visual,
-                    sources=(plan.get("sources") if i == frame_count - 1 else None),
+
                 ).save(slide_path, "PNG", optimize=True)
             slides.append(slide_path)
 
@@ -523,10 +507,9 @@ def render_video_maker(call_gemini, parse_json_response, generate_presentation_i
 
     st.markdown("# 🎬 Aurelora Video Creator")
     st.write("Create a video with Canva-designed visuals and Aurelora voice narration.")
-    st.caption(f"Video engine build: {VIDEO_ENGINE_VERSION} · Canva full-page export · GitHub slide extraction")
+    st.caption(f"Video engine build: {VIDEO_ENGINE_VERSION} · Canva design · AI voice narration")
     if previous_version != VIDEO_ENGINE_VERSION and had_old_video:
-        st.info("Aurelora's video engine has been upgraded. The previous video was cleared; create a new video to use the updated Canva and GitHub slide integrations.")
-    render_library_panel()
+        st.info("Aurelora's video creator has been updated. Create a new video to use the latest Canva and narration workflow.")
 
     # Canva is the primary presentation engine; Aurelora's built-in renderer is the
     # automatic backup when Canva is not connected or a Canva operation fails.
@@ -562,12 +545,6 @@ def render_video_maker(call_gemini, parse_json_response, generate_presentation_i
         key=f"aur_video_duration_{conversation_id}",
     )
     video_state["duration"] = int(duration)
-    use_github_library = st.checkbox(
-        "Use matching GitHub learning slides as reference material",
-        value=True,
-        key=f"aur_video_github_library_{conversation_id}",
-        help="Aurelora selects relevant digital-civility, online-safety and trust-and-safety teaching material automatically."
-    )
     topic = st.chat_input(
         "Message Aurelora…",
         max_chars=180,
@@ -617,46 +594,10 @@ def render_video_maker(call_gemini, parse_json_response, generate_presentation_i
             "Finish with one helpful takeaway. Do not include dangerous instructions, graphic content, shaming, "
             "diagnoses, unsupported claims, or personal data."
         )
-        learning_library = {
-            "context": "", "sources": [], "reference_slides": [],
-            "failures": [], "matched_resources": [],
-        }
-        if use_github_library:
-            try:
-                with st.spinner("Matching and extracting actual GitHub teaching slides..."):
-                    learning_library = get_relevant_learning_sources(topic.strip())
-            except Exception as library_error:
-                learning_library = {
-                    "context": "", "sources": [], "reference_slides": [],
-                    "failures": [{"title": "GitHub learning library", "error": str(library_error)[:200]}],
-                    "matched_resources": [],
-                }
-        if learning_library.get("context"):
-            extracted_slides = learning_library.get("reference_slides", [])
-            slide_outline = "\n".join(
-                f"- {item['source_title']} / {item['title']}: "
-                + "; ".join(item.get("points", [])[:3])
-                for item in extracted_slides[:12]
-            )
-            prompt += (
-                "\n\nMANDATORY GITHUB LEARNING-SLIDE INPUT: These are real slide titles and "
-                "teaching points extracted from the matched public GitHub decks. Use them as "
-                "the factual and educational backbone of the requested Aurelora video. At least "
-                "two of the generated scenes must clearly teach relevant points from these slides. "
-                "Do not merely mention that a source exists. Transform the source points into "
-                "concise, student-friendly Aurelora headings, captions and narration. Do not copy "
-                "source wording at length or reproduce unsafe examples. Do not invent facts.\n"
-                + slide_outline
-                + "\n\nFull extracted reference material:\n"
-                + learning_library["context"]
-            )
         try:
             with st.spinner("Aurelora is writing your slide outline and narration..."):
                 raw = call_gemini(prompt, json_mode=True)
                 plan = _validate_plan(parse_json_response(raw), int(duration))
-                plan["sources"] = learning_library.get("sources", [])
-                plan["reference_slides"] = learning_library.get("reference_slides", [])
-                plan["learning_context"] = learning_library.get("context", "")
 
             canva_url = None
             canva_slide_images = None
@@ -700,9 +641,6 @@ def render_video_maker(call_gemini, parse_json_response, generate_presentation_i
                 "canva_video_used": bool(canva_video_bytes and video_render_source.startswith("Canva presentation MP4")),
                 "audio_available": "silent" not in video_render_source.lower(),
                 "last_error": None,
-                "sources": learning_library.get("sources", []),
-                "reference_slides": learning_library.get("reference_slides", []),
-                "library_failures": learning_library.get("failures", []),
                 "canva_url": canva_url,
                 "duration": int(duration),
             })
@@ -714,8 +652,6 @@ def render_video_maker(call_gemini, parse_json_response, generate_presentation_i
                 f"Slides: {slide_titles}. "
                 f"Slide design: **{presentation_engine}**. "
                 f"Video visuals: **{video_render_source}**. "
-                f"GitHub learning decks matched: **{len(learning_library.get('sources', []))}**; "
-                f"extracted source slides: **{len(learning_library.get('reference_slides', []))}**. "
                 "Open the Canva design if connected, and download the narrated MP4 below."
             )
             st.session_state["ks_scroll_chat_bottom"] = True
@@ -744,34 +680,6 @@ def render_video_maker(call_gemini, parse_json_response, generate_presentation_i
             st.warning(video_state["presentation_warning"])
         if video_state.get("video_render_warning"):
             st.warning(video_state["video_render_warning"])
-        if video_state.get("library_failures"):
-            for library_error in video_state["library_failures"]:
-                st.warning(
-                    "GitHub source not loaded: "
-                    + str(library_error.get("title", "Unknown source"))
-                    + " — "
-                    + str(library_error.get("error", "Unable to retrieve source"))
-                )
-        if video_state.get("sources"):
-            with st.expander(
-                f"GitHub learning slides used ({len(video_state.get('reference_slides', []))} extracted slide units)",
-                expanded=True,
-            ):
-                for source in video_state["sources"]:
-                    st.markdown(
-                        f"**[{source['title']}]({source['url']})** · {source['license']} "
-                        f"· {source.get('slides_extracted', 0)} source slides scanned"
-                    )
-                    relevant = [
-                        item for item in video_state.get("reference_slides", [])
-                        if item.get("source_id") == source.get("id")
-                    ]
-                    for item in relevant[:4]:
-                        st.markdown(f"- **{item['title']}**")
-                        if item.get("points"):
-                            st.caption(" · ".join(item["points"][:2]))
-        elif use_github_library:
-            st.info("No matching GitHub teaching deck was retrieved for this topic. This video was made using Aurelora's own learning content.")
         st.subheader("🎬 Your narrated video" if video_state.get("audio_available", True) else "🎬 Your video")
         st.video(video_bytes, format="video/mp4")
         st.download_button(
