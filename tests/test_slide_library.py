@@ -87,6 +87,14 @@ class SlideLibraryTests(unittest.TestCase):
         ids = {item["id"] for item in result["sources"]}
         self.assertEqual(ids, {"digital_civility", "harassment", "moderation", "information"})
 
+    def test_broad_learning_topic_still_gets_core_github_references(self):
+        result = slide_library.get_relevant_learning_sources(
+            "Create an introductory classroom learning video"
+        )
+        ids = {item["id"] for item in result["sources"]}
+        self.assertEqual(ids, {"digital_civility", "moderation"})
+        self.assertTrue(result["reference_slides"])
+
     def test_beamer_extractor_returns_slide_titles_and_points(self):
         slides = slide_library._extract_tex_slides(TEX_FIXTURE)
         self.assertEqual(slides[0]["title"], "Learning objectives")
