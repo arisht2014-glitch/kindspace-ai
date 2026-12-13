@@ -23,7 +23,7 @@ from modules.canva_integration import (
 
 ALLOWED_DURATIONS = tuple(range(30, 61))
 WIDTH, HEIGHT = 1280, 720
-VIDEO_ENGINE_VERSION = "2026.12.13-canva-video-v16"
+VIDEO_ENGINE_VERSION = "2026.12.13-canva-video-v17"
 
 
 def _font(size, bold=False):
@@ -827,11 +827,7 @@ def render_video_maker(call_gemini, parse_json_response, generate_presentation_i
                     )
                     canva_video_bytes = None
                 presentation_engine = "Canva (Aurelora-designed import)"
-                canva_warning = (
-                    "Canva AI's design-generation quota was exhausted. Aurelora created "
-                    "this editable slide deck and imported it into Canva without using "
-                    "Canva AI generation credits."
-                )
+                canva_warning = None
 
             if not canva_slide_images and not canva_video_bytes:
                 raise CanvaError(
