@@ -22,7 +22,7 @@ from modules.canva_integration import (
 
 ALLOWED_DURATIONS = tuple(range(30, 61))
 WIDTH, HEIGHT = 1280, 720
-VIDEO_ENGINE_VERSION = "2026.12.13-canva-video-v8"
+VIDEO_ENGINE_VERSION = "2026.12.13-canva-video-v9"
 
 
 def _font(size, bold=False):
@@ -542,6 +542,10 @@ def render_video_maker(call_gemini, parse_json_response, generate_presentation_i
         st.warning(
             "Canva connection is required. The running Aurelora app cannot read: "
             + ", ".join(missing_settings)
+        )
+        st.info(
+            "The redirect URL is configured automatically. Only the Canva Client ID "
+            "and Client Secret are required in Streamlit Secrets."
         )
         st.caption("Configuration visibility check (secret values are hidden):")
         for key, source in diagnostics.items():
