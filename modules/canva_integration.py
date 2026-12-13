@@ -11,6 +11,7 @@ import io
 import os
 import re
 import zipfile
+from collections.abc import Mapping
 import secrets
 import subprocess
 import tempfile
@@ -38,18 +39,60 @@ _CANVA_SETTING_NAMES = (
 )
 
 
-def _setting(name):
-    """Read a Canva setting from Streamlit Secrets, with env vars as a fallback."""
+def _find_nested_secret(container, name):
+    """Find one exact key at any TOML table depth without exposing other values."""
+    if not isinstance(container, Mapping):
+        return None
+    if name in container:
+        return container.get(name)
+    for child in container.values():
+        found = _find_nested_secret(child, name)
+        if found not in (None, ""):
+            return found
+    return None
+
+
+def _is_placeholder(value):
+    """Treat sample text as missing rather than as a real credential."""
+    lowered = str(value).strip().lower()
+    return (
+        not lowered
+        or lowered.startswith(("paste-", "your-", "replace-", "placeholder"))
+        or "paste-your-" in lowered
+        or "your-canva-" in lowered
+    )
+
+
+def _setting_with_source(name):
+    """Read a setting from Streamlit Secrets or environment; do not expose values."""
     try:
-        value = st.secrets.get(name, "")
+        value = _find_nested_secret(st.secrets, name)
+        if value not in (None, ""):
+            text_value = str(value).strip()
+            if text_value and not _is_placeholder(text_value):
+                return text_value, "Streamlit Secrets"
     except Exception:
-        value = ""
-    return str(value or os.getenv(name, "")).strip()
+        pass
+
+    env_value = str(os.getenv(name, "")).strip()
+    if env_value and not _is_placeholder(env_value):
+        return env_value, "environment"
+    return "", "not visible to this app"
+
+
+def _setting(name):
+    """Return a setting value; callers must never display it."""
+    return _setting_with_source(name)[0]
 
 
 def get_missing_settings():
     """Return only missing setting names; never expose credential values."""
     return [name for name in _CANVA_SETTING_NAMES if not _setting(name)]
+
+
+def get_setting_diagnostics():
+    """Report setting visibility and source only; never return secret values."""
+    return {name: _setting_with_source(name)[1] for name in _CANVA_SETTING_NAMES}
 
 
 def _credentials():
