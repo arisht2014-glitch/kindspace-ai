@@ -366,7 +366,7 @@ def render_video_maker(call_gemini, parse_json_response, generate_presentation_i
             const scrollToVideoInput = () => {
               const composer = parentDoc.querySelector('[data-testid="stChatInput"]');
               if (composer) {
-                composer.scrollIntoView({behavior: 'smooth', block: 'center'});
+                composer.scrollIntoView({behavior: 'instant', block: 'center'});
                 const input = composer.querySelector('textarea');
                 if (input) input.focus({preventScroll: true});
               } else {
@@ -376,8 +376,7 @@ def render_video_maker(call_gemini, parse_json_response, generate_presentation_i
                 });
               }
             };
-            setTimeout(scrollToVideoInput, 150);
-            setTimeout(scrollToVideoInput, 500);
+            requestAnimationFrame(scrollToVideoInput);
             </script>
             """,
             height=0,
