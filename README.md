@@ -36,6 +36,29 @@ The Video Maker does not need Ollama, a local video model, a Magic Hour key or a
 
 Use app.py as the Streamlit main file. Add GEMINI_API_KEY to Streamlit app Secrets for Gemini-powered chat, learning and voice-dictation features. Video animation runs client-side; spoken narration uses the edge-tts online speech service. No Magic Hour secret is required.
 
+
+## Canva integration for Video Maker
+
+Canva is the primary presentation-design engine when connected. Video Maker generates the slide outline and narration with Aurelora, asks Canva to create an editable presentation, and exports the Canva design as a PowerPoint (.pptx). If Canva is not connected or its generation/export API is unavailable, Video Maker automatically creates a PowerPoint backup with Aurelora's existing slide renderer. The narrated MP4 workflow remains available.
+
+### Configure Canva
+
+1. Create a **Public integration** in the [Canva Developer Portal](https://www.canva.dev/).
+2. Enable Canva REST APIs and the scopes `design:content:write` and `design:content:read`.
+3. Enable the **Design generation** capability if Canva makes it available to the integration. Canva currently documents this generation endpoint as a preview capability; availability is controlled by Canva and may not be enabled for every integration or account.
+4. Add the deployed Streamlit app URL as an authorized redirect URL in the Canva Developer Portal, for example `https://YOUR-APP.streamlit.app/`.
+5. Add these values in Streamlit Community Cloud → App → Settings → Secrets (do not commit them to GitHub):
+
+```toml
+CANVA_CLIENT_ID = "your-canva-client-id"
+CANVA_CLIENT_SECRET = "your-canva-client-secret"
+CANVA_REDIRECT_URI = "https://YOUR-APP.streamlit.app/"
+```
+
+6. Redeploy the app, open **PPT Video Creator**, and click **Connect Canva**. Authorize the requested permissions. The connection is held in the active Streamlit session; reconnect if the session expires.
+
+The Canva design-generation API uses the user's Canva AI allowance. Canva may deny generation if the integration lacks the required capability or the user's allowance is exhausted; in either case Aurelora falls back to its built-in PowerPoint renderer. Canva's generated presentation is saved to the connected Canva account and exported as PPTX. The fallback deck uses rendered slide images and is not individually editable by text element.
+
 ## Safety and privacy limitations
 
 Aurelora can make mistakes and cannot reliably identify every instance of bullying, misinformation, distress, abuse or danger. It does not contact an adult, report content, block users or provide emergency support. For serious situations, students should tell a trusted adult immediately; if someone is in immediate danger, get an adult and contact local emergency services.
