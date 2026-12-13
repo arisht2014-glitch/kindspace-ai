@@ -330,6 +330,48 @@ def parse_json_response(raw):
     return json.loads(text)
 
 
+
+def generate_narration_audio(text):
+    """Create a narrated WAV with Gemini TTS, trying the low-cost voice model second."""
+    narration = str(text or "").strip()
+    if not narration:
+        raise ValueError("There is no narration text to speak.")
+    primary = os.getenv("AURELORA_TTS_MODEL", "gemini-3.8-flash-tts")
+    fallback = os.getenv("AURELORA_TTS_FALLBACK_MODEL", "gemini-3.8-flash-lite-tts")
+    errors = []
+    for model in dict.fromkeys([primary, fallback]):
+        try:
+            response = client.models.generate_content(
+                model=model,
+                contents=narration,
+                config=types.GenerateContentConfig(
+                    response_modalities=["AUDIO"],
+                    speech_config=types.SpeechConfig(
+                        voice_config=types.VoiceConfig(
+                            prebuilt_voice_config=types.PrebuiltVoiceConfig(
+                                voice_name="Aoede"
+                            )
+                        )
+                    ),
+                ),
+            )
+            for candidate in (response.candidates or []):
+                if not candidate.content:
+                    continue
+                for part in (candidate.content.parts or []):
+                    if part.inline_data and part.inline_data.data:
+                        audio = part.inline_data.data
+                        if isinstance(audio, str):
+                            audio = base64.b64decode(audio)
+                        if audio:
+                            return audio
+            raise RuntimeError("The speech model returned no audio data.")
+        except Exception as exc:
+            errors.append(f"{model}: {str(exc)[:220]}")
+    raise RuntimeError("Gemini narration failed. " + " | ".join(errors))
+
+
+
 def transcribe_voice_recording(audio_recording):
     """Transcribe a short WAV recording. Raw audio is not added to chat history."""
     audio_bytes = audio_recording.getvalue()
@@ -1007,7 +1049,7 @@ selected_mode = st.selectbox(
 )
 
 if selected_mode == "PPT Video Creator":
-    render_video_maker(call_gemini, parse_json_response, generate_presentation_image)
+    render_video_maker(call_gemini, parse_json_response, generate_presentation_image, generate_narration_audio)
     st.stop()
 
 # Display the conversation, like a familiar AI chat workspace.
