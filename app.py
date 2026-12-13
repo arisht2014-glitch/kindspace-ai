@@ -1051,7 +1051,8 @@ chat_submission = st.chat_input(
     audio_sample_rate=16000,
 )
 
-# Smoothly move the actual Streamlit page and its scrollable main container to the workspace bottom.
+# Move directly to the selected tool controls. The chat composer is fixed to
+# the viewport bottom, so use the tool selector as the page-scroll destination.
 focus_chat = st.session_state.pop("ks_focus_chat_input", False)
 scroll_to_workspace = st.session_state.pop("ks_scroll_to_workspace", False)
 scroll_chat_bottom = st.session_state.pop("ks_scroll_chat_bottom", False)
@@ -1060,35 +1061,18 @@ if focus_chat or scroll_to_workspace or scroll_chat_bottom:
         """
         <script>
         const doc = window.parent.document;
-        const scrollToWorkspace = () => {
-          const chatInput = doc.querySelector('[data-testid="stChatInput"]');
-          let node = chatInput;
-          let scrolled = false;
-          while (node && node !== doc.body && node !== doc.documentElement) {
-            const style = window.parent.getComputedStyle(node);
-            if (/(auto|scroll)/.test(style.overflowY) &&
-                node.scrollHeight > node.clientHeight + 2) {
-              node.scrollTo({top: node.scrollHeight, behavior: 'smooth'});
-              scrolled = true;
-            }
-            node = node.parentElement;
-          }
+        const jumpToSelectedTool = () => {
+          const selector = doc.querySelector('[data-testid="stSelectbox"]');
           const main = doc.querySelector('[data-testid="stMain"]') ||
                        doc.querySelector('section.main');
-          if (main && main.scrollHeight > main.clientHeight + 2) {
-            main.scrollTo({top: main.scrollHeight, behavior: 'smooth'});
-            scrolled = true;
-          }
-          if (!scrolled) {
-            window.parent.scrollTo({
-              top: Math.max(doc.documentElement.scrollHeight, doc.body.scrollHeight),
-              behavior: 'smooth'
-            });
+          const target = selector || main;
+          if (target) {
+            target.scrollIntoView({behavior: 'smooth', block: 'end', inline: 'nearest'});
           }
           const input = doc.querySelector('[data-testid="stChatInput"] textarea');
           if (input && FOCUS_CHAT) input.focus({preventScroll: true});
         };
-        requestAnimationFrame(scrollToWorkspace);
+        jumpToSelectedTool();
         </script>
         """.replace("FOCUS_CHAT", "true" if focus_chat else "false"),
         height=0,
