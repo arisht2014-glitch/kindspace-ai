@@ -296,7 +296,10 @@ def _validate_plan(raw_data, duration):
     }
 
 
-def _render_mp4(plan, duration, generate_presentation_image=None, slide_images=None):
+def _render_mp4(
+    plan, duration, generate_presentation_image=None, slide_images=None, canva_video=None
+):
+    """Build the narrated MP4, preferring the actual Canva presentation export."""
     try:
         import edge_tts
         import imageio_ffmpeg
@@ -305,24 +308,91 @@ def _render_mp4(plan, duration, generate_presentation_image=None, slide_images=N
 
     scenes = plan["scenes"]
     narration = " ".join(scene["narration"].strip() for scene in scenes)
-    # Allow enough runtime for the spoken narration instead of cutting it off.
     spoken_seconds = max(1, len(narration.split())) / 2.35
     actual_duration = max(float(duration), spoken_seconds + 2.0)
 
     with tempfile.TemporaryDirectory(prefix="aurelora_video_") as folder:
         work = Path(folder)
+        output = work / "aurelora_video.mp4"
+        audio_path = work / "narration.mp3"
+        ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
+
+        async def create_narration():
+            speech = edge_tts.Communicate(narration, "en-US-AriaNeural")
+            await speech.save(str(audio_path))
+
+        import asyncio
+        asyncio.run(create_narration())
+
+        # Preferred path: use Canva's own MP4 export, preserving its real layouts,
+        # fonts, imagery, graphic elements, transitions and animations.
+        canva_error = None
+        if canva_video:
+            try:
+                canva_video_path = work / "canva_presentation.mp4"
+                canva_video_path.write_bytes(canva_video)
+                probe = subprocess.run(
+                    [ffmpeg, "-hide_banner", "-i", str(canva_video_path)],
+                    capture_output=True, text=True, timeout=30,
+                )
+                probe_text = (probe.stderr or "") + (probe.stdout or "")
+                match = re.search(
+                    r"Duration:\\s*(\\d+):(\\d+):(\\d+(?:\\.\\d+)?)",
+                    probe_text,
+                )
+                if not match:
+                    raise RuntimeError("Could not read the duration of Canva's exported MP4.")
+                source_duration = (
+                    int(match.group(1)) * 3600
+                    + int(match.group(2)) * 60
+                    + float(match.group(3))
+                )
+                if source_duration <= 0:
+                    raise RuntimeError("Canva's exported MP4 has no playable duration.")
+                speed_ratio = actual_duration / source_duration
+                mux_command = [
+                    ffmpeg, "-y", "-hide_banner", "-loglevel", "error",
+                    "-i", str(canva_video_path), "-i", str(audio_path),
+                    "-map", "0:v:0", "-map", "1:a:0",
+                    "-vf",
+                    f"setpts={speed_ratio:.8f}*PTS,fps=24,"
+                    "scale=1280:720:force_original_aspect_ratio=decrease,"
+                    "pad=1280:720:(ow-iw)/2:(oh-ih)/2,format=yuv420p",
+                    "-c:v", "libx264", "-preset", "veryfast", "-crf", "22",
+                    "-c:a", "aac", "-b:a", "128k", "-af", "apad",
+                    "-t", str(actual_duration), "-movflags", "+faststart",
+                    str(output),
+                ]
+                result = subprocess.run(
+                    mux_command, capture_output=True, text=True, timeout=300
+                )
+                if result.returncode or not output.exists() or output.stat().st_size < 5000:
+                    detail = (result.stderr or result.stdout or "FFmpeg could not combine the Canva video and narration.")[-900:]
+                    raise RuntimeError(detail)
+                return output.read_bytes(), "Canva presentation MP4", None
+            except Exception as exc:
+                canva_error = f"Canva's MP4 export could not be combined with narration: {str(exc)[:260]}"
+
+        # Secondary Canva path: render every exported Canva page as a frame.
+        # Use all exported pages even if Canva generated a different page count
+        # from the requested scene count; never silently switch to old Aurelora
+        # slides just because the counts differ.
+        frame_count = len(slide_images) if slide_images else len(scenes)
         slides = []
-        for i, scene in enumerate(scenes, start=1):
-            slide_path = work / f"scene_{i:02d}.png"
-            # When Canva is the presentation engine, use its actual exported page
-            # artwork as the MP4 frame. This makes the video match the PPT exactly.
-            if slide_images and i <= len(slide_images):
-                with Image.open(io.BytesIO(slide_images[i - 1])) as canva_slide:
+        for i in range(frame_count):
+            scene_index = min(
+                len(scenes) - 1,
+                int(i * len(scenes) / max(frame_count, 1)),
+            )
+            scene = scenes[scene_index]
+            slide_path = work / f"scene_{i + 1:02d}.png"
+            if slide_images:
+                with Image.open(io.BytesIO(slide_images[i])) as canva_slide:
                     frame = ImageOps.fit(
                         canva_slide.convert("RGB"), (WIDTH, HEIGHT),
                         method=Image.Resampling.LANCZOS,
                     )
-                    if i == len(scenes) and plan.get("sources"):
+                    if i == frame_count - 1 and plan.get("sources"):
                         attribution = "Learning references: " + " · ".join(
                             item.get("attribution", item.get("title", ""))
                             for item in plan["sources"]
@@ -350,9 +420,9 @@ def _render_mp4(plan, duration, generate_presentation_image=None, slide_images=N
                     except Exception:
                         visual = None
                 _make_slide(
-                    scene["heading"], scene["caption"], i, len(scenes),
+                    scene["heading"], scene["caption"], i + 1, frame_count,
                     plan.get("title", "Aurelora AI"), visual=visual,
-                    sources=(plan.get("sources") if i == len(scenes) else None),
+                    sources=(plan.get("sources") if i == frame_count - 1 else None),
                 ).save(slide_path, "PNG", optimize=True)
             slides.append(slide_path)
 
@@ -360,15 +430,13 @@ def _render_mp4(plan, duration, generate_presentation_image=None, slide_images=N
         each_duration = actual_duration / len(slides)
         entries = []
         for path in slides:
-            escaped = path.as_posix().replace("'", r"'\''")
+            escaped = path.as_posix().replace("'", r"'\\''")
             entries.extend([f"file '{escaped}'", f"duration {each_duration:.4f}"])
-        last = slides[-1].as_posix().replace("'", r"'\''")
+        last = slides[-1].as_posix().replace("'", r"'\\''")
         entries.append(f"file '{last}'")
-        concat_file.write_text("\n".join(entries), encoding="utf-8")
+        concat_file.write_text("\\n".join(entries), encoding="utf-8")
 
         silent_video = work / "slides_silent.mp4"
-        output = work / "aurelora_video.mp4"
-        ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
         video_command = [
             ffmpeg, "-y", "-hide_banner", "-loglevel", "error",
             "-f", "concat", "-safe", "0", "-i", str(concat_file),
@@ -381,26 +449,20 @@ def _render_mp4(plan, duration, generate_presentation_image=None, slide_images=N
             detail = (result.stderr or result.stdout or "FFmpeg could not render the slides.")[-1600:]
             raise RuntimeError(f"Slide rendering failed: {detail}")
 
-        audio_path = work / "narration.mp3"
-        async def create_narration():
-            speech = edge_tts.Communicate(narration, "en-US-AriaNeural")
-            await speech.save(str(audio_path))
-        import asyncio
-        asyncio.run(create_narration())
-
         audio_command = [
             ffmpeg, "-y", "-hide_banner", "-loglevel", "error",
             "-i", str(silent_video), "-i", str(audio_path),
             "-map", "0:v:0", "-map", "1:a:0",
             "-c:v", "copy", "-c:a", "aac", "-b:a", "128k",
-            "-af", "apad", "-shortest", "-movflags", "+faststart", str(output),
+            "-af", "apad", "-t", str(actual_duration),
+            "-movflags", "+faststart", str(output),
         ]
         result = subprocess.run(audio_command, capture_output=True, text=True, timeout=240)
         if result.returncode or not output.exists() or output.stat().st_size < 5000:
             detail = (result.stderr or result.stdout or "FFmpeg did not create an MP4 with audio.")[-1600:]
             raise RuntimeError(f"Audio/video export failed: {detail}")
-        return output.read_bytes()
-
+        render_source = "Canva slide exports" if slide_images else "Aurelora slide renderer"
+        return output.read_bytes(), render_source, canva_error
 
 def _render_fallback_pptx(plan, generate_presentation_image=None):
     """Create a genuinely editable PowerPoint with native text, shapes and scene artwork."""
