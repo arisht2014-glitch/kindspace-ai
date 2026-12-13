@@ -14,6 +14,9 @@ fake_streamlit.secrets = {}
 fake_streamlit.session_state = {}
 sys.modules.setdefault("streamlit", fake_streamlit)
 
+fake_requests = types.ModuleType("requests")
+sys.modules.setdefault("requests", fake_requests)
+
 spec = importlib.util.spec_from_file_location("aurelora_canva_integration", MODULE_PATH)
 canva = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(canva)
