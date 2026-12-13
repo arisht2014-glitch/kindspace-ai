@@ -10,6 +10,8 @@ from pathlib import Path
 import streamlit as st
 from PIL import Image, ImageDraw, ImageFont, ImageOps
 
+from modules.history import add_message, get_active_conversation
+
 ALLOWED_DURATIONS = tuple(range(30, 61))
 WIDTH, HEIGHT = 1280, 720
 
@@ -324,23 +326,36 @@ def _render_mp4(plan, duration, generate_presentation_image=None):
         return output.read_bytes()
 
 def render_video_maker(call_gemini, parse_json_response, generate_presentation_image=None):
+    conversation = get_active_conversation()
+    conversation_id = conversation["id"]
+    video_state_key = f"aur_video_state_{conversation_id}"
+    video_state = st.session_state.setdefault(video_state_key, {})
+
     st.markdown("# 🎬 Aurelora PPT Video Creator")
     st.write("Turn any topic into a presentation-style video with AI voice narration.")
+
+    # Reuse the exact same active conversation used by Aurelora's other tools.
+    for message in conversation["messages"]:
+        with st.chat_message(message["role"]):
+            st.markdown(message["content"])
 
     st.markdown("### What would you like your video to be about?")
     duration = st.select_slider(
         "Video length",
         options=list(ALLOWED_DURATIONS),
-        value=45,
+        value=video_state.get("duration", 45),
         format_func=lambda x: f"{x} sec",
+        key=f"aur_video_duration_{conversation_id}",
     )
-    st.caption("Type a topic or describe the presentation you want, then press Enter.")
+    video_state["duration"] = int(duration)
     topic = st.chat_input(
-        "E.g. Create a video about stopping cyberbullying...",
+        "Message Aurelora…",
         max_chars=180,
+        key=f"aur_video_chat_input_{conversation_id}",
     )
 
-    if topic:
+    if topic and topic.strip():
+        add_message("user", topic.strip())
         scene_count = 4 + (int(duration) - 30) // 15
         prompt = (
             "You are Aurelora AI's student-friendly educational video script writer. "
@@ -355,21 +370,34 @@ def render_video_maker(call_gemini, parse_json_response, generate_presentation_i
             with st.spinner("Aurelora is writing your slides and preparing the voice-over..."):
                 raw = call_gemini(prompt, json_mode=True)
                 plan = _validate_plan(parse_json_response(raw), int(duration))
-            st.session_state["aur_video_plan"] = plan
-            st.session_state["aur_video_topic"] = topic.strip()
-            st.session_state["aur_video_duration"] = int(duration)
-            with st.spinner("🎙️ Creating AI narration and rendering your video. This may take a minute..."):
+            with st.spinner("🎙️ Creating AI narration and rendering your video..."):
                 video_bytes = _render_mp4(plan, int(duration), generate_presentation_image)
-            st.session_state["aur_video_ready"] = video_bytes
-            st.session_state["aur_video_filename"] = re.sub(
+            filename = re.sub(
                 r"[^A-Za-z0-9_-]+", "_", plan["title"]
             ).strip("_")[:60] or "aurelora_video"
-            st.success("Your video with AI voice narration is ready!")
-        except Exception as exc:
-            st.error(f"Could not create the video: {exc}")
+            video_state.update({
+                "plan": plan,
+                "video": video_bytes,
+                "filename": filename,
+                "duration": int(duration),
+            })
+            slide_titles = "; ".join(scene["heading"] for scene in plan["scenes"])
+            add_message(
+                "assistant",
+                f"Your video **{plan['title']}** is ready! "
+                f"Duration selected: **{duration} seconds**. "
+                f"Slides: {slide_titles}. "
+                "Preview it below and use the download button to save the MP4 with narration."
+            )
+        except Exception:
+            add_message(
+                "assistant",
+                "I couldn't create that video just now. Please try your prompt again in a moment."
+            )
+        st.rerun()
 
-    plan = st.session_state.get("aur_video_plan")
-    video_bytes = st.session_state.get("aur_video_ready")
+    plan = video_state.get("plan")
+    video_bytes = video_state.get("video")
     if video_bytes:
         st.divider()
         st.subheader("🎬 Your video is ready")
@@ -377,9 +405,10 @@ def render_video_maker(call_gemini, parse_json_response, generate_presentation_i
         st.download_button(
             "⬇️ Download video with audio (MP4)",
             data=video_bytes,
-            file_name=st.session_state.get("aur_video_filename", "aurelora_video") + ".mp4",
+            file_name=video_state.get("filename", "aurelora_video") + ".mp4",
             mime="video/mp4",
             type="primary",
+            key=f"aur_video_download_{conversation_id}",
         )
         if plan:
             with st.expander("View the generated slide script"):
@@ -387,6 +416,3 @@ def render_video_maker(call_gemini, parse_json_response, generate_presentation_i
                     st.markdown(f"**Slide {index}: {scene['heading']}**")
                     st.write(scene["caption"])
                     st.caption("Voice-over: " + scene["narration"])
-    else:
-        st.markdown("#### How it works")
-        st.markdown("1. Enter a topic and choose a video length.\\n2. Aurelora writes the presentation slides and narration.\\n3. It automatically creates the voice-over and renders the MP4.\\n4. Preview and download your video.")
