@@ -44,7 +44,7 @@ Canva is the primary presentation-design engine when connected. Video Maker gene
 ### Configure Canva
 
 1. Create a **Private integration** in the [Canva Developer Portal](https://www.canva.dev/) for this initial Aurelora connection. Canva currently documents design generation as a preview API, and public integrations using preview APIs cannot pass public app review.
-2. Enable Canva REST APIs and the scopes `design:content:write` and `design:content:read`.
+2. Enable Canva REST APIs and the scopes `design:content:write`, `design:content:read`, and `profile:read`. Aurelora checks the connected account's `design_generation` capability before attempting Canva AI generation.
 3. Enable the **Design generation** capability if Canva makes it available to the integration. Canva currently documents this generation endpoint as a preview capability; availability is controlled by Canva and may not be enabled for every integration or account.
 4. Add the deployed Streamlit app URL as an authorized redirect URL in the Canva Developer Portal, `https://numberguessinggame-k54yvrmdximyeymanxav2o.streamlit.app/`.
 5. Add these values in Streamlit Community Cloud → App → Settings → Secrets (do not commit them to GitHub):
