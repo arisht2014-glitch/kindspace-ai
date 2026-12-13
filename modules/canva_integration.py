@@ -31,6 +31,7 @@ from modules.canva_token_vault import (
     missing_settings as missing_canva_vault_settings,
     release_refresh_lock,
     save_tokens as save_persisted_canva_tokens,
+    delete_tokens as delete_persisted_canva_tokens,
 )
 
 API = "https://api.canva.com/rest/v1"
@@ -231,6 +232,23 @@ def _token_request(data, previous_bundle=None):
             detail = response.json().get("message") or response.text
         except Exception:
             detail = response.text
+        if data.get("grant_type") == "refresh_token" and (
+            "invalid_grant" in str(detail).lower()
+            or response.status_code in (400, 401)
+        ):
+            try:
+                delete_persisted_canva_tokens()
+            finally:
+                for key in (
+                    "canva_access_token",
+                    "canva_refresh_token",
+                    "canva_token_expires_at",
+                ):
+                    st.session_state.pop(key, None)
+            raise CanvaError(
+                "Canva's saved authorization has expired or been revoked. "
+                "Aurelora cleared the old token; use Connect Canva once to authorize again."
+            )
         raise CanvaError(f"Canva sign-in failed: {str(detail)[:400]}")
 
     token = response.json()
