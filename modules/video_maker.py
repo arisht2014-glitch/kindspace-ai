@@ -362,25 +362,22 @@ def render_video_maker(call_gemini, parse_json_response, generate_presentation_i
         components.html(
             """
             <script>
-            const parentDoc = window.parent.document;
-            const jumpToVideoWorkspaceBottom = () => {
-              const candidates = [
-                parentDoc.querySelector('[data-testid="stMain"]'),
-                parentDoc.querySelector('section.main'),
-                parentDoc.querySelector('[data-testid="stAppViewContainer"]'),
-                parentDoc.scrollingElement,
-                parentDoc.documentElement
-              ].filter(Boolean);
-              candidates.forEach((element) => {
-                if (element.scrollHeight > element.clientHeight) {
+            const doc = window.parent.document;
+            const jumpToFullPageBottom = () => {
+              const elements = [doc.documentElement, doc.body, ...doc.querySelectorAll('*')];
+              elements.forEach((element) => {
+                if (element.scrollHeight > element.clientHeight + 2) {
                   element.scrollTop = element.scrollHeight;
                 }
               });
-              parentDoc.defaultView.scrollTo(0, parentDoc.documentElement.scrollHeight);
-              const input = parentDoc.querySelector('[data-testid="stChatInput"] textarea');
+              window.parent.scrollTo(0, Math.max(
+                doc.documentElement.scrollHeight,
+                doc.body ? doc.body.scrollHeight : 0
+              ));
+              const input = doc.querySelector('[data-testid="stChatInput"] textarea');
               if (input) input.focus({preventScroll: true});
             };
-            requestAnimationFrame(jumpToVideoWorkspaceBottom);
+            jumpToFullPageBottom();
             </script>
             """,
             height=0,
