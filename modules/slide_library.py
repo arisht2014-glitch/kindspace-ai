@@ -13,7 +13,7 @@ RESOURCES = [
         "raw_url": "https://raw.githubusercontent.com/Roblox/creator-docs/main/content/en-us/education/resources/intro-to-digital-civility.md",
         "license": "CC BY 4.0",
         "attribution": "Roblox Creator Documentation — Intro to digital civility (CC BY 4.0)",
-        "keywords": ["digital citizenship", "digital civility", "cyberbullying", "bullying", "kindness", "online kindness", "upstander", "bystander", "online behaviour", "online behavior", "gaming", "social media", "privacy", "online identity", "positive community"],
+        "keywords": ["digital citizenship", "digital civility", "cyberbullying", "bullying", "kindness", "online kindness", "upstander", "bystander", "online behaviour", "online behavior", "online safety", "internet safety", "gaming", "social media", "privacy", "online identity", "positive community", "empathy", "respect online", "digital footprint"],
         "format": "markdown",
     },
     {
