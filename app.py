@@ -990,6 +990,7 @@ if not conversation["messages"]:
                         # Defer the keyed radio update until the next rerun, before its widget is created.
                         st.session_state["ks_pending_section"] = "Chat"
                         st.session_state["ks_focus_chat_input"] = True
+                        st.session_state["ks_scroll_to_workspace"] = True
                     st.rerun()
 
 # Keep the active tool visible and changeable in the main workspace.
@@ -1049,23 +1050,35 @@ chat_submission = st.chat_input(
     audio_sample_rate=16000,
 )
 
-# Focus the composer after a feature is selected and keep the newest reply in view.
-if st.session_state.pop("ks_focus_chat_input", False) or st.session_state.pop("ks_scroll_chat_bottom", False):
+# Scroll to the actual interaction area after a feature is selected, and to the
+# newest response after Aurelora replies.
+focus_chat = st.session_state.pop("ks_focus_chat_input", False)
+scroll_to_workspace = st.session_state.pop("ks_scroll_to_workspace", False)
+scroll_chat_bottom = st.session_state.pop("ks_scroll_chat_bottom", False)
+if focus_chat or scroll_to_workspace or scroll_chat_bottom:
     components.html(
         """
         <script>
         const parentDoc = window.parent.document;
-        const scrollAndFocus = () => {
-          const messages = parentDoc.querySelectorAll('[data-testid="stChatMessage"]');
-          if (messages.length) messages[messages.length - 1].scrollIntoView({behavior: 'smooth', block: 'end'});
-          const composer = parentDoc.querySelector('[data-testid="stChatInput"] textarea');
-          if (composer) composer.focus({preventScroll: true});
-          parentDoc.defaultView.scrollTo({top: parentDoc.documentElement.scrollHeight, behavior: 'smooth'});
+        const scrollToInteraction = () => {
+          const composer = parentDoc.querySelector('[data-testid="stChatInput"]');
+          const uploader = parentDoc.querySelector('[data-testid="stFileUploader"]');
+          const target = uploader || composer;
+          if (target) {
+            target.scrollIntoView({behavior: 'smooth', block: 'center'});
+          } else {
+            parentDoc.defaultView.scrollTo({
+              top: parentDoc.documentElement.scrollHeight,
+              behavior: 'smooth'
+            });
+          }
+          const input = parentDoc.querySelector('[data-testid="stChatInput"] textarea');
+          if (input && FOCUS_CHAT) input.focus({preventScroll: true});
         };
-        setTimeout(scrollAndFocus, 120);
-        setTimeout(scrollAndFocus, 450);
+        setTimeout(scrollToInteraction, 150);
+        setTimeout(scrollToInteraction, 500);
         </script>
-        """,
+        """.replace("FOCUS_CHAT", "true" if focus_chat else "false"),
         height=0,
     )
 
