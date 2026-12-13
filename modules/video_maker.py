@@ -367,13 +367,16 @@ def render_video_maker(call_gemini, parse_json_response, generate_presentation_i
               const elements = [doc.documentElement, doc.body, ...doc.querySelectorAll('*')];
               elements.forEach((element) => {
                 if (element.scrollHeight > element.clientHeight + 2) {
-                  element.scrollTop = element.scrollHeight;
+                  element.scrollTo({top: element.scrollHeight, behavior: 'smooth'});
                 }
               });
-              window.parent.scrollTo(0, Math.max(
-                doc.documentElement.scrollHeight,
-                doc.body ? doc.body.scrollHeight : 0
-              ));
+              window.parent.scrollTo({
+                top: Math.max(
+                  doc.documentElement.scrollHeight,
+                  doc.body ? doc.body.scrollHeight : 0
+                ),
+                behavior: 'smooth'
+              });
               const input = doc.querySelector('[data-testid="stChatInput"] textarea');
               if (input) input.focus({preventScroll: true});
             };
