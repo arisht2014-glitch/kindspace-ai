@@ -8,12 +8,14 @@ on:
       - "modules/**"
       - "requirements.txt"
       - ".github/workflows/python-validation.yml"
+      - "tests/**"
   pull_request:
     branches: [main]
     paths:
       - "app.py"
       - "modules/**"
       - "requirements.txt"
+      - "tests/**"
 
 jobs:
   compile:
