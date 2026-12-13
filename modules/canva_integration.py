@@ -269,7 +269,7 @@ def create_presentation(topic, plan):
         "whole source slide verbatim."
         + (f" Educational reference material: {source_guidance}" if source_guidance else "")
         + (f" Add a small, discreet source-credit line to the final slide: {source_credit}." if source_credit else "")
-    )
+    ).strip()[:5000]
     payload = {
         "brief": brief,
         "design_type": {"type": "preset", "name": "presentation"},
