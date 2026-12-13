@@ -258,7 +258,7 @@ def _render_mp4(plan, duration):
             raise RuntimeError(f"Audio/video export failed: {detail}")
         return output.read_bytes()
 
-def render_video_maker(call_gemini, parse_json_response):
+def render_video_maker(call_gemini, parse_json_response, generate_presentation_image=None):
     st.markdown("# 🎬 Aurelora PPT Video Creator")
     st.write("Turn any topic into a presentation-style video with AI voice narration.")
     st.info("Aurelora automatically writes the slides, creates the voice-over and renders your MP4. No approval step is required.")
