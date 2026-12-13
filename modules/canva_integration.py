@@ -202,6 +202,20 @@ def get_design_export_formats(design_id):
     return payload.get("formats", {})
 
 
+def _format_supports_all_pages(option, page_count):
+    """Return True only when the format is supported on every 1-based design page."""
+    if not isinstance(option, dict):
+        return False
+    page_numbers = option.get("page_numbers")
+    if page_numbers is None:
+        return True
+    try:
+        available = {int(number) for number in page_numbers}
+    except (TypeError, ValueError):
+        return False
+    return set(range(1, int(page_count) + 1)).issubset(available)
+
+
 def create_presentation(topic, plan):
     """Generate a Canva presentation and return its design URL, page images and native MP4."""
     sections = []
@@ -286,46 +300,56 @@ def create_presentation(topic, plan):
             slide_images = []
             video_bytes = None
             export_errors = []
+            expected_pages = int(design.get("page_count") or len(sections))
+            if expected_pages < 1:
+                raise CanvaError("Canva generated a presentation with no pages.")
+
             try:
                 formats = get_design_export_formats(design_id)
             except Exception as exc:
+                # Still try PNG export; the export endpoint is authoritative.
                 formats = {}
                 export_errors.append(f"Canva export-format check: {str(exc)[:180]}")
 
-            # For multi-page presentations, Canva may support MP4 only on some
-            # pages. Do not mistake a partial export for the full presentation.
-            mp4_options = formats.get("mp4") or {}
-            mp4_pages = mp4_options.get("page_numbers")
-            expected_pages = int(design.get("page_count") or len(plan["scenes"]))
-            mp4_covers_all_pages = (
-                "mp4" in formats
-                and (not mp4_pages or len(mp4_pages) >= expected_pages)
-            )
-            if mp4_covers_all_pages or not formats:
+            # Export the actual Canva pages as individual images first. This is
+            # the reliable route for embedding the finished design in Aurelora's
+            # narrated MP4. A partial page export must never be accepted.
+            png_option = formats.get("png")
+            if not formats or _format_supports_all_pages(png_option, expected_pages):
                 try:
-                    video_bytes = _export_mp4(design_id)
+                    exported_images = _export_png_slides(design_id)
+                    if len(exported_images) != expected_pages:
+                        raise CanvaError(
+                            f"Canva exported {len(exported_images)} slide images, "
+                            f"but the design contains {expected_pages} pages."
+                        )
+                    slide_images = exported_images
                 except Exception as exc:
-                    export_errors.append(f"Canva MP4 export: {str(exc)[:180]}")
-            elif "mp4" in formats:
+                    export_errors.append(f"Canva all-page PNG export: {str(exc)[:220]}")
+            elif png_option:
                 export_errors.append(
-                    f"Canva MP4 is available for {len(mp4_pages or [])} of {expected_pages} pages only; using all-page PNG export."
+                    "Canva PNG export is not available for every page of the generated presentation."
                 )
             else:
-                export_errors.append("Canva does not list MP4 as an export format for this design; using all-page PNG export.")
+                export_errors.append("Canva does not list PNG as an export format for this presentation.")
 
-            # PNG is the complete-deck fallback when MP4 is not available for
-            # every page or the native MP4 export fails.
-            if not video_bytes:
-                try:
-                    slide_images = _export_png_slides(design_id)
-                except Exception as exc:
-                    export_errors.append(f"Slide-image export: {str(exc)[:180]}")
+            # Full-deck native MP4 is an alternative only when PNG export did
+            # not work. Never accept a partial MP4 page list as the whole deck.
+            if not slide_images:
+                mp4_option = formats.get("mp4")
+                if not formats or _format_supports_all_pages(mp4_option, expected_pages):
+                    try:
+                        video_bytes = _export_mp4(design_id)
+                    except Exception as exc:
+                        export_errors.append(f"Canva full-presentation MP4 export: {str(exc)[:220]}")
+                elif mp4_option:
+                    export_errors.append("Canva MP4 export is not available for every page of the generated presentation.")
 
             if not video_bytes and not slide_images:
-                details = " ".join(export_errors) or "Canva returned no usable slide or video export."
+                details = " ".join(export_errors) or "Canva returned no usable full-presentation export."
                 raise CanvaError(
-                    "Canva created the presentation, but Aurelora could not retrieve its pages for the video. "
-                    + details
+                    "Canva generated the presentation, but Aurelora could not retrieve the complete deck. "
+                    "No substitute Aurelora slides were created. " + details
                 )
 
             return design_url, slide_images, video_bytes
