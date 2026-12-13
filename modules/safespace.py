@@ -4,6 +4,7 @@ from datetime import datetime, date, timedelta
 import streamlit as st
 
 from modules.dashboard import get_platform_analytics
+from modules.ui import aurelora_loader
 
 
 def render_safespace_dashboard():
@@ -16,7 +17,11 @@ def render_safespace_dashboard():
     st.caption("A privacy-preserving view of safety learning and quiz progress.")
 
     st.subheader("🌍 Platform-wide usage")
-    platform = get_platform_analytics()
+    with aurelora_loader(
+        "Aurelora is loading your SafeSpace insights…",
+        "Retrieving anonymous platform activity and preparing the dashboard",
+    ):
+        platform = get_platform_analytics()
     if not platform.get("configured"):
         st.caption("Platform-wide visitor counts are not connected yet. Add SUPABASE_URL and SUPABASE_ANON_KEY to Streamlit Secrets, then create the two analytics tables using the setup SQL provided with this update.")
     elif platform.get("error"):
