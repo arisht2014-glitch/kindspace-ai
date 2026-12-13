@@ -8,6 +8,7 @@ import hashlib
 import hmac
 import json
 import io
+import re
 import zipfile
 import secrets
 import time
@@ -193,7 +194,7 @@ def get_user_capabilities():
 
 
 def create_presentation(topic, plan):
-    """Generate a Canva-native editable presentation and export it to PPTX."""
+    """Generate a Canva presentation and return PPTX, source URL, page images and native MP4."""
     sections = []
     for scene in plan["scenes"]:
         sections.append({
@@ -243,14 +244,38 @@ def create_presentation(topic, plan):
             design_id = design.get("id")
             if not design_id:
                 raise CanvaError("Canva generated a deck but did not return its design ID.")
-            pptx_bytes = _export_pptx(design_id)
-            slide_images = _export_png_slides(design_id)
-            if len(slide_images) != len(plan["scenes"]):
+
+            design_url = design.get("url") or design.get("urls", {}).get("view_url")
+            pptx_bytes = None
+            slide_images = []
+            video_bytes = None
+            export_errors = []
+
+            # Export failures are isolated. A failed PPTX or PNG export must not
+            # discard a perfectly good Canva-generated presentation/video.
+            try:
+                pptx_bytes = _export_pptx(design_id)
+            except Exception as exc:
+                export_errors.append(f"PowerPoint export: {str(exc)[:180]}")
+
+            try:
+                video_bytes = _export_mp4(design_id)
+            except Exception as exc:
+                export_errors.append(f"Canva MP4 export: {str(exc)[:180]}")
+
+            try:
+                slide_images = _export_png_slides(design_id)
+            except Exception as exc:
+                export_errors.append(f"Slide-image export: {str(exc)[:180]}")
+
+            if not video_bytes and not slide_images:
+                details = " ".join(export_errors) or "Canva returned no usable slide or video export."
                 raise CanvaError(
-                    f"Canva exported {len(slide_images)} slide images for {len(plan['scenes'])} video scenes. "
-                    "Aurelora will use its built-in presentation and video backup instead."
+                    "Canva created the presentation, but Aurelora could not retrieve its pages for the video. "
+                    + details
                 )
-            return pptx_bytes, design.get("url") or design.get("urls", {}).get("view_url"), slide_images
+
+            return pptx_bytes, design_url, slide_images, video_bytes
         if status == "failed":
             error = job.get("error") or {}
             raise CanvaError(error.get("message") or "Canva could not generate this presentation.")
@@ -259,6 +284,60 @@ def create_presentation(topic, plan):
         job = result.get("job", result)
     raise CanvaError("Canva is taking too long to generate the presentation. Please try again.")
 
+
+def _export_mp4(design_id):
+    """Export the Canva presentation itself as MP4, preserving its actual slide design."""
+    created = _request("POST", "/exports", json={
+        "design_id": design_id,
+        "format": {
+            "type": "mp4",
+            "quality": "horizontal_720p",
+            "export_quality": "regular",
+        },
+    })
+    job = created.get("job", created)
+    export_id = job.get("id")
+    if not export_id:
+        raise CanvaError("Canva did not return an MP4 export job.")
+    deadline = time.time() + 180
+    while time.time() < deadline:
+        result = _request("GET", f"/exports/{export_id}")
+        job = result.get("job", result)
+        status = job.get("status")
+        if status == "success":
+            urls = job.get("urls") or job.get("result", {}).get("urls") or []
+            if isinstance(urls, str):
+                urls = [urls]
+            if not urls:
+                raise CanvaError("Canva finished the MP4 export but returned no download URL.")
+            response = requests.get(urls[0], timeout=90)
+            response.raise_for_status()
+            content = response.content
+            if content.startswith(b"PK"):
+                with zipfile.ZipFile(io.BytesIO(content)) as archive:
+                    names = sorted(
+                        (name for name in archive.namelist() if name.lower().endswith(".mp4")),
+                        key=_natural_file_key,
+                    )
+                    if len(names) != 1:
+                        raise CanvaError(
+                            "Canva returned multiple separate MP4 files; using the exported Canva slide pages instead."
+                        )
+                    content = archive.read(names[0])
+            if len(content) < 5000 or content[4:8] != b"ftyp":
+                raise CanvaError("Canva's MP4 export was not a valid video file.")
+            return content
+        if status == "failed":
+            error = job.get("error") or {}
+            raise CanvaError(error.get("message") or "Canva could not export this presentation as MP4.")
+        time.sleep(2)
+    raise CanvaError("Canva's MP4 export is taking too long. Please try again.")
+
+
+def _natural_file_key(name):
+    """Sort 1.png, 2.png, 10.png in slide order rather than alphabetically."""
+    return [int(part) if part.isdigit() else part.lower()
+            for part in re.split(r"(\\d+)", str(name))]
 
 def _export_pptx(design_id):
     created = _request("POST", "/exports", json={
