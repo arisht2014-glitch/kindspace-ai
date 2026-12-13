@@ -13,6 +13,7 @@ import streamlit.components.v1 as components
 from PIL import Image, ImageDraw, ImageFont, ImageOps
 
 from modules.history import add_message, get_active_conversation
+from modules.ui import render_aurelora_loader
 from modules.slide_library import get_relevant_learning_sources
 from modules.canva_integration import (
     CanvaError, canva_is_connected, canva_vault_status, create_presentation,
@@ -23,7 +24,7 @@ from modules.canva_integration import (
 
 ALLOWED_DURATIONS = tuple(range(30, 61))
 WIDTH, HEIGHT = 1280, 720
-VIDEO_ENGINE_VERSION = "2026.12.13-canva-video-v18"
+VIDEO_ENGINE_VERSION = "2026.12.13-canva-video-v19"
 
 
 def _font(size, bold=False):
@@ -738,59 +739,9 @@ def render_video_maker(call_gemini, parse_json_response, generate_presentation_i
         )
 
     if topic and topic.strip():
-        video_loader = st.empty()
-        video_loader.markdown(
-            """
-            <style>
-            @keyframes aurelora-loader-spin {
-                to { transform: rotate(360deg); }
-            }
-            @keyframes aurelora-loader-pulse {
-                0%, 100% { opacity: .62; transform: scale(.94); }
-                50% { opacity: 1; transform: scale(1.04); }
-            }
-            .aurelora-video-loader {
-                display: flex; align-items: center; gap: 14px;
-                padding: 18px 20px; margin: 12px 0 20px;
-                border: 1px solid rgba(117, 230, 210, .24);
-                border-radius: 16px;
-                background: linear-gradient(110deg, rgba(13, 38, 59, .96), rgba(24, 27, 63, .94));
-                box-shadow: 0 8px 28px rgba(0, 0, 0, .16);
-            }
-            .aurelora-video-loader-ring {
-                width: 30px; height: 30px; flex: 0 0 30px;
-                border-radius: 50%;
-                border: 3px solid rgba(119, 235, 214, .18);
-                border-top-color: #7df3d8;
-                border-right-color: #a89cff;
-                animation: aurelora-loader-spin .85s linear infinite;
-                box-shadow: 0 0 16px rgba(91, 226, 202, .18);
-            }
-            .aurelora-video-loader-title {
-                color: #f4fbff; font-size: 16px; font-weight: 650;
-                letter-spacing: .01em; line-height: 1.35;
-            }
-            .aurelora-video-loader-subtitle {
-                color: #a9bfd1; font-size: 12px; margin-top: 4px;
-            }
-            .aurelora-video-loader-spark {
-                display: inline-block; margin-right: 6px;
-                animation: aurelora-loader-pulse 1.5s ease-in-out infinite;
-            }
-            </style>
-            <div class="aurelora-video-loader" role="status" aria-live="polite">
-                <div class="aurelora-video-loader-ring"></div>
-                <div>
-                    <div class="aurelora-video-loader-title">
-                        <span class="aurelora-video-loader-spark">✦</span>Aurelora is creating your video…
-                    </div>
-                    <div class="aurelora-video-loader-subtitle">
-                        Designing visuals · Adding voice narration · Rendering your MP4
-                    </div>
-                </div>
-            </div>
-            """,
-            unsafe_allow_html=True,
+        video_loader = render_aurelora_loader(
+            "Aurelora is creating your video…",
+            "Writing the script · Designing visuals · Adding voice narration · Rendering your MP4",
         )
         add_message("user", topic.strip())
         scene_count = 4 + (int(duration) - 30) // 15
@@ -930,6 +881,7 @@ def render_video_maker(call_gemini, parse_json_response, generate_presentation_i
                 "I couldn't finish this video. Aurelora kept the diagnostic below so the issue can be fixed: " + detail
             )
             st.session_state["ks_scroll_chat_bottom"] = True
+        video_loader.empty()
         st.rerun()
 
     plan = video_state.get("plan")
