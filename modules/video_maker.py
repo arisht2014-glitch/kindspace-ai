@@ -1,8 +1,4 @@
-"""Aurelora AI short-form video maker.
-
-The script is generated and reviewed first. A captioned MP4 is only rendered
-after the user explicitly gives permission in the approval checkbox.
-"""
+"""Aurelora AI presentation-style video creator with polished slides and AI narration."""
 import hashlib
 import json
 import os
@@ -284,7 +280,7 @@ def render_video_maker(call_gemini, parse_json_response):
                 f"Topic: {json.dumps(topic.strip(), ensure_ascii=False)}. "
                 f"Create a script for a {duration}-second presentation-style video with exactly {scene_count} scenes. "
                 "Return only JSON with keys title and scenes. Each scene must contain heading, caption, narration. "
-                "Keep each on-screen caption to 12 words or fewer. Make narration warm, factual, practical and age-appropriate. "
+                "Keep each on-screen caption to 12 words or fewer. Make every slide communicate one clear idea with a short, visually strong heading and concise caption. Vary the ideas across scenes and avoid repeating points. Make narration warm, factual, practical and age-appropriate. "
                 "Finish with one helpful takeaway. Do not include dangerous instructions, graphic content, shaming, "
                 "diagnoses, unsupported claims, or personal data."
             )
