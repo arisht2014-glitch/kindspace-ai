@@ -416,6 +416,84 @@ def _format_supports_all_pages(option, page_count):
     return set(range(1, int(page_count) + 1)).issubset(available)
 
 
+
+def import_presentation_pptx(pptx_bytes, title, expected_pages=None):
+    """Import an Aurelora-authored PPTX into Canva without using Canva AI credits."""
+    if not isinstance(pptx_bytes, (bytes, bytearray)) or not pptx_bytes:
+        raise CanvaError("Aurelora did not produce a valid PowerPoint file for Canva import.")
+
+    safe_title = str(title or "Aurelora presentation")[:50]
+    title_b64 = base64.b64encode(safe_title.encode("utf-8")).decode("ascii")
+    headers = {
+        "Authorization": f"Bearer {access_token()}",
+        "Content-Type": "application/octet-stream",
+        "Import-Metadata": json.dumps({
+            "title_base64": title_b64,
+            "mime_type": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+        }),
+    }
+    try:
+        response = requests.post(
+            f"{API}/imports",
+            headers=headers,
+            data=bytes(pptx_bytes),
+            timeout=90,
+        )
+    except requests.RequestException as exc:
+        raise CanvaError("Could not upload Aurelora's PowerPoint deck to Canva.") from exc
+
+    if not response.ok:
+        try:
+            payload = response.json()
+            detail = payload.get("message") or payload.get("code") or response.text
+        except Exception:
+            detail = response.text
+        raise CanvaError(
+            f"Canva presentation import failed (HTTP {response.status_code}): {str(detail)[:400]}"
+        )
+
+    job = response.json().get("job", {})
+    job_id = job.get("id")
+    if not job_id and job.get("status") != "success":
+        raise CanvaError("Canva did not return a presentation-import job.")
+
+    deadline = time.time() + 180
+    while True:
+        status = job.get("status")
+        if status == "success":
+            designs = (job.get("result") or {}).get("designs") or []
+            if not designs:
+                raise CanvaError("Canva completed the import but returned no presentation design.")
+            design = designs[0]
+            design_id = design.get("id")
+            if not design_id:
+                raise CanvaError("Canva imported the deck but returned no design ID.")
+            urls = design.get("urls") or {}
+            design_url = urls.get("edit_url") or urls.get("view_url") or design.get("url")
+            page_count = int(design.get("page_count") or expected_pages or 0)
+            slide_images = _export_png_slides(design_id)
+            required_pages = int(expected_pages or page_count or len(slide_images))
+            if required_pages and len(slide_images) != required_pages:
+                raise CanvaError(
+                    f"Canva imported {required_pages} pages but exported {len(slide_images)} slide images."
+                )
+            if not slide_images:
+                raise CanvaError("Canva imported the presentation but exported no slide images.")
+            return design_url, slide_images
+
+        if status == "failed":
+            error = job.get("error") or {}
+            message = error.get("message") or error.get("code") or "Canva could not import the PowerPoint."
+            raise CanvaError(f"Canva presentation import failed: {str(message)[:400]}")
+
+        if not job_id:
+            raise CanvaError("Canva import returned an unrecognized job response.")
+        if time.time() >= deadline:
+            raise CanvaError("Canva is taking too long to import the presentation. Please try again.")
+        time.sleep(3)
+        result = _request("GET", f"/imports/{job_id}")
+        job = result.get("job", result)
+
 def create_presentation(topic, plan):
     """Generate a Canva presentation and return its design URL, page images and native MP4."""
     sections = []
