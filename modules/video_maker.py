@@ -363,20 +363,24 @@ def render_video_maker(call_gemini, parse_json_response, generate_presentation_i
             """
             <script>
             const parentDoc = window.parent.document;
-            const scrollToVideoInput = () => {
-              const composer = parentDoc.querySelector('[data-testid="stChatInput"]');
-              if (composer) {
-                composer.scrollIntoView({behavior: 'instant', block: 'center'});
-                const input = composer.querySelector('textarea');
-                if (input) input.focus({preventScroll: true});
-              } else {
-                parentDoc.defaultView.scrollTo({
-                  top: parentDoc.documentElement.scrollHeight,
-                  behavior: 'smooth'
-                });
-              }
+            const jumpToVideoWorkspaceBottom = () => {
+              const candidates = [
+                parentDoc.querySelector('[data-testid="stMain"]'),
+                parentDoc.querySelector('section.main'),
+                parentDoc.querySelector('[data-testid="stAppViewContainer"]'),
+                parentDoc.scrollingElement,
+                parentDoc.documentElement
+              ].filter(Boolean);
+              candidates.forEach((element) => {
+                if (element.scrollHeight > element.clientHeight) {
+                  element.scrollTop = element.scrollHeight;
+                }
+              });
+              parentDoc.defaultView.scrollTo(0, parentDoc.documentElement.scrollHeight);
+              const input = parentDoc.querySelector('[data-testid="stChatInput"] textarea');
+              if (input) input.focus({preventScroll: true});
             };
-            requestAnimationFrame(scrollToVideoInput);
+            requestAnimationFrame(jumpToVideoWorkspaceBottom);
             </script>
             """,
             height=0,
