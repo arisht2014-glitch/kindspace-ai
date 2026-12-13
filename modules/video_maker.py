@@ -534,6 +534,11 @@ def render_video_maker(call_gemini, parse_json_response, generate_presentation_i
         try:
             st.link_button("Connect Canva", start_oauth(), type="primary")
             st.caption("Connect Canva to design your video slides with Canva AI. Aurelora will add voice narration and export one MP4 video.")
+            st.caption(
+                "Important: register this exact redirect URL in Canva Developer Portal → "
+                "your app → Outside Canva → Redirect URLs:"
+            )
+            st.code("https://numberguessinggame-k54yvrmdximyeymanxav2o.streamlit.app/")
         except CanvaError as exc:
             st.info(str(exc))
     elif not canva_is_configured():
