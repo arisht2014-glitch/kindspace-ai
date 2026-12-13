@@ -43,26 +43,31 @@ Canva is the required presentation engine for Video Creator. Aurelora writes the
 
 ### One-time Canva setup
 
-1. Open the [Canva Developer Portal](https://www.canva.com/developers/) and create an app. The current Aurelora code uses user-authorized OAuth (authorization code + PKCE), so choose a **Public app** for testing with your Canva account. Canva's private/team-only app option is limited to Canva Enterprise. Keep this app in draft/testing mode: Canva's Design Generation API is a preview, and public apps that use preview APIs cannot pass public app review. [Canva authentication guide](https://www.canva.dev/docs/apps/rest-apis/authentication/) · [Design generation API notice](https://www.canva.dev/docs/apps/rest-apis/reference/generations/)
+1. Open the [Canva Developer Portal](https://www.canva.com/developers/apps) and select the **Aurelora AI app that matches the Client ID configured in Streamlit**.
 
-2. In the app's **Outside Canva** integration settings, enable **Canva REST APIs**. Generate and securely copy the **Client ID** and **Client secret**. Enable these scopes:
-   - `design:content:write`
-   - `design:content:read`
-   - `profile:read`
+2. Open **Outside Canva** in that app. If you see **Start integrating**, click it. Canva's quickstart says this step creates the OAuth client and reveals the Configuration and Redirect URLs sections; until then, those sections are not available. [Canva Quickstart](https://www.canva.dev/docs/apps/quickstart/)
 
-3. Add this exact redirect URL under the app's authorized Redirect URLs:
+3. Under **Outside Canva → Configuration**:
+   - Turn on **Canva REST APIs** under Integration methods.
+   - Copy the **Client ID** shown in this section.
+   - Generate a **Client secret** in this section and store it securely. Canva only shows the generated secret once.
+   - Enable the scopes `design:content:write`, `design:content:read`, and `profile:read`.
+
+   The Client ID must be the OAuth Client ID shown under **Outside Canva → Configuration**. Do not use an app ID from the app overview or a Client ID belonging to another Canva app.
+
+4. Under **Outside Canva → Redirect URLs**, register this exact URL:
    `https://numberguessinggame-k54yvrmdximyeymanxav2o.streamlit.app/`
-   Register this exact URL in Canva. Aurelora uses this URL automatically; you do not need a `CANVA_REDIRECT_URI` secret.
 
-4. Open the Streamlit app's **Manage app → Settings → Secrets** and add these as top-level TOML entries. Replace the first two placeholders with values from the Canva Developer Portal; do not include angle brackets or commit the real values to GitHub.
+5. In Streamlit Community Cloud → Aurelora app → **Manage app → Settings → Secrets**, set the Client ID and Client secret copied from that same Outside Canva configuration:
 
 ```toml
-CANVA_CLIENT_ID = "your-canva-client-id"
-CANVA_CLIENT_SECRET = "your-canva-client-secret"
-# CANVA_REDIRECT_URI is optional; Aurelora supplies its Streamlit URL automatically.
+CANVA_CLIENT_ID = "your-outside-canva-client-id"
+CANVA_CLIENT_SECRET = "your-outside-canva-client-secret"
 ```
 
-5. Save the Secrets, allow Streamlit to restart/redeploy, refresh Aurelora, click **Connect Canva**, and authorize the requested access. The connection is per active browser session; reconnect if the session expires.
+   Aurelora supplies the redirect URI itself. You do not need a `CANVA_REDIRECT_URI` secret.
+
+6. Save the Canva app configuration and Streamlit Secrets. Refresh Aurelora, select **Connect Canva**, and authorize access.
 
 The Design Generation API requires the connected Canva user to have the `design_generation` capability (the user's Canva AI and Magic Design eligibility and team permissions determine this) and uses the user's Canva AI allowance. A successful connection alone does not guarantee that Canva will permit design generation. [Capabilities reference](https://www.canva.dev/docs/apps/rest-apis/reference/users/get-user-capabilities/) · [Generation API requirements](https://www.canva.dev/docs/apps/rest-apis/reference/generations/create-design-generation-job/)
 
