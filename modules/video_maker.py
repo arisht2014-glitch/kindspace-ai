@@ -52,34 +52,123 @@ def _wrap(draw, text, font, max_width):
     return lines or [""]
 
 
-def _make_slide(title, caption, position, total):
-    image = Image.new("RGB", (WIDTH, HEIGHT), "#0b1835")
+def _make_slide(title, caption, position, total, video_title="Aurelora AI"):
+    """Render a polished 16:9 presentation slide with a topic-inspired vector visual."""
+    image = Image.new("RGB", (WIDTH, HEIGHT), "#081426")
     draw = ImageDraw.Draw(image, "RGBA")
+
+    # Deep navy gradient with soft ambient colour fields.
     for y in range(HEIGHT):
         t = y / HEIGHT
-        draw.line((0, y, WIDTH, y), fill=(8 + int(28*t), 22 + int(32*t), 48 + int(75*t)))
-    draw.ellipse((940, -160, 1450, 350), fill=(128, 96, 230, 80))
-    draw.ellipse((-180, 510, 250, 940), fill=(33, 200, 177, 65))
-    draw.rounded_rectangle((70, 58, 1210, 660), radius=34,
-                           fill=(7, 17, 42, 190), outline=(215, 244, 255, 75), width=2)
-    draw.text((115, 100), "AURELORA AI  |  THINK KIND. SPEAK SAFE.",
-              font=_font(22, True), fill=(169, 246, 227, 255))
-    draw.text((1110, 100), f"{position:02d}/{total:02d}",
-              font=_font(22, True), fill=(222, 232, 255, 255))
-    y = 210
-    for line in _wrap(draw, title, _font(49, True), 1000)[:2]:
-        draw.text((115, y), line, font=_font(49, True), fill=(255, 255, 255, 255))
-        y += 66
-    y += 22
-    for line in _wrap(draw, caption, _font(35), 1000)[:4]:
-        draw.text((118, y), line, font=_font(35), fill=(229, 239, 255, 255))
-        y += 52
-    draw.text((115, 575), "DETECT  •  UNDERSTAND  •  EDUCATE  •  EMPOWER",
-              font=_font(19, True), fill=(160, 224, 218, 255))
-    draw.rounded_rectangle((115, 625, 1165, 633), radius=4, fill=(255, 255, 255, 55))
-    fill_width = int(1050 * position / total)
-    draw.rounded_rectangle((115, 625, 115 + fill_width, 633), radius=4,
-                           fill=(83, 222, 190, 255))
+        draw.line((0, y, WIDTH, y),
+                  fill=(int(7 + 7*t), int(17 + 15*t), int(37 + 24*t), 255))
+    draw.ellipse((820, -310, 1450, 320), fill=(103, 75, 210, 48))
+    draw.ellipse((850, 470, 1430, 1050), fill=(16, 190, 166, 30))
+    draw.rectangle((0, 0, 14, HEIGHT), fill=(79, 224, 190, 255))
+
+    # Top brand bar.
+    draw.rounded_rectangle((62, 42, 1218, 112), radius=20,
+                           fill=(255, 255, 255, 13),
+                           outline=(210, 231, 255, 35), width=1)
+    draw.ellipse((86, 62, 116, 92), fill=(91, 231, 194, 255))
+    draw.text((132, 60), "AURELORA", font=_font(24, True), fill=(245, 250, 255, 255))
+    draw.text((284, 65), "AI PRESENTATION", font=_font(16, True), fill=(155, 178, 211, 255))
+    draw.text((1080, 65), f"{position:02d}  /  {total:02d}",
+              font=_font(19, True), fill=(208, 224, 247, 255))
+
+    # Main content card and visual panel.
+    draw.rounded_rectangle((62, 142, 1218, 632), radius=30,
+                           fill=(14, 29, 56, 220),
+                           outline=(195, 220, 255, 35), width=2)
+    draw.rounded_rectangle((92, 181, 655, 590), radius=24,
+                           fill=(255, 255, 255, 8),
+                           outline=(205, 225, 255, 24), width=1)
+
+    # Section marker and headline.
+    draw.rounded_rectangle((124, 211, 300, 250), radius=18,
+                           fill=(44, 194, 164, 35),
+                           outline=(91, 231, 194, 100), width=1)
+    draw.text((145, 220), f"KEY IDEA  {position:02d}",
+              font=_font(15, True), fill=(119, 245, 213, 255))
+
+    heading_font = _font(43, True)
+    heading_lines = _wrap(draw, title, heading_font, 475)[:3]
+    y = 284
+    for line in heading_lines:
+        draw.text((124, y), line, font=heading_font, fill=(250, 252, 255, 255))
+        y += 57
+
+    caption_font = _font(25)
+    caption_lines = _wrap(draw, caption, caption_font, 475)[:5]
+    y = min(max(y + 16, 440), 465)
+    for line in caption_lines:
+        draw.text((126, y), line, font=caption_font, fill=(194, 211, 235, 255))
+        y += 36
+
+    # Right-side visual: a topic-sensitive vector illustration, not a stock image.
+    cx, cy = 920, 382
+    draw.rounded_rectangle((704, 181, 1178, 590), radius=26,
+                           fill=(25, 47, 83, 190),
+                           outline=(160, 199, 244, 48), width=2)
+    draw.ellipse((790, 245, 1050, 505), fill=(80, 207, 184, 24),
+                 outline=(102, 235, 207, 95), width=3)
+
+    key = (title + " " + caption).lower()
+    if any(word in key for word in ("safe", "protect", "shield", "cyber", "privacy", "secure")):
+        # Shield with a check mark.
+        pts = [(cx, 270), (1000, 300), (990, 405), (cx, 470), (850, 405), (840, 300)]
+        draw.polygon(pts, fill=(72, 206, 178, 235))
+        draw.line((875, 372, 910, 407, 970, 335), fill=(8, 42, 58, 255), width=15)
+    elif any(word in key for word in ("talk", "communicat", "kind", "bully", "chat", "speak")):
+        # Conversation cards.
+        draw.rounded_rectangle((790, 285, 1005, 390), radius=25,
+                               fill=(93, 222, 194, 245))
+        draw.polygon([(835, 382), (820, 416), (875, 390)], fill=(93, 222, 194, 245))
+        for yy in (315, 340, 365):
+            draw.rounded_rectangle((830, yy, 955, yy + 7), radius=4, fill=(13, 57, 70, 210))
+        draw.rounded_rectangle((880, 400, 1050, 472), radius=20,
+                               fill=(147, 128, 239, 235))
+        draw.polygon([(1015, 465), (1042, 491), (1044, 458)], fill=(147, 128, 239, 235))
+    elif any(word in key for word in ("learn", "idea", "think", "understand", "brain", "knowledge")):
+        # Lightbulb.
+        draw.ellipse((850, 265, 1000, 415), fill=(255, 206, 102, 245))
+        draw.rounded_rectangle((890, 395, 960, 445), radius=12, fill=(255, 206, 102, 255))
+        draw.rounded_rectangle((898, 450, 952, 465), radius=7, fill=(232, 241, 255, 230))
+        for x1, y1, x2, y2 in [(925, 225, 925, 250), (820, 285, 845, 300),
+                               (1005, 285, 1030, 300), (845, 225, 865, 245),
+                               (985, 225, 1005, 245)]:
+            draw.line((x1, y1, x2, y2), fill=(255, 215, 130, 230), width=7)
+    elif any(word in key for word in ("heart", "emotion", "feel", "wellbeing", "kindness")):
+        # Heart motif.
+        draw.ellipse((840, 290, 940, 395), fill=(245, 111, 145, 245))
+        draw.ellipse((910, 290, 1010, 395), fill=(245, 111, 145, 245))
+        draw.polygon([(842, 350), (1008, 350), (925, 475)], fill=(245, 111, 145, 245))
+        draw.ellipse((875, 325, 900, 350), fill=(255, 220, 230, 150))
+    else:
+        # Layered presentation tiles for general topics.
+        draw.rounded_rectangle((810, 275, 1015, 445), radius=22,
+                               fill=(91, 222, 190, 240))
+        draw.rounded_rectangle((835, 250, 1040, 420), radius=22,
+                               fill=(132, 119, 232, 245),
+                               outline=(223, 224, 255, 110), width=2)
+        draw.rounded_rectangle((860, 225, 1065, 395), radius=22,
+                               fill=(242, 247, 255, 245))
+        draw.rounded_rectangle((890, 265, 1035, 279), radius=6,
+                               fill=(35, 67, 104, 255))
+        draw.rounded_rectangle((890, 300, 1015, 309), radius=5,
+                               fill=(126, 150, 181, 220))
+        draw.rounded_rectangle((890, 325, 1028, 334), radius=5,
+                               fill=(126, 150, 181, 220))
+        draw.rounded_rectangle((890, 355, 965, 370), radius=7,
+                               fill=(55, 190, 159, 255))
+
+    # Bottom footer and progress.
+    draw.text((92, 655), "LEARN  •  REFLECT  •  GROW",
+              font=_font(15, True), fill=(145, 177, 208, 255))
+    draw.rounded_rectangle((930, 661, 1185, 670), radius=5,
+                           fill=(255, 255, 255, 35))
+    draw.rounded_rectangle((930, 661, 930 + int(255 * position / total), 670),
+                           radius=5, fill=(91, 231, 194, 255))
     return image
 
 
@@ -125,7 +214,7 @@ def _render_mp4(plan, duration):
         slides = []
         for i, scene in enumerate(scenes, start=1):
             slide_path = work / f"scene_{i:02d}.png"
-            _make_slide(scene["heading"], scene["caption"], i, len(scenes)).save(slide_path, "PNG", optimize=True)
+            _make_slide(scene["heading"], scene["caption"], i, len(scenes), plan.get("title", "Aurelora AI")).save(slide_path, "PNG", optimize=True)
             slides.append(slide_path)
 
         concat_file = work / "slides.txt"
