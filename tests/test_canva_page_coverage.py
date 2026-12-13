@@ -65,11 +65,13 @@ class CanvaPageCoverageTests(unittest.TestCase):
         )
         canva.st.secrets = {}
 
-    def test_only_client_credentials_are_required(self):
-        self.assertEqual(
-            canva._CANVA_SETTING_NAMES,
-            ("CANVA_CLIENT_ID", "CANVA_CLIENT_SECRET"),
-        )
+    def test_client_id_is_bound_to_confirmed_aurelora_canva_app(self):
+        self.assertEqual(canva._setting_with_source("CANVA_CLIENT_ID"), (
+            "OC-AaJu4sMuuEGs", "built-in Aurelora Canva app ID"
+        ))
+
+    def test_only_client_secret_is_required_from_streamlit(self):
+        self.assertEqual(canva.get_missing_settings(), ["CANVA_CLIENT_SECRET"])
 
     def test_empty_credentials_are_not_accepted(self):
         self.assertEqual(canva.get_missing_settings(), [
