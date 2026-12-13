@@ -263,10 +263,13 @@ def create_presentation(topic, plan):
             except Exception as exc:
                 export_errors.append(f"Canva MP4 export: {str(exc)[:180]}")
 
-            try:
-                slide_images = _export_png_slides(design_id)
-            except Exception as exc:
-                export_errors.append(f"Slide-image export: {str(exc)[:180]}")
+            # PNG page exports are a fallback only. If native Canva MP4 succeeds,
+            # do not spend extra time exporting the same pages a second time.
+            if not video_bytes:
+                try:
+                    slide_images = _export_png_slides(design_id)
+                except Exception as exc:
+                    export_errors.append(f"Slide-image export: {str(exc)[:180]}")
 
             if not video_bytes and not slide_images:
                 details = " ".join(export_errors) or "Canva returned no usable slide or video export."
