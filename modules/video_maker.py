@@ -15,8 +15,8 @@ from PIL import Image, ImageDraw, ImageFont, ImageOps
 from modules.history import add_message, get_active_conversation
 from modules.slide_library import get_relevant_learning_sources
 from modules.canva_integration import (
-    CanvaError, create_presentation, handle_oauth_callback,
-    is_configured as canva_is_configured, start_oauth,
+    CanvaError, create_presentation, get_missing_settings,
+    handle_oauth_callback, is_configured as canva_is_configured, start_oauth,
 )
 
 ALLOWED_DURATIONS = tuple(range(30, 61))
@@ -536,7 +536,21 @@ def render_video_maker(call_gemini, parse_json_response, generate_presentation_i
         except CanvaError as exc:
             st.info(str(exc))
     elif not canva_is_configured():
-        st.warning("Canva connection is required to create a video. Configure the Canva Connect credentials in Streamlit Secrets, then reconnect Canva.")
+        missing_settings = get_missing_settings()
+        st.warning(
+            "Canva connection is required to create a video. Missing settings: "
+            + ", ".join(missing_settings)
+        )
+        st.caption(
+            "Open Streamlit Cloud → Manage app → Settings → Secrets. "
+            "Add the missing keys at the top level, save, and refresh Aurelora."
+        )
+        st.code(
+            'CANVA_CLIENT_ID = "paste-your-client-id"\n'
+            'CANVA_CLIENT_SECRET = "paste-your-client-secret"\n'
+            'CANVA_REDIRECT_URI = "https://numberguessinggame-k54yvrmdximyeymanxav2o.streamlit.app/"',
+            language="toml",
+        )
     elif st.session_state.get("canva_access_token"):
         st.caption("✨ Canva is connected — it is the default presentation engine.")
 
