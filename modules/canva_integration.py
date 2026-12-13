@@ -5,6 +5,8 @@ client credentials must be configured in Streamlit Secrets and are never committ
 """
 import base64
 import hashlib
+import io
+import zipfile
 import secrets
 import time
 from urllib.parse import urlencode
@@ -193,7 +195,9 @@ def create_presentation(topic, plan):
             design_id = design.get("id")
             if not design_id:
                 raise CanvaError("Canva generated a deck but did not return its design ID.")
-            return _export_pptx(design_id), design.get("url") or design.get("urls", {}).get("view_url")
+            pptx_bytes = _export_pptx(design_id)
+            slide_images = _export_png_slides(design_id)
+            return pptx_bytes, design.get("url") or design.get("urls", {}).get("view_url"), slide_images
         if status == "failed":
             error = job.get("error") or {}
             raise CanvaError(error.get("message") or "Canva could not generate this presentation.")
@@ -232,3 +236,55 @@ def _export_pptx(design_id):
             raise CanvaError("Canva could not export the presentation to PowerPoint.")
         time.sleep(2)
     raise CanvaError("Canva's PowerPoint export is taking too long. Please try again.")
+
+
+
+def _export_png_slides(design_id):
+    """Export every Canva presentation page as an ordered list of PNG/JPEG bytes."""
+    created = _request("POST", "/exports", json={
+        "design_id": design_id,
+        "format": {
+            "type": "png",
+            "width": 1280,
+            "height": 720,
+            "as_single_image": False,
+        },
+    })
+    job = created.get("job", created)
+    export_id = job.get("id")
+    if not export_id:
+        raise CanvaError("Canva did not return a slide-image export job.")
+    deadline = time.time() + 120
+    while time.time() < deadline:
+        result = _request("GET", f"/exports/{export_id}")
+        job = result.get("job", result)
+        status = job.get("status")
+        if status == "success":
+            urls = job.get("urls") or []
+            if not urls:
+                raise CanvaError("Canva exported no slide images.")
+            images = []
+            for url in urls:
+                response = requests.get(url, timeout=60)
+                response.raise_for_status()
+                content = response.content
+                if content.startswith(b"PK"):
+                    with zipfile.ZipFile(io.BytesIO(content)) as archive:
+                        names = sorted(
+                            (name for name in archive.namelist()
+                             if name.lower().endswith((".png", ".jpg", ".jpeg"))),
+                            key=lambda name: name.lower(),
+                        )
+                        images.extend(archive.read(name) for name in names)
+                elif content.startswith(b"\x89PNG\r\n\x1a\n") or content.startswith(b"\xff\xd8"):
+                    images.append(content)
+                else:
+                    raise CanvaError("Canva returned an unrecognized slide-image export.")
+            if not images:
+                raise CanvaError("Canva's slide-image export contained no usable pages.")
+            return images
+        if status == "failed":
+            error = job.get("error") or {}
+            raise CanvaError(error.get("message") or "Canva could not export slide images.")
+        time.sleep(2)
+    raise CanvaError("Canva's slide-image export is taking too long.")
