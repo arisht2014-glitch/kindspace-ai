@@ -237,6 +237,25 @@ def _generate_content_with_retry(model, contents, config, attempts=3):
     raise last_error
 
 
+def generate_presentation_image(prompt):
+    """Generate a topic-specific 16:9 visual for a presentation slide."""
+    response = client.models.generate_content(
+        model=os.getenv("AURELORA_IMAGE_MODEL", "gemini-2.5-flash-image"),
+        contents=prompt,
+        config=types.GenerateContentConfig(
+            response_modalities=["IMAGE"],
+            image_config=types.ImageConfig(aspect_ratio="16:9"),
+        ),
+    )
+    for candidate in (response.candidates or []):
+        if not candidate.content:
+            continue
+        for part in (candidate.content.parts or []):
+            if part.inline_data and part.inline_data.data:
+                return Image.open(__import__("io").BytesIO(part.inline_data.data)).convert("RGB")
+    return None
+
+
 def call_gemini(prompt, image_file=None, json_mode=False):
     """Generate text with retries and an automatic Gemini 4 Hydrogen failover."""
     contents = [prompt]
@@ -967,7 +986,7 @@ selected_mode = st.selectbox(
 )
 
 if selected_mode == "PPT Video Creator":
-    render_video_maker(call_gemini, parse_json_response)
+    render_video_maker(call_gemini, parse_json_response, generate_presentation_image)
     st.stop()
 
 # Display the conversation, like a familiar AI chat workspace.
