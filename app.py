@@ -987,7 +987,8 @@ if not conversation["messages"]:
                         st.session_state["ks_pending_section"] = card["section"]
                     else:
                         st.session_state["ks_mode"] = card["mode"]
-                        st.session_state["ks_active_section"] = "Chat"
+                        # Defer the keyed radio update until the next rerun, before its widget is created.
+                        st.session_state["ks_pending_section"] = "Chat"
                         st.session_state["ks_focus_chat_input"] = True
                     st.rerun()
 
