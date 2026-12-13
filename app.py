@@ -1065,18 +1065,17 @@ if focus_chat or scroll_to_workspace or scroll_chat_bottom:
           const uploader = parentDoc.querySelector('[data-testid="stFileUploader"]');
           const target = uploader || composer;
           if (target) {
-            target.scrollIntoView({behavior: 'smooth', block: 'center'});
+            target.scrollIntoView({behavior: 'instant', block: 'center'});
           } else {
             parentDoc.defaultView.scrollTo({
               top: parentDoc.documentElement.scrollHeight,
-              behavior: 'smooth'
+              behavior: 'instant'
             });
           }
           const input = parentDoc.querySelector('[data-testid="stChatInput"] textarea');
           if (input && FOCUS_CHAT) input.focus({preventScroll: true});
         };
-        setTimeout(scrollToInteraction, 150);
-        setTimeout(scrollToInteraction, 500);
+        requestAnimationFrame(scrollToInteraction);
         </script>
         """.replace("FOCUS_CHAT", "true" if focus_chat else "false"),
         height=0,
