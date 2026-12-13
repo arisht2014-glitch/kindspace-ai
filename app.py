@@ -14,6 +14,7 @@ from google.genai import types
 from modules.dashboard import record_activity, record_session_start
 from modules.academy import render_academy, validate_generated_quiz
 from modules.video_maker import render_video_maker
+from modules.ui import aurelora_loader
 from modules.safespace import render_safespace_dashboard
 from modules.history import (
     add_message,
@@ -1135,7 +1136,10 @@ if chat_submission is not None:
 
     if audio_recording is not None:
         try:
-            with st.spinner("Transcribing your voice…"):
+            with aurelora_loader(
+                "Aurelora is listening to your voice…",
+                "Transcribing your recording into editable text",
+            ):
                 transcript = transcribe_voice_recording(audio_recording)
             # Preserve typed text too, if the user included both text and a recording.
             combined_text = "\n".join(part for part in [typed_text, transcript] if part).strip()
@@ -1191,7 +1195,20 @@ if prompt_text:
 
     started_at = time.time()
     try:
-        with st.spinner("Aurelora is thinking…"):
+        loader_title = {
+            "Ask Aurelora anything": "Aurelora is preparing your answer…",
+            "Cyberbullying Detector": "Aurelora is reviewing the message…",
+            "Emotional Awareness AI": "Aurelora is reflecting with you…",
+            "Check a message (Tone & Safety)": "Aurelora is checking the message…",
+            "Rewrite it kindly": "Aurelora is creating a kinder version…",
+            "Help me reply safely": "Aurelora is preparing a safe reply…",
+            "Create an interactive kindness story": "Aurelora is creating your story…",
+            "Check a screenshot or meme (Image AI)": "Aurelora is analysing the image…",
+        }.get(selected_mode, "Aurelora is working on your request…")
+        loader_detail = (
+            "Understanding the context · Applying Aurelora's guidance · Preparing your response"
+        )
+        with aurelora_loader(loader_title, loader_detail):
             assistant_response, details = build_ai_response(
                 selected_mode,
                 clean_text,
