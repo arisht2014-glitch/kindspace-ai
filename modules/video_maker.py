@@ -23,7 +23,7 @@ from modules.canva_integration import (
 
 ALLOWED_DURATIONS = tuple(range(30, 61))
 WIDTH, HEIGHT = 1280, 720
-VIDEO_ENGINE_VERSION = "2026.12.13-canva-video-v15"
+VIDEO_ENGINE_VERSION = "2026.12.13-canva-video-v16"
 
 
 def _font(size, bold=False):
@@ -816,11 +816,6 @@ def render_video_maker(call_gemini, parse_json_response, generate_presentation_i
                 if not quota_error:
                     raise
 
-                st.warning(
-                    "Canva AI's presentation-generation allowance is exhausted. "
-                    "Aurelora is switching to its quota-free Canva import route: "
-                    "it will build an editable slide deck and import it into your Canva account."
-                )
                 with st.spinner("Aurelora is designing editable slides and importing them into Canva..."):
                     pptx_bytes = _build_canva_import_pptx(
                         plan, generate_presentation_image
