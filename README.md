@@ -58,14 +58,13 @@ Canva is the required presentation engine for Video Creator. Aurelora writes the
 4. Under **Outside Canva → Redirect URLs**, register this exact URL:
    `https://numberguessinggame-k54yvrmdximyeymanxav2o.streamlit.app/`
 
-5. In Streamlit Community Cloud → Aurelora app → **Manage app → Settings → Secrets**, set the Client ID and Client secret copied from that same Outside Canva configuration:
+5. Aurelora is preconfigured with the public Client ID shown in the confirmed Aurelora AI Developer Portal screenshot (`OC-AaJu4sMuuEGs`). In Streamlit Community Cloud → Aurelora app → **Manage app → Settings → Secrets**, add the matching Client Secret generated for that same Canva app:
 
 ```toml
-CANVA_CLIENT_ID = "your-outside-canva-client-id"
 CANVA_CLIENT_SECRET = "your-outside-canva-client-secret"
 ```
 
-   Aurelora supplies the redirect URI itself. You do not need a `CANVA_REDIRECT_URI` secret.
+   Aurelora supplies the redirect URI itself. You do not need a `CANVA_CLIENT_ID` or `CANVA_REDIRECT_URI` secret.
 
 6. Save the Canva app configuration and Streamlit Secrets. Refresh Aurelora, select **Connect Canva**, and authorize access.
 
