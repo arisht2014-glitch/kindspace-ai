@@ -8,6 +8,7 @@ import tempfile
 from pathlib import Path
 
 import streamlit as st
+import streamlit.components.v1 as components
 from PIL import Image, ImageDraw, ImageFont, ImageOps
 
 from modules.history import add_message, get_active_conversation
@@ -354,6 +355,25 @@ def render_video_maker(call_gemini, parse_json_response, generate_presentation_i
         key=f"aur_video_chat_input_{conversation_id}",
     )
 
+    if st.session_state.pop("ks_focus_chat_input", False) or st.session_state.pop("ks_scroll_chat_bottom", False):
+        components.html(
+            """
+            <script>
+            const parentDoc = window.parent.document;
+            const scrollAndFocus = () => {
+              const messages = parentDoc.querySelectorAll('[data-testid="stChatMessage"]');
+              if (messages.length) messages[messages.length - 1].scrollIntoView({behavior: 'smooth', block: 'end'});
+              const composer = parentDoc.querySelector('[data-testid="stChatInput"] textarea');
+              if (composer) composer.focus({preventScroll: true});
+              parentDoc.defaultView.scrollTo({top: parentDoc.documentElement.scrollHeight, behavior: 'smooth'});
+            };
+            setTimeout(scrollAndFocus, 120);
+            setTimeout(scrollAndFocus, 450);
+            </script>
+            """,
+            height=0,
+        )
+
     if topic and topic.strip():
         add_message("user", topic.strip())
         scene_count = 4 + (int(duration) - 30) // 15
@@ -389,11 +409,13 @@ def render_video_maker(call_gemini, parse_json_response, generate_presentation_i
                 f"Slides: {slide_titles}. "
                 "Preview it below and use the download button to save the MP4 with narration."
             )
+            st.session_state["ks_scroll_chat_bottom"] = True
         except Exception:
             add_message(
                 "assistant",
                 "I couldn't create that video just now. Please try your prompt again in a moment."
             )
+            st.session_state["ks_scroll_chat_bottom"] = True
         st.rerun()
 
     plan = video_state.get("plan")
