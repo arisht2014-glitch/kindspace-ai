@@ -22,7 +22,7 @@ from modules.canva_integration import (
 
 ALLOWED_DURATIONS = tuple(range(30, 61))
 WIDTH, HEIGHT = 1280, 720
-VIDEO_ENGINE_VERSION = "2026.12.13-canva-video-v11"
+VIDEO_ENGINE_VERSION = "2026.12.13-canva-video-v12"
 
 
 def _font(size, bold=False):
@@ -556,21 +556,14 @@ def render_video_maker(call_gemini, parse_json_response, generate_presentation_i
             + ", ".join(missing_settings)
         )
         st.info(
-            "The redirect URL is configured automatically. Only the Canva Client ID "
-            "and Client Secret are required in Streamlit Secrets."
+            "Aurelora is already using the Client ID from your Canva Developer Portal "
+            "screenshot. Only its matching Client Secret is required in Streamlit Secrets."
         )
         st.caption("Configuration visibility check (secret values are hidden):")
         for key, source in diagnostics.items():
             st.write(f"- {key}: {source}")
-        st.caption(
-            "Nested TOML tables are supported. If all three show 'not visible to this app', "
-            "the running Streamlit deployment is not receiving these saved settings, or "
-            "the settings were saved to a different Streamlit app."
-        )
         st.code(
-            'CANVA_CLIENT_ID = "your-client-id"\n'
-            'CANVA_CLIENT_SECRET = "your-client-secret"\n'
-            'CANVA_REDIRECT_URI = "https://numberguessinggame-k54yvrmdximyeymanxav2o.streamlit.app/"',
+            'CANVA_CLIENT_SECRET = "your-matching-canva-client-secret"',
             language="toml",
         )
     elif st.session_state.get("canva_access_token"):
