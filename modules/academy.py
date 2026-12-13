@@ -7,6 +7,7 @@ from datetime import datetime
 import streamlit as st
 from uuid import uuid4
 from modules.dashboard import record_activity
+from modules.ui import aurelora_loader
 
 LESSONS = [
     {
@@ -357,7 +358,10 @@ def render_academy(generate_quiz_callback=None):
         st.info("AI quiz generation is not available right now.")
     elif st.button("Generate a new practice quiz", type="secondary", use_container_width=True):
         try:
-            with st.spinner("Creating your practice quiz…"):
+            with aurelora_loader(
+                "Aurelora is creating your practice quiz…",
+                "Writing five scenarios · Checking answers · Preparing explanations",
+            ):
                 quiz = validate_generated_quiz(generate_quiz_callback(lesson))
             st.session_state["ks_generated_quiz"] = {
                 "id": uuid4().hex[:10],
