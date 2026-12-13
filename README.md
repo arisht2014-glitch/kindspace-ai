@@ -37,17 +37,24 @@ The Video Maker does not need Ollama, a local video model, a Magic Hour key or a
 Use app.py as the Streamlit main file. Add GEMINI_API_KEY to Streamlit app Secrets for Gemini-powered chat, learning and voice-dictation features. Video animation runs client-side; spoken narration uses the edge-tts online speech service. No Magic Hour secret is required.
 
 
-## Canva integration for Video Maker
+## Canva integration for Video Creator
 
-Canva is the primary presentation-design engine when connected. Video Maker generates the slide outline and narration with Aurelora, asks Canva to create an editable presentation, and exports the Canva design as a PowerPoint (.pptx). If Canva is not connected or its generation/export API is unavailable, Video Maker automatically creates a PowerPoint backup with Aurelora's existing slide renderer. The narrated MP4 workflow remains available.
+Canva is the required presentation engine for Video Creator. Aurelora writes the lesson outline and narration, Canva generates the editable presentation, and Aurelora exports every Canva page and embeds those actual pages into the narrated MP4. If Canva cannot create or export the complete presentation, Aurelora shows the error instead of silently substituting its own slides.
 
-### Configure Canva
+### One-time Canva setup
 
-1. Create a **Private integration** in the [Canva Developer Portal](https://www.canva.dev/) for this initial Aurelora connection. Canva currently documents design generation as a preview API, and public integrations using preview APIs cannot pass public app review.
-2. Enable Canva REST APIs and the scopes `design:content:write`, `design:content:read`, and `profile:read`. Aurelora checks the connected account's `design_generation` capability before attempting Canva AI generation.
-3. Enable the **Design generation** capability if Canva makes it available to the integration. Canva currently documents this generation endpoint as a preview capability; availability is controlled by Canva and may not be enabled for every integration or account.
-4. Add the deployed Streamlit app URL as an authorized redirect URL in the Canva Developer Portal, `https://numberguessinggame-k54yvrmdximyeymanxav2o.streamlit.app/`.
-5. Add these values in Streamlit Community Cloud → App → Settings → Secrets (do not commit them to GitHub):
+1. Open the [Canva Developer Portal](https://www.canva.com/developers/) and create an app. The current Aurelora code uses user-authorized OAuth (authorization code + PKCE), so choose a **Public app** for testing with your Canva account. Canva's private/team-only app option is limited to Canva Enterprise. Keep this app in draft/testing mode: Canva's Design Generation API is a preview, and public apps that use preview APIs cannot pass public app review. [Canva authentication guide](https://www.canva.dev/docs/apps/rest-apis/authentication/) · [Design generation API notice](https://www.canva.dev/docs/apps/rest-apis/reference/generations/)
+
+2. In the app's **Outside Canva** integration settings, enable **Canva REST APIs**. Generate and securely copy the **Client ID** and **Client secret**. Enable these scopes:
+   - `design:content:write`
+   - `design:content:read`
+   - `profile:read`
+
+3. Add this exact redirect URL under the app's authorized Redirect URLs:
+   `https://numberguessinggame-k54yvrmdximyeymanxav2o.streamlit.app/`
+   The URL in Canva and the `CANVA_REDIRECT_URI` value in Streamlit Secrets must match exactly, including the trailing slash.
+
+4. Open the Streamlit app's **Manage app → Settings → Secrets** and add these as top-level TOML entries. Replace the first two placeholders with values from the Canva Developer Portal; do not include angle brackets or commit the real values to GitHub.
 
 ```toml
 CANVA_CLIENT_ID = "your-canva-client-id"
@@ -55,9 +62,9 @@ CANVA_CLIENT_SECRET = "your-canva-client-secret"
 CANVA_REDIRECT_URI = "https://numberguessinggame-k54yvrmdximyeymanxav2o.streamlit.app/"
 ```
 
-6. Redeploy the app, open **PPT Video Creator**, and click **Connect Canva**. Authorize the requested permissions. The connection is held in the active Streamlit session; reconnect if the session expires.
+5. Save the Secrets, allow Streamlit to restart/redeploy, refresh Aurelora, click **Connect Canva**, and authorize the requested access. The connection is per active browser session; reconnect if the session expires.
 
-The Canva design-generation API uses the user's Canva AI allowance. Canva may deny generation if the integration lacks the required capability or the user's allowance is exhausted; in either case Aurelora falls back to its built-in PowerPoint renderer. Canva's generated presentation is saved to the connected Canva account and exported as PPTX. The fallback deck uses rendered slide images and is not individually editable by text element.
+The Design Generation API requires the connected Canva user to have the `design_generation` capability (the user's Canva AI and Magic Design eligibility and team permissions determine this) and uses the user's Canva AI allowance. A successful connection alone does not guarantee that Canva will permit design generation. [Capabilities reference](https://www.canva.dev/docs/apps/rest-apis/reference/users/get-user-capabilities/) · [Generation API requirements](https://www.canva.dev/docs/apps/rest-apis/reference/generations/create-design-generation-job/)
 
 ## Safety and privacy limitations
 
