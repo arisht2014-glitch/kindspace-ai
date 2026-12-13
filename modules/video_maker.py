@@ -16,7 +16,8 @@ from modules.history import add_message, get_active_conversation
 from modules.slide_library import get_relevant_learning_sources
 from modules.canva_integration import (
     CanvaError, create_presentation, get_missing_settings,
-    handle_oauth_callback, is_configured as canva_is_configured, start_oauth,
+    get_setting_diagnostics, handle_oauth_callback,
+    is_configured as canva_is_configured, start_oauth,
 )
 
 ALLOWED_DURATIONS = tuple(range(30, 61))
@@ -537,17 +538,22 @@ def render_video_maker(call_gemini, parse_json_response, generate_presentation_i
             st.info(str(exc))
     elif not canva_is_configured():
         missing_settings = get_missing_settings()
+        diagnostics = get_setting_diagnostics()
         st.warning(
-            "Canva connection is required to create a video. Missing settings: "
+            "Canva connection is required. The running Aurelora app cannot read: "
             + ", ".join(missing_settings)
         )
+        st.caption("Configuration visibility check (secret values are hidden):")
+        for key, source in diagnostics.items():
+            st.write(f"- {key}: {source}")
         st.caption(
-            "Open Streamlit Cloud → Manage app → Settings → Secrets. "
-            "Add the missing keys at the top level, save, and refresh Aurelora."
+            "Nested TOML tables are supported. If all three show 'not visible to this app', "
+            "the running Streamlit deployment is not receiving these saved settings, or "
+            "the settings were saved to a different Streamlit app."
         )
         st.code(
-            'CANVA_CLIENT_ID = "paste-your-client-id"\n'
-            'CANVA_CLIENT_SECRET = "paste-your-client-secret"\n'
+            'CANVA_CLIENT_ID = "your-client-id"\n'
+            'CANVA_CLIENT_SECRET = "your-client-secret"\n'
             'CANVA_REDIRECT_URI = "https://numberguessinggame-k54yvrmdximyeymanxav2o.streamlit.app/"',
             language="toml",
         )
