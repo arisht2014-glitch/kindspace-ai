@@ -337,7 +337,7 @@ def _export_mp4(design_id):
 def _natural_file_key(name):
     """Sort 1.png, 2.png, 10.png in slide order rather than alphabetically."""
     return [int(part) if part.isdigit() else part.lower()
-            for part in re.split(r"(\\d+)", str(name))]
+            for part in re.split(r"(\d+)", str(name))]
 
 def _export_pptx(design_id):
     created = _request("POST", "/exports", json={
