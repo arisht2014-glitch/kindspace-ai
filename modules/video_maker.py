@@ -322,6 +322,15 @@ def _render_mp4(plan, duration, generate_presentation_image=None, slide_images=N
                         canva_slide.convert("RGB"), (WIDTH, HEIGHT),
                         method=Image.Resampling.LANCZOS,
                     )
+                    if i == len(scenes) and plan.get("sources"):
+                        attribution = "Learning references: " + " · ".join(
+                            item.get("attribution", item.get("title", ""))
+                            for item in plan["sources"]
+                        )
+                        credit_draw = ImageDraw.Draw(frame, "RGBA")
+                        credit_draw.rectangle((0, 610, WIDTH, 645), fill=(8, 20, 38, 225))
+                        credit_draw.text((76, 620), attribution[:180], font=_font(10),
+                                         fill=(205, 220, 239, 255))
                     frame.save(slide_path, "PNG", optimize=True)
             else:
                 visual = None
