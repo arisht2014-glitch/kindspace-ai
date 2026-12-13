@@ -73,10 +73,8 @@ class CanvaPageCoverageTests(unittest.TestCase):
     def test_only_client_secret_is_required_from_streamlit(self):
         self.assertEqual(canva.get_missing_settings(), ["CANVA_CLIENT_SECRET"])
 
-    def test_empty_credentials_are_not_accepted(self):
-        self.assertEqual(canva.get_missing_settings(), [
-            "CANVA_CLIENT_ID", "CANVA_CLIENT_SECRET"
-        ])
+    def test_empty_client_secret_is_the_only_missing_credential(self):
+        self.assertEqual(canva.get_missing_settings(), ["CANVA_CLIENT_SECRET"])
 
     def test_oauth_authorize_url_uses_canva_registered_single_redirect(self):
         from urllib.parse import parse_qs, urlparse
@@ -89,7 +87,7 @@ class CanvaPageCoverageTests(unittest.TestCase):
         try:
             url = canva.start_oauth()
             query = parse_qs(urlparse(url).query)
-            self.assertEqual(query["client_id"], ["test-client-id"])
+            self.assertEqual(query["client_id"], ["OC-AaJu4sMuuEGs"])
             self.assertEqual(
                 query["redirect_uri"],
                 ["https://numberguessinggame-k54yvrmdximyeymanxav2o.streamlit.app/"],
@@ -99,7 +97,7 @@ class CanvaPageCoverageTests(unittest.TestCase):
         finally:
             canva.st.secrets = original
 
-    def test_oauth_callback_omits_redirect_uri_from_token_exchange(self):
+    def test_oauth_callback_sends_matching_redirect_uri_to_token_exchange(self):
         original_secrets = canva.st.secrets
         original_query = canva.st.query_params if hasattr(canva.st, "query_params") else None
         original_request = canva._token_request
