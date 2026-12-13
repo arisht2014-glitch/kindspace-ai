@@ -648,6 +648,7 @@ def render_video_maker(call_gemini, parse_json_response, generate_presentation_i
 
     st.markdown("# 🎬 Aurelora PPT Video Creator")
     st.write("Turn any topic into a presentation-style video with AI voice narration.")
+    st.caption("Video engine build: GitHub learning-slide extraction + full-page Canva video export.")
     render_library_panel()
 
     # Canva is the primary presentation engine; Aurelora's built-in renderer is the
