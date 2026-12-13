@@ -1043,6 +1043,8 @@ if voice_prefill:
 if st.session_state.pop("ks_voice_prefill_notice", False):
     st.caption("🎙️ Your transcript is in the message box. Review or edit it, then press Send.")
 
+st.markdown('<div id="aurelora-chat-workspace-end"></div>', unsafe_allow_html=True)
+
 chat_submission = st.chat_input(
     "Message Aurelora…",
     max_chars=2500,
@@ -1051,7 +1053,7 @@ chat_submission = st.chat_input(
     audio_sample_rate=16000,
 )
 
-# Scroll the main app (not the sidebar) to the active tool selector.
+# Scroll down to the actual conversation/input area after a feature is selected or a reply arrives.
 focus_chat = st.session_state.pop("ks_focus_chat_input", False)
 scroll_to_workspace = st.session_state.pop("ks_scroll_to_workspace", False)
 scroll_chat_bottom = st.session_state.pop("ks_scroll_chat_bottom", False)
@@ -1061,33 +1063,20 @@ if focus_chat or scroll_to_workspace or scroll_chat_bottom:
         <script>
         (() => {
           const doc = window.parent.document;
-          const main = doc.querySelector('[data-testid="stMain"]') ||
-                       doc.querySelector('section.main') ||
-                       doc.querySelector('main');
-          if (!main) return;
-
-          // Scope the target to the main page. A global selectbox query can
-          // accidentally find a sidebar control and leave the page in place.
-          const target = main.querySelector('[data-testid="stSelectbox"]') || main;
-          target.scrollIntoView({
-            behavior: 'smooth',
-            block: 'end',
-            inline: 'nearest'
-          });
-
-          // Make sure the main Streamlit scroll surface reaches the tool area.
-          let parent = target.parentElement;
-          while (parent && parent !== main.parentElement) {
-            const style = window.parent.getComputedStyle(parent);
-            if (/(auto|scroll)/.test(style.overflowY) &&
-                parent.scrollHeight > parent.clientHeight + 2) {
-              parent.scrollTo({top: target.offsetTop + target.offsetHeight, behavior: 'smooth'});
+          const jumpDown = () => {
+            const destination = doc.getElementById('aurelora-chat-workspace-end');
+            if (destination) {
+              destination.scrollIntoView({behavior: 'smooth', block: 'end'});
+            } else {
+              const main = doc.querySelector('[data-testid="stMain"]') ||
+                           doc.querySelector('section.main') ||
+                           doc.querySelector('main');
+              if (main) main.scrollTo({top: main.scrollHeight, behavior: 'smooth'});
             }
-            parent = parent.parentElement;
-          }
-          const input = main.querySelector('[data-testid="stChatInput"] textarea') ||
-                        doc.querySelector('[data-testid="stChatInput"] textarea');
-          if (input && FOCUS_CHAT) input.focus({preventScroll: true});
+            const input = doc.querySelector('[data-testid="stChatInput"] textarea');
+            if (input && FOCUS_CHAT) input.focus({preventScroll: true});
+          };
+          jumpDown();
         })();
         </script>
         """.replace("FOCUS_CHAT", "true" if focus_chat else "false"),
