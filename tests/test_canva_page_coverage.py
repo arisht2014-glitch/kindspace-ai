@@ -43,6 +43,26 @@ class CanvaPageCoverageTests(unittest.TestCase):
     def test_unknown_nested_setting_is_not_found(self):
         self.assertIsNone(canva._find_nested_secret({"other": {"KEY": "value"}}, "CANVA_CLIENT_ID"))
 
+    def test_redirect_uri_uses_builtin_app_url_when_not_set(self):
+        self.assertEqual(
+            canva._setting_with_source("CANVA_REDIRECT_URI"),
+            (
+                "https://numberguessinggame-k54yvrmdximyeymanxav2o.streamlit.app/",
+                "built-in app URL",
+            ),
+        )
+
+    def test_only_client_credentials_are_required(self):
+        self.assertEqual(
+            canva._CANVA_SETTING_NAMES,
+            ("CANVA_CLIENT_ID", "CANVA_CLIENT_SECRET"),
+        )
+
+    def test_empty_credentials_are_not_accepted(self):
+        self.assertEqual(canva.get_missing_settings(), [
+            "CANVA_CLIENT_ID", "CANVA_CLIENT_SECRET"
+        ])
+
     def test_omitted_page_numbers_means_all_pages(self):
         self.assertTrue(canva._format_supports_all_pages({}, 4))
 
