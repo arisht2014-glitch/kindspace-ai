@@ -535,8 +535,15 @@ def render_video_maker(call_gemini, parse_json_response, generate_presentation_i
             st.link_button("Connect Canva", start_oauth(), type="primary")
             st.caption("Connect Canva to design your video slides with Canva AI. Aurelora will add voice narration and export one MP4 video.")
             st.caption(
-                "Important: register this exact redirect URL in Canva Developer Portal → "
-                "your app → Outside Canva → Redirect URLs:"
+                "Canva Developer Portal setup: open the same app whose Outside Canva "
+                "Client ID is stored in Streamlit Secrets. Under Outside Canva, click "
+                "'Start integrating' first if shown. This creates the OAuth client and "
+                "reveals Configuration and Redirect URLs."
+            )
+            st.caption(
+                "In Outside Canva → Configuration, enable Canva REST APIs and copy the "
+                "Client ID / generate the Client secret from this section. In Outside "
+                "Canva → Redirect URLs, register this exact URL:"
             )
             st.code("https://numberguessinggame-k54yvrmdximyeymanxav2o.streamlit.app/")
         except CanvaError as exc:
