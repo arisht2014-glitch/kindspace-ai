@@ -764,11 +764,12 @@ def render_video_maker(call_gemini, parse_json_response, generate_presentation_i
             pptx_bytes = None
             canva_url = None
             canva_slide_images = None
+            canva_video_bytes = None
             presentation_engine = "Aurelora backup"
             if st.session_state.get("canva_access_token"):
                 try:
-                    with st.spinner("✨ Canva is designing your editable presentation..."):
-                        pptx_bytes, canva_url, canva_slide_images = create_presentation(topic.strip(), plan)
+                    with st.spinner("✨ Canva is designing your presentation and exporting its actual slides for video..."):
+                        pptx_bytes, canva_url, canva_slide_images, canva_video_bytes = create_presentation(topic.strip(), plan)
                     presentation_engine = "Canva"
                 except Exception as canva_error:
                     st.warning(
@@ -776,12 +777,15 @@ def render_video_maker(call_gemini, parse_json_response, generate_presentation_i
                         f"switched to its built-in PowerPoint generator. Details: {str(canva_error)[:220]}"
                     )
 
-            if pptx_bytes is None:
+            if pptx_bytes is None and presentation_engine != "Canva":
                 with st.spinner("Creating the Aurelora PowerPoint backup..."):
                     pptx_bytes = _render_fallback_pptx(plan, generate_presentation_image)
 
-            with st.spinner("🎙️ Creating AI narration and rendering your video..."):
-                video_bytes = _render_mp4(plan, int(duration), generate_presentation_image, canva_slide_images)
+            with st.spinner("🎙️ Adding Aurelora narration to the Canva presentation video..."):
+                video_bytes, video_render_source, video_render_warning = _render_mp4(
+                    plan, int(duration), generate_presentation_image,
+                    canva_slide_images, canva_video_bytes,
+                )
             filename = re.sub(
                 r"[^A-Za-z0-9_-]+", "_", plan["title"]
             ).strip("_")[:60] or "aurelora_video"
@@ -791,6 +795,9 @@ def render_video_maker(call_gemini, parse_json_response, generate_presentation_i
                 "filename": filename,
                 "pptx": pptx_bytes,
                 "presentation_engine": presentation_engine,
+                "video_render_source": video_render_source,
+                "video_render_warning": video_render_warning,
+                "canva_video_used": bool(canva_video_bytes and video_render_source == "Canva presentation MP4"),
                 "sources": learning_library.get("sources", []),
                 "canva_url": canva_url,
                 "duration": int(duration),
@@ -802,8 +809,9 @@ def render_video_maker(call_gemini, parse_json_response, generate_presentation_i
                 f"Duration selected: **{duration} seconds**. "
                 f"Slides: {slide_titles}. "
                 f"Presentation engine: **{presentation_engine}**. "
+                f"Video visuals: **{video_render_source}**. "
                 f"GitHub learning sources used: **{len(learning_library.get('sources', []))}**. "
-                "Download the editable PowerPoint and the narrated MP4 below."
+                "Download the available presentation and narrated MP4 below."
             )
             st.session_state["ks_scroll_chat_bottom"] = True
         except Exception:
@@ -832,6 +840,11 @@ def render_video_maker(call_gemini, parse_json_response, generate_presentation_i
         if video_state.get("canva_url"):
             st.link_button("Open editable Canva presentation", video_state["canva_url"])
         st.caption(f"Presentation created with: {video_state.get('presentation_engine', 'Aurelora backup')}")
+        st.caption(f"Video visuals: {video_state.get('video_render_source', 'Aurelora slide renderer')}")
+        if video_state.get("video_render_warning"):
+            st.warning(video_state["video_render_warning"])
+        if video_state.get("presentation_engine") == "Canva" and not pptx_bytes:
+            st.info("Canva created the presentation video, but its PowerPoint file export was unavailable in this run. Open the editable Canva design using the link above.")
         if video_state.get("sources"):
             with st.expander("Learning references used for this video", expanded=False):
                 for source in video_state["sources"]:
