@@ -17,6 +17,7 @@ from modules.slide_library import get_relevant_learning_sources
 from modules.canva_integration import (
     CanvaError, canva_is_connected, canva_vault_status, create_presentation,
     get_missing_settings, get_setting_diagnostics, handle_oauth_callback,
+    import_presentation_pptx,
     is_configured as canva_is_configured, start_oauth,
 )
 
@@ -502,6 +503,109 @@ def _render_mp4(
         warnings = [item for item in [canva_error, "Narration unavailable: " + " | ".join(audio_errors) if not audio_path and audio_errors else None] if item]
         return output.read_bytes(), render_source, " | ".join(warnings) or None
 
+
+def _build_canva_import_pptx(plan, generate_presentation_image=None):
+    """Build an editable, branded PowerPoint deck for Canva's non-AI import API."""
+    try:
+        from pptx import Presentation
+        from pptx.dml.color import RGBColor
+        from pptx.enum.shapes import MSO_SHAPE
+        from pptx.util import Inches, Pt
+    except Exception as exc:
+        raise RuntimeError(
+            "Aurelora's Canva quota fallback needs python-pptx. Redeploy after the dependency update."
+        ) from exc
+
+    deck = Presentation()
+    deck.slide_width = Inches(13.333)
+    deck.slide_height = Inches(7.5)
+    blank = deck.slide_layouts[6]
+
+    navy = RGBColor(8, 18, 38)
+    panel = RGBColor(18, 38, 66)
+    teal = RGBColor(75, 220, 190)
+    violet = RGBColor(134, 115, 242)
+    white = RGBColor(246, 249, 255)
+    muted = RGBColor(190, 207, 228)
+
+    def add_text(slide, text, x, y, w, h, size, color, bold=False, font="Aptos"):
+        shape = slide.shapes.add_textbox(Inches(x), Inches(y), Inches(w), Inches(h))
+        frame = shape.text_frame
+        frame.clear()
+        frame.word_wrap = True
+        frame.margin_left = Inches(0.02)
+        frame.margin_right = Inches(0.02)
+        frame.margin_top = Inches(0.02)
+        frame.margin_bottom = Inches(0.02)
+        paragraph = frame.paragraphs[0]
+        paragraph.text = str(text)
+        paragraph.font.name = font
+        paragraph.font.size = Pt(size)
+        paragraph.font.bold = bold
+        paragraph.font.color.rgb = color
+        return shape
+
+    def add_shape(slide, kind, x, y, w, h, color):
+        shape = slide.shapes.add_shape(kind, Inches(x), Inches(y), Inches(w), Inches(h))
+        shape.fill.solid()
+        shape.fill.fore_color.rgb = color
+        shape.line.fill.background()
+        return shape
+
+    scenes = plan.get("scenes") or []
+    if not scenes:
+        raise RuntimeError("Aurelora did not create any slide scenes to import into Canva.")
+
+    for index, scene in enumerate(scenes, start=1):
+        slide = deck.slides.add_slide(blank)
+        slide.background.fill.solid()
+        slide.background.fill.fore_color.rgb = navy
+
+        # Branded editorial frame, built from editable Canva-importable elements.
+        add_shape(slide, MSO_SHAPE.RECTANGLE, 0, 0, 0.09, 7.5, teal)
+        add_shape(slide, MSO_SHAPE.OVAL, 9.1, 0.0, 4.1, 4.1, panel)
+        add_shape(slide, MSO_SHAPE.OVAL, 10.25, 4.75, 3.0, 3.0, violet)
+        add_shape(slide, MSO_SHAPE.ROUNDED_RECTANGLE, 7.35, 1.1, 5.15, 5.45, panel)
+        add_shape(slide, MSO_SHAPE.ROUNDED_RECTANGLE, 0.72, 1.08, 2.1, 0.38, RGBColor(18, 67, 78))
+
+        add_text(slide, "AURELORA  •  LEARNING STUDIO", 0.86, 0.42, 4.8, 0.35, 12, teal, True)
+        add_text(slide, f"KEY IDEA  {index:02d}", 0.88, 1.16, 1.8, 0.2, 9, teal, True)
+        add_text(slide, scene.get("heading", "Key idea"), 0.82, 1.82, 6.05, 1.75, 30, white, True, "Aptos Display")
+        add_text(slide, scene.get("caption", ""), 0.86, 4.05, 5.95, 1.35, 19, muted, False)
+        add_text(slide, str(plan.get("title") or "Aurelora AI")[:65], 0.86, 6.78, 5.9, 0.28, 10, muted, True)
+        add_text(slide, f"{index:02d}  /  {len(scenes):02d}", 11.42, 6.82, 0.85, 0.25, 10, white, True)
+
+        # Use Aurelora's available image model for a topic-specific visual;
+        # retain the designed geometric panel if image generation is unavailable.
+        if callable(generate_presentation_image):
+            prompt = (
+                "Create a polished 16:9 educational presentation illustration, no text, no lettering, "
+                "no logos. Visualize this single lesson idea clearly and age-appropriately: "
+                + str(scene.get("heading", ""))
+                + ". Supporting context: "
+                + str(scene.get("caption", ""))
+                + ". Premium editorial illustration, elegant lighting, clean composition, "
+                  "deep blue, teal and violet visual palette."
+            )
+            try:
+                visual = generate_presentation_image(prompt)
+                if visual is not None:
+                    import io as _io
+                    visual_bytes = _io.BytesIO()
+                    visual.convert("RGB").save(visual_bytes, format="PNG", optimize=True)
+                    visual_bytes.seek(0)
+                    slide.shapes.add_picture(
+                        visual_bytes, Inches(7.62), Inches(1.36),
+                        width=Inches(4.6), height=Inches(4.9)
+                    )
+            except Exception:
+                # The designed vector composition is the deliberate fallback.
+                pass
+
+    output = io.BytesIO()
+    deck.save(output)
+    return output.getvalue()
+
 def render_video_maker(call_gemini, parse_json_response, generate_presentation_image=None, generate_speech_audio=None):
     conversation = get_active_conversation()
     conversation_id = conversation["id"]
@@ -696,17 +800,49 @@ def render_video_maker(call_gemini, parse_json_response, generate_presentation_i
                     "and CANVA_REDIRECT_URI to Streamlit Secrets before creating videos."
                 )
 
-            with st.spinner("✨ Canva AI is generating your actual presentation slides..."):
-                canva_url, canva_slide_images, canva_video_bytes = create_presentation(
-                    topic.strip(), plan
+            try:
+                with st.spinner("✨ Canva AI is generating your presentation slides..."):
+                    canva_url, canva_slide_images, canva_video_bytes = create_presentation(
+                        topic.strip(), plan
+                    )
+                presentation_engine = "Canva AI"
+                canva_warning = None
+            except CanvaError as canva_generation_error:
+                quota_error = (
+                    "402" in str(canva_generation_error)
+                    and any(term in str(canva_generation_error).lower()
+                            for term in ("credit quota", "quota_exceeded", "exceeded their credit"))
                 )
+                if not quota_error:
+                    raise
+
+                st.warning(
+                    "Canva AI's presentation-generation allowance is exhausted. "
+                    "Aurelora is switching to its quota-free Canva import route: "
+                    "it will build an editable slide deck and import it into your Canva account."
+                )
+                with st.spinner("Aurelora is designing editable slides and importing them into Canva..."):
+                    pptx_bytes = _build_canva_import_pptx(
+                        plan, generate_presentation_image
+                    )
+                    canva_url, canva_slide_images = import_presentation_pptx(
+                        pptx_bytes,
+                        plan.get("title") or topic.strip(),
+                        expected_pages=len(plan["scenes"]),
+                    )
+                    canva_video_bytes = None
+                presentation_engine = "Canva (Aurelora-designed import)"
+                canva_warning = (
+                    "Canva AI's design-generation quota was exhausted. Aurelora created "
+                    "this editable slide deck and imported it into Canva without using "
+                    "Canva AI generation credits."
+                )
+
             if not canva_slide_images and not canva_video_bytes:
                 raise CanvaError(
                     "Canva did not return a complete slide or video export. "
-                    "Aurelora will not replace the Canva presentation with substitute slides."
+                    "Aurelora did not create a substitute video."
                 )
-            presentation_engine = "Canva"
-            canva_warning = None
 
             with st.spinner("🎙️ Building the video from Canva's exported slides and adding narration..."):
                 video_bytes, video_render_source, video_render_warning = _render_mp4(
