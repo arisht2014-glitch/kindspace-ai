@@ -21,7 +21,7 @@ from modules.canva_integration import (
 
 ALLOWED_DURATIONS = tuple(range(30, 61))
 WIDTH, HEIGHT = 1280, 720
-VIDEO_ENGINE_VERSION = "2026.12.13-canva-video-v7"
+VIDEO_ENGINE_VERSION = "2026.12.13-canva-video-v8"
 
 
 def _font(size, bold=False):
@@ -340,8 +340,16 @@ def _render_mp4(
             except Exception as exc:
                 audio_errors.append(f"Backup voice: {str(exc)[:260]}")
 
-        # Preferred path: use Canva's own MP4 export, preserving its real layouts,
-        # fonts, imagery, graphic elements, transitions and animations.
+        # Aurelora must never silently replace Canva-generated slides with its own
+        # artwork. If Canva did not return a full-deck export, fail visibly.
+        if not canva_video and not slide_images:
+            raise RuntimeError(
+                "Canva did not provide a complete presentation export. "
+                "No substitute Aurelora slides were used. Check the Canva connection, "
+                "design-generation permission, AI allowance, and export permissions."
+            )
+
+        # Preferred path: use Canva's own MP4 export when available.
         canva_error = None
         if canva_video:
             try:
@@ -528,7 +536,7 @@ def render_video_maker(call_gemini, parse_json_response, generate_presentation_i
         except CanvaError as exc:
             st.info(str(exc))
     elif not canva_is_configured():
-        st.caption("Connect Canva to use Canva AI for slide design. Until then, Aurelora can still create a narrated video using its built-in visual fallback.")
+        st.warning("Canva connection is required to create a video. Configure the Canva Connect credentials in Streamlit Secrets, then reconnect Canva.")
     elif st.session_state.get("canva_access_token"):
         st.caption("✨ Canva is connected — it is the default presentation engine.")
 
@@ -635,29 +643,30 @@ def render_video_maker(call_gemini, parse_json_response, generate_presentation_i
                 plan["reference_slides"] = learning_library.get("reference_slides", [])
                 plan["learning_context"] = learning_library.get("context", "")
 
-            canva_url = None
-            canva_slide_images = None
-            canva_video_bytes = None
-            presentation_engine = "Aurelora visual fallback"
-            canva_warning = None
-            if st.session_state.get("canva_access_token"):
-                try:
-                    with st.spinner("✨ Canva AI is designing your video slides..."):
-                        canva_url, canva_slide_images, canva_video_bytes = create_presentation(topic.strip(), plan)
-                    presentation_engine = "Canva"
-                except Exception as canva_error:
-                    canva_warning = (
-                        "Canva could not finish this design, so Aurelora used its visual fallback. "
-                        f"Canva reported: {str(canva_error)[:500]}"
+            if not st.session_state.get("canva_access_token"):
+                if canva_is_configured():
+                    raise CanvaError(
+                        "Canva is configured but not connected in this browser session. "
+                        "Select Connect Canva, finish authorisation, and create the video again."
                     )
-            elif canva_is_configured():
-                canva_warning = (
-                    "Canva is configured but not connected in this browser session. "
-                    "Select Connect Canva, complete authorisation, and create a new video."
+                raise CanvaError(
+                    "Canva is not configured. Add CANVA_CLIENT_ID, CANVA_CLIENT_SECRET "
+                    "and CANVA_REDIRECT_URI to Streamlit Secrets before creating videos."
                 )
 
+            with st.spinner("✨ Canva AI is generating your actual presentation slides..."):
+                canva_url, canva_slide_images, canva_video_bytes = create_presentation(
+                    topic.strip(), plan
+                )
+            if not canva_slide_images and not canva_video_bytes:
+                raise CanvaError(
+                    "Canva did not return a complete slide or video export. "
+                    "Aurelora will not replace the Canva presentation with substitute slides."
+                )
+            presentation_engine = "Canva"
+            canva_warning = None
 
-            with st.spinner("🎙️ Adding Aurelora narration to the Canva presentation video..."):
+            with st.spinner("🎙️ Building the video from Canva's exported slides and adding narration..."):
                 video_bytes, video_render_source, video_render_warning = _render_mp4(
                     plan, int(duration), generate_presentation_image,
                     canva_slide_images, canva_video_bytes, generate_speech_audio,
@@ -675,6 +684,8 @@ def render_video_maker(call_gemini, parse_json_response, generate_presentation_i
                 "video_render_warning": video_render_warning,
                 "presentation_warning": canva_warning,
                 "canva_video_used": bool(canva_video_bytes and video_render_source.startswith("Canva presentation MP4")),
+                "canva_slides_used": bool(canva_slide_images),
+                "canva_slide_count": len(canva_slide_images or []),
                 "audio_available": "silent" not in video_render_source.lower(),
                 "last_error": None,
                 "canva_url": canva_url,
@@ -688,7 +699,8 @@ def render_video_maker(call_gemini, parse_json_response, generate_presentation_i
                 f"Slides: {slide_titles}. "
                 f"Slide design: **{presentation_engine}**. "
                 f"Video visuals: **{video_render_source}**. "
-                "Open the Canva design if connected, and download the narrated MP4 below."
+                + (f"Canva slides embedded: **{len(canva_slide_images)}**. " if canva_slide_images else "The full Canva presentation video was embedded. ")
+                + "Open the Canva design and download the narrated MP4 below."
             )
             st.session_state["ks_scroll_chat_bottom"] = True
         except Exception as generation_error:
@@ -710,8 +722,10 @@ def render_video_maker(call_gemini, parse_json_response, generate_presentation_i
         st.subheader("🎬 Your video")
         if video_state.get("canva_url"):
             st.link_button("Open Canva design", video_state["canva_url"])
-        st.caption(f"Slide design: {video_state.get('presentation_engine', 'Aurelora visual fallback')}")
-        st.caption(f"Video visuals: {video_state.get('video_render_source', 'Aurelora slide renderer')}")
+        st.caption(f"Slide design: {video_state.get('presentation_engine', 'Canva')}")
+        if video_state.get("canva_slide_count"):
+            st.caption(f"Canva slides embedded in this video: {video_state['canva_slide_count']}")
+        st.caption(f"Video visuals: {video_state.get('video_render_source', 'Canva slide exports')}")
         if video_state.get("presentation_warning"):
             st.warning(video_state["presentation_warning"])
         if video_state.get("video_render_warning"):
