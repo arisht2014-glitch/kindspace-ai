@@ -76,6 +76,53 @@ class CanvaPageCoverageTests(unittest.TestCase):
             "CANVA_CLIENT_ID", "CANVA_CLIENT_SECRET"
         ])
 
+    def test_oauth_authorize_url_uses_canva_registered_single_redirect(self):
+        from urllib.parse import parse_qs, urlparse
+
+        original = canva.st.secrets
+        canva.st.secrets = {
+            "CANVA_CLIENT_ID": "test-client-id",
+            "CANVA_CLIENT_SECRET": "test-client-secret",
+        }
+        try:
+            url = canva.start_oauth()
+            query = parse_qs(urlparse(url).query)
+            self.assertEqual(query["client_id"], ["test-client-id"])
+            self.assertNotIn("redirect_uri", query)
+            self.assertEqual(query["response_type"], ["code"])
+            self.assertEqual(query["code_challenge_method"], ["s256"])
+        finally:
+            canva.st.secrets = original
+
+    def test_oauth_callback_omits_redirect_uri_from_token_exchange(self):
+        original_secrets = canva.st.secrets
+        original_query = canva.st.query_params if hasattr(canva.st, "query_params") else None
+        original_request = canva._token_request
+        captured = {}
+        canva.st.secrets = {
+            "CANVA_CLIENT_ID": "test-client-id",
+            "CANVA_CLIENT_SECRET": "test-client-secret",
+        }
+        verifier = "test-verifier-string-that-is-long-enough-to-be-valid"
+        signed_state = canva._signed_oauth_state(verifier)
+        canva.st.query_params = {"code": "auth-code", "state": signed_state}
+        canva._token_request = lambda data: captured.update(data)
+        try:
+            self.assertTrue(canva.handle_oauth_callback())
+            self.assertEqual(captured["code"], "auth-code")
+            self.assertEqual(captured["code_verifier"], verifier)
+            self.assertNotIn("redirect_uri", captured)
+        finally:
+            canva.st.secrets = original_secrets
+            if original_query is None:
+                try:
+                    del canva.st.query_params
+                except AttributeError:
+                    pass
+            else:
+                canva.st.query_params = original_query
+            canva._token_request = original_request
+
     def test_omitted_page_numbers_means_all_pages(self):
         self.assertTrue(canva._format_supports_all_pages({}, 4))
 
