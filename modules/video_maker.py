@@ -427,7 +427,7 @@ drawScene(0);
     return page.replace("__STORY__", safe_data).replace("__AUDIO__", safe_audio).replace("__DURATION__", str(story["duration"]))
 
 
-def render_video_maker() -> None:
+def _render_legacy_2_5d_video_maker() -> None:
     """Show Aurelora's richer no-video-credit cartoon maker with optional recorded narration."""
     st.markdown("# 🎬 Aurelora Video Maker")
     st.write("Create short storybook-style cartoon videos with more detailed characters, layered scenes and optional spoken narration.")
@@ -500,3 +500,130 @@ def render_video_maker() -> None:
     narration_clips = audio_state if audio_ready else []
     st.iframe(_render_html(story, narration_clips), height=720, alt="Aurelora Video Maker animation preview and video recorder")
     st.caption("Export format: WebM with Opus audio when narration is enabled. Narration text is sent to Microsoft's online speech service to create the voice track; do not include private or identifying information in story names or text.")
+
+
+def render_video_maker() -> None:
+    """Agnes AI video generation, with the existing 2.5D creator retained as fallback."""
+    import os
+    import time
+    import urllib.error
+    import urllib.parse
+    import urllib.request
+
+    st.markdown("# 🎬 Aurelora AI Video Studio")
+    st.write("Create real AI-generated video clips from a text prompt, then preview and download the MP4.")
+    st.caption("Powered by Agnes AI. Video generation is asynchronous and uses your Agnes account quota.")
+
+    api_key = ""
+    try:
+        api_key = str(st.secrets.get("AGNES_API_KEY", "")).strip()
+    except Exception:
+        pass
+    api_key = api_key or os.environ.get("AGNES_API_KEY", "").strip()
+
+    if not api_key:
+        st.warning("Agnes AI is not connected yet. Add AGNES_API_KEY in Streamlit Cloud → Manage app → Settings → Secrets, then restart the app.")
+        st.code('AGNES_API_KEY = "paste_your_new_agnes_key_here"', language="toml")
+    else:
+        st.success("Agnes AI API key detected securely.")
+        with st.form("aurelora_agnes_video_form"):
+            prompt = st.text_area(
+                "Describe the video you want",
+                placeholder="A cinematic 3D story about two friends helping a new student feel welcome, expressive characters, natural movement, warm lighting...",
+                height=130,
+                max_chars=2000,
+            )
+            left, right = st.columns(2)
+            with left:
+                model_label = st.selectbox(
+                    "Video quality",
+                    ["Fast · 720p", "Higher quality · up to 2K"],
+                    index=0,
+                )
+                seconds = st.selectbox("Duration", [5, 8, 10, 12], index=0)
+            with right:
+                aspect = st.selectbox("Video format", ["16:9", "9:16", "1:1"], index=0)
+                st.caption("Generation time and credit use depend on model, duration and account plan.")
+            generate = st.form_submit_button("✨ Generate AI video", type="primary", use_container_width=True)
+
+        if generate:
+            if not prompt.strip():
+                st.error("Please enter a video description first.")
+            else:
+                model = "agnes-video-2.5-flash" if model_label == "Fast · 720p" else "agnes-video-2.5"
+                payload = {
+                    "model": model,
+                    "prompt": prompt.strip(),
+                    "seconds": int(seconds),
+                    "size": "720P" if model.endswith("flash") else "1080P",
+                    "aspect_ratio": aspect,
+                }
+                headers = {
+                    "Authorization": "Bearer " + api_key,
+                    "Content-Type": "application/json",
+                    "Accept": "application/json",
+                }
+
+                def agnes_request(url: str, data: dict | None = None) -> dict:
+                    body = json.dumps(data).encode("utf-8") if data is not None else None
+                    req = urllib.request.Request(url, data=body, headers=headers, method="POST" if body is not None else "GET")
+                    try:
+                        with urllib.request.urlopen(req, timeout=90) as response:
+                            raw = response.read().decode("utf-8", errors="replace")
+                    except urllib.error.HTTPError as exc:
+                        detail = exc.read().decode("utf-8", errors="replace")
+                        raise RuntimeError(f"Agnes AI returned HTTP {exc.code}: {detail[:500]}") from exc
+                    except urllib.error.URLError as exc:
+                        raise RuntimeError(f"Could not connect to Agnes AI: {exc.reason}") from exc
+                    try:
+                        return json.loads(raw)
+                    except json.JSONDecodeError as exc:
+                        raise RuntimeError("Agnes AI returned an unreadable response.") from exc
+
+                try:
+                    with st.spinner("Submitting your video request to Agnes AI…"):
+                        created = agnes_request("https://apihub.agnes-ai.com/v1/videos", payload)
+                    video_id = created.get("video_id") or created.get("id")
+                    if not video_id:
+                        raise RuntimeError("Agnes AI did not return a video_id. Response: " + json.dumps(created)[:500])
+
+                    st.info("Video request accepted. Waiting for Agnes AI to finish rendering…")
+                    progress = st.progress(0)
+                    status_box = st.empty()
+                    result = created
+                    poll_url = (
+                        "https://apihub.agnes-ai.com/agnesapi?"
+                        + urllib.parse.urlencode({"video_id": video_id, "model_name": model})
+                    )
+                    for attempt in range(120):
+                        status = str(result.get("status", "")).lower()
+                        pct = int(result.get("progress") or 0)
+                        progress.progress(max(0, min(100, pct)))
+                        status_box.caption(f"Agnes AI status: {status or 'processing'} · {pct}%")
+                        if status in ("completed", "succeeded", "success"):
+                            break
+                        if status in ("failed", "error", "cancelled"):
+                            raise RuntimeError(str(result.get("error") or "Agnes AI video generation failed."))
+                        time.sleep(5)
+                        result = agnes_request(poll_url)
+                    else:
+                        raise RuntimeError("Video generation is taking longer than expected. Your request may still be processing; try again later.")
+
+                    video_url = result.get("url") or result.get("video_url")
+                    if not video_url:
+                        raise RuntimeError("Agnes AI marked the job complete but did not return a video URL.")
+                    st.session_state["aurelora_agnes_video_url"] = video_url
+                    st.session_state["aurelora_agnes_video_prompt"] = prompt.strip()
+                    st.success("Your AI-generated video is ready!")
+                except Exception as exc:
+                    st.error("Video generation could not be completed: " + str(exc)[:700])
+
+        saved_url = st.session_state.get("aurelora_agnes_video_url")
+        if saved_url:
+            st.subheader("Your generated video")
+            st.video(saved_url)
+            st.link_button("Open / download MP4", saved_url, use_container_width=True)
+
+    with st.expander("Use the original 2.5D storybook creator instead"):
+        st.caption("The original browser-rendered Aurelora storybook animation and narration tool is preserved as a fallback.")
+        _render_legacy_2_5d_video_maker()
