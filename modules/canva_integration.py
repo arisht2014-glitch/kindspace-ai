@@ -176,12 +176,11 @@ def start_oauth():
     ).decode("ascii").rstrip("=")
     state = _signed_oauth_state(verifier)
 
-    # Canva documents redirect_uri as optional when the app has exactly one
-    # Redirect URL registered in Outside Canva -> Redirect URLs. Omitting it
-    # lets Canva use that registered URL and avoids sending a stale/mismatched
-    # value from the deployed Streamlit app.
+    # Canva OAuth requires the redirect URI to be included in the
+    # authorization request and to match a URL registered in the Developer Portal.
     params = {
         "client_id": client_id,
+        "redirect_uri": DEFAULT_REDIRECT_URI,
         "response_type": "code",
         "scope": SCOPES,
         "state": state,
@@ -224,12 +223,13 @@ def handle_oauth_callback():
     if not returned:
         raise CanvaError("Canva did not return an OAuth state. Please connect again.")
     verifier = _read_oauth_state(returned)
-    # The authorization URL intentionally omits redirect_uri, so the token
-    # exchange must omit it too. Canva uses the app's single registered URL.
+    # Token exchange must use the exact same redirect URI sent in the
+    # authorization request and registered in Canva Developer Portal.
     _token_request({
         "grant_type": "authorization_code",
         "code": code,
         "code_verifier": verifier,
+        "redirect_uri": DEFAULT_REDIRECT_URI,
     })
     st.query_params.clear()
     return True
