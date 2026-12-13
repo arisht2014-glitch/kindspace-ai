@@ -386,49 +386,173 @@ def _render_mp4(plan, duration, generate_presentation_image=None, slide_images=N
 
 
 def _render_fallback_pptx(plan, generate_presentation_image=None):
-    """Build a PowerPoint backup with scene-specific AI artwork and varied layouts."""
+    """Create a genuinely editable PowerPoint with native text, shapes and scene artwork."""
     try:
         from pptx import Presentation
-        from pptx.util import Inches
+        from pptx.dml.color import RGBColor
+        from pptx.enum.shapes import MSO_SHAPE
+        from pptx.enum.text import PP_ALIGN, MSO_ANCHOR
+        from pptx.util import Inches, Pt
     except ImportError as exc:
         raise RuntimeError("PowerPoint export package is missing. Install python-pptx.") from exc
 
-    with tempfile.TemporaryDirectory(prefix="aurelora_pptx_") as folder:
-        work = Path(folder)
-        presentation = Presentation()
-        presentation.slide_width = Inches(13.333)
-        presentation.slide_height = Inches(7.5)
-        blank = presentation.slide_layouts[6]
-        for index, scene in enumerate(plan["scenes"], start=1):
-            image_path = work / f"slide_{index:02d}.png"
-            visual = None
-            if generate_presentation_image is not None:
-                try:
-                    image_prompt = (
-                        "Create one premium editorial 3D/2.5D illustration for a presentation slide. "
-                        "No text, no letters, no watermark, no logo. Cohesive cinematic lighting, "
-                        "refined depth, elegant composition, polished educational visual. "
-                        f"Presentation topic: {plan.get('title', 'Aurelora AI')}. "
-                        f"Specific slide idea: {scene['heading']}. Context: {scene['caption']}. "
-                        "Depict this exact idea clearly, with one strong visual metaphor."
-                    )
-                    visual = generate_presentation_image(image_prompt)
-                except Exception:
-                    visual = None
-            _make_slide(
-                scene["heading"], scene["caption"], index, len(plan["scenes"]),
-                plan.get("title", "Aurelora AI"), visual=visual
-            ).save(image_path, "PNG", optimize=True)
-            slide = presentation.slides.add_slide(blank)
-            slide.shapes.add_picture(
-                str(image_path), 0, 0,
-                width=presentation.slide_width,
-                height=presentation.slide_height,
-            )
-        output = work / "aurelora_presentation.pptx"
-        presentation.save(output)
-        return output.read_bytes()
+    presentation = Presentation()
+    presentation.slide_width = Inches(13.333)
+    presentation.slide_height = Inches(7.5)
+    blank = presentation.slide_layouts[6]
+    navy = RGBColor(8, 20, 38)
+    panel = RGBColor(17, 37, 63)
+    white = RGBColor(246, 249, 255)
+    muted = RGBColor(187, 204, 228)
+    teal = RGBColor(86, 224, 194)
+    purple = RGBColor(135, 121, 239)
 
+    def shape(slide, kind, x, y, w, h, fill, transparency=0, line=None):
+        item = slide.shapes.add_shape(kind, Inches(x), Inches(y), Inches(w), Inches(h))
+        item.fill.solid()
+        item.fill.fore_color.rgb = fill
+        if transparency:
+            item.fill.transparency = transparency
+        if line:
+            item.line.color.rgb = line
+            item.line.width = Pt(1)
+        else:
+            item.line.fill.background()
+        return item
+
+    def text(slide, value, x, y, w, h, size, color, bold=False,
+             font="Aptos Display", align=None):
+        box = slide.shapes.add_textbox(Inches(x), Inches(y), Inches(w), Inches(h))
+        frame = box.text_frame
+        frame.clear()
+        frame.word_wrap = True
+        frame.margin_left = Inches(0.02)
+        frame.margin_right = Inches(0.02)
+        frame.margin_top = Inches(0.02)
+        frame.margin_bottom = Inches(0.02)
+        frame.vertical_anchor = MSO_ANCHOR.MIDDLE
+        p = frame.paragraphs[0]
+        p.text = str(value)
+        p.font.name = font
+        p.font.size = Pt(size)
+        p.font.bold = bold
+        p.font.color.rgb = color
+        if align is not None:
+            p.alignment = align
+        return box
+
+    for index, scene in enumerate(plan["scenes"], start=1):
+        slide = presentation.slides.add_slide(blank)
+        slide.background.fill.solid()
+        slide.background.fill.fore_color.rgb = navy
+        shape(slide, MSO_SHAPE.RECTANGLE, 0, 0, 0.08, 7.5, teal)
+        shape(slide, MSO_SHAPE.OVAL, 9.4, -2.2, 5.3, 4.2, purple, 78)
+        shape(slide, MSO_SHAPE.OVAL, -2.3, 5.5, 5.2, 3.0, teal, 88)
+        shape(slide, MSO_SHAPE.ROUNDED_RECTANGLE, 0.35, 0.28, 12.6, 6.95,
+              navy, 0, RGBColor(44, 65, 91))
+
+        shape(slide, MSO_SHAPE.OVAL, 0.7, 0.53, 0.38, 0.38, teal)
+        shape(slide, MSO_SHAPE.OVAL, 0.81, 0.64, 0.16, 0.16, navy)
+        text(slide, "AURELORA", 1.22, 0.48, 1.5, 0.25, 13, white, True)
+        text(slide, "LEARNING STUDIO", 1.23, 0.75, 1.7, 0.18, 7, muted, True)
+        text(slide, plan.get("title", "AURELORA AI").upper()[:44],
+             4.0, 0.53, 4.8, 0.28, 9, muted, True, align=PP_ALIGN.CENTER)
+        shape(slide, MSO_SHAPE.ROUNDED_RECTANGLE, 11.42, 0.48, 1.08, 0.44,
+              panel, 0, RGBColor(54, 78, 106))
+        text(slide, f"{index:02d} / {len(plan['scenes']):02d}",
+             11.48, 0.52, 0.96, 0.32, 9, white, True, align=PP_ALIGN.CENTER)
+
+        # Five distinct slide compositions; every text element remains editable.
+        layout = (index - 1) % 5
+        visual = None
+        if generate_presentation_image is not None:
+            try:
+                prompt = (
+                    "Premium editorial 3D educational presentation illustration, no text, "
+                    "no letters, no logos, no watermark. Cinematic soft lighting, refined depth, "
+                    "clean art direction and a clear single visual metaphor. "
+                    f"Topic: {plan.get('title', 'Aurelora AI')}. "
+                    f"Slide idea: {scene['heading']}. Context: {scene['caption']}."
+                )
+                visual = generate_presentation_image(prompt)
+            except Exception:
+                visual = None
+
+        if layout in (0, 1):
+            # Editorial split: large editable headline and a large visual canvas.
+            shape(slide, MSO_SHAPE.ROUNDED_RECTANGLE, 0.75, 1.35, 11.85, 5.15, panel)
+            text(slide, "KEY IDEA", 1.05, 1.68, 1.6, 0.32, 10, teal, True)
+            text(slide, scene["heading"], 1.02, 2.15, 5.05, 1.55,
+                 30 if layout == 0 else 27, white, True)
+            shape(slide, MSO_SHAPE.ROUNDED_RECTANGLE, 1.05, 3.95, 0.95, 0.06, teal)
+            text(slide, scene["caption"], 1.05, 4.25, 4.95, 1.15, 17, muted)
+            vx, vy, vw, vh = 6.55, 1.68, 5.55, 4.45
+        elif layout == 2:
+            # Statement slide: oversized editable title, no repetitive card grid.
+            text(slide, f"{index:02d}", 0.9, 1.3, 2.0, 1.6, 88,
+                 RGBColor(42, 62, 87), True)
+            text(slide, "REMEMBER THIS", 1.15, 2.0, 3.0, 0.35, 11, teal, True)
+            text(slide, scene["heading"], 1.12, 2.55, 8.2, 1.45, 38, white, True)
+            shape(slide, MSO_SHAPE.ROUNDED_RECTANGLE, 1.15, 4.25, 1.0, 0.06, teal)
+            text(slide, scene["caption"], 1.15, 4.55, 8.0, 1.0, 19, muted)
+            vx, vy, vw, vh = 9.55, 2.0, 2.5, 2.7
+        elif layout == 3:
+            # Three-step journey with editable labels and connecting arrows.
+            text(slide, "A SIMPLE WAY FORWARD", 1.0, 1.45, 4.0, 0.35, 11, teal, True)
+            text(slide, scene["heading"], 1.0, 1.9, 10.8, 0.95, 32, white, True)
+            text(slide, scene["caption"], 1.0, 2.95, 10.7, 0.7, 17, muted)
+            labels = ("NOTICE", "UNDERSTAND", "TAKE ACTION")
+            for j, (label, x) in enumerate(zip(labels, (1.35, 5.2, 9.05)), start=1):
+                shape(slide, MSO_SHAPE.OVAL, x, 4.35, 0.72, 0.72, teal, 8)
+                text(slide, str(j), x+0.08, 4.47, 0.56, 0.42, 18, navy, True,
+                     align=PP_ALIGN.CENTER)
+                text(slide, label, x-0.25, 5.22, 1.25, 0.32, 9, muted, True,
+                     align=PP_ALIGN.CENTER)
+                if j < 3:
+                    shape(slide, MSO_SHAPE.RECTANGLE, x+0.9, 4.68, 2.0, 0.025, teal)
+            vx = vy = vw = vh = None
+        else:
+            # Image-led layout with editable title/caption sidebar.
+            vx, vy, vw, vh = 0.85, 1.55, 7.0, 4.8
+            shape(slide, MSO_SHAPE.ROUNDED_RECTANGLE, 8.15, 1.55, 4.0, 4.8, panel)
+            text(slide, f"INSIGHT {index:02d}", 8.55, 1.95, 2.5, 0.35, 10, teal, True)
+            text(slide, scene["heading"], 8.55, 2.55, 3.15, 1.6, 26, white, True)
+            shape(slide, MSO_SHAPE.ROUNDED_RECTANGLE, 8.55, 4.45, 0.75, 0.06, teal)
+            text(slide, scene["caption"], 8.55, 4.78, 3.1, 1.15, 15, muted)
+
+        if visual is not None and vx is not None:
+            try:
+                img_stream = io.BytesIO()
+                visual.convert("RGB").save(img_stream, format="PNG")
+                img_stream.seek(0)
+                slide.shapes.add_picture(img_stream, Inches(vx), Inches(vy),
+                                         width=Inches(vw), height=Inches(vh))
+            except Exception:
+                visual = None
+        if vx is not None and visual is None:
+            # Clean, editable abstract illustration fallback.
+            shape(slide, MSO_SHAPE.ROUNDED_RECTANGLE, vx, vy, vw, vh, panel,
+                  0, RGBColor(52, 81, 111))
+            shape(slide, MSO_SHAPE.OVAL, vx+vw*0.28, vy+vh*0.12,
+                  vw*0.44, vh*0.72, teal, 78, teal)
+            shape(slide, MSO_SHAPE.ROUNDED_RECTANGLE, vx+vw*0.33, vy+vh*0.30,
+                  vw*0.42, vh*0.35, purple, 5)
+            text(slide, "IDEA  →  INSIGHT", vx+0.25, vy+vh-0.55,
+                 vw-0.5, 0.28, 10, white, True, align=PP_ALIGN.CENTER)
+
+        # Footer progress track and subtle brand line.
+        shape(slide, MSO_SHAPE.ROUNDED_RECTANGLE, 0.78, 6.95, 11.8, 0.045,
+              RGBColor(43, 61, 83))
+        shape(slide, MSO_SHAPE.ROUNDED_RECTANGLE, 0.78, 6.95,
+              11.8 * index / max(1, len(plan["scenes"])), 0.045, teal)
+        text(slide, "LEARN  /  REFLECT  /  GROW", 0.78, 6.58, 3.5, 0.2,
+             8, muted, True)
+        text(slide, "AURELORA AI", 10.8, 6.58, 1.7, 0.2, 8, muted, True,
+             align=PP_ALIGN.RIGHT)
+
+    output = io.BytesIO()
+    presentation.save(output)
+    return output.getvalue()
 
 def render_video_maker(call_gemini, parse_json_response, generate_presentation_image=None):
     conversation = get_active_conversation()
