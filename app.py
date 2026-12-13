@@ -985,6 +985,7 @@ if not conversation["messages"]:
                 ):
                     if "section" in card:
                         st.session_state["ks_pending_section"] = card["section"]
+                        st.session_state["ks_scroll_to_workspace"] = True
                     else:
                         st.session_state["ks_mode"] = card["mode"]
                         # Defer the keyed radio update until the next rerun, before its widget is created.
@@ -1050,7 +1051,7 @@ chat_submission = st.chat_input(
     audio_sample_rate=16000,
 )
 
-# Jump straight to the bottom of the workspace after selecting a feature or receiving a reply.
+# Immediately scroll the entire Streamlit page to its bottom after feature selection or a reply.
 focus_chat = st.session_state.pop("ks_focus_chat_input", False)
 scroll_to_workspace = st.session_state.pop("ks_scroll_to_workspace", False)
 scroll_chat_bottom = st.session_state.pop("ks_scroll_chat_bottom", False)
@@ -1058,25 +1059,22 @@ if focus_chat or scroll_to_workspace or scroll_chat_bottom:
     components.html(
         """
         <script>
-        const parentDoc = window.parent.document;
-        const jumpToWorkspaceBottom = () => {
-          const candidates = [
-            parentDoc.querySelector('[data-testid="stMain"]'),
-            parentDoc.querySelector('section.main'),
-            parentDoc.querySelector('[data-testid="stAppViewContainer"]'),
-            parentDoc.scrollingElement,
-            parentDoc.documentElement
-          ].filter(Boolean);
-          candidates.forEach((element) => {
-            if (element.scrollHeight > element.clientHeight) {
+        const doc = window.parent.document;
+        const jumpToFullPageBottom = () => {
+          const elements = [doc.documentElement, doc.body, ...doc.querySelectorAll('*')];
+          elements.forEach((element) => {
+            if (element.scrollHeight > element.clientHeight + 2) {
               element.scrollTop = element.scrollHeight;
             }
           });
-          parentDoc.defaultView.scrollTo(0, parentDoc.documentElement.scrollHeight);
-          const input = parentDoc.querySelector('[data-testid="stChatInput"] textarea');
+          window.parent.scrollTo(0, Math.max(
+            doc.documentElement.scrollHeight,
+            doc.body ? doc.body.scrollHeight : 0
+          ));
+          const input = doc.querySelector('[data-testid="stChatInput"] textarea');
           if (input && FOCUS_CHAT) input.focus({preventScroll: true});
         };
-        requestAnimationFrame(jumpToWorkspaceBottom);
+        jumpToFullPageBottom();
         </script>
         """.replace("FOCUS_CHAT", "true" if focus_chat else "false"),
         height=0,
