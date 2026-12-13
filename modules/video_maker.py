@@ -10,7 +10,7 @@ from pathlib import Path
 import streamlit as st
 from PIL import Image, ImageDraw, ImageFont, ImageOps
 
-ALLOWED_DURATIONS = (30, 45, 60)
+ALLOWED_DURATIONS = tuple(range(30, 61))
 WIDTH, HEIGHT = 1280, 720
 
 
@@ -184,7 +184,7 @@ def _make_slide(title, caption, position, total, video_title="Aurelora AI", visu
 def _validate_plan(raw_data, duration):
     if not isinstance(raw_data, dict):
         raise ValueError("The AI did not return a valid script. Please try again.")
-    expected = {30: 4, 45: 5, 60: 6}[duration]
+    expected = 4 + (duration - 30) // 15
     scenes = raw_data.get("scenes")
     if not isinstance(scenes, list) or len(scenes) < 3:
         raise ValueError("The script needs at least three scenes. Please generate it again.")
@@ -306,7 +306,7 @@ def render_video_maker(call_gemini, parse_json_response, generate_presentation_i
         if not topic.strip():
             st.warning("Please enter a topic first.")
         else:
-            scene_count = {30: 4, 45: 5, 60: 6}[int(duration)]
+            scene_count = 4 + (int(duration) - 30) // 15
             prompt = (
                 "You are Aurelora AI's student-friendly educational video script writer. "
                 f"Topic: {json.dumps(topic.strip(), ensure_ascii=False)}. "
