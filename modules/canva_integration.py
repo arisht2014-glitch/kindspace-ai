@@ -392,7 +392,7 @@ def _export_png_slides(design_id):
         job = result.get("job", result)
         status = job.get("status")
         if status == "success":
-            urls = job.get("urls") or []
+            urls = job.get("urls") or job.get("result", {}).get("urls") or []
             if not urls:
                 raise CanvaError("Canva exported no slide images.")
             images = []
@@ -405,7 +405,7 @@ def _export_png_slides(design_id):
                         names = sorted(
                             (name for name in archive.namelist()
                              if name.lower().endswith((".png", ".jpg", ".jpeg"))),
-                            key=lambda name: name.lower(),
+                            key=_natural_file_key,
                         )
                         images.extend(archive.read(name) for name in names)
                 elif content.startswith(b"\x89PNG\r\n\x1a\n") or content.startswith(b"\xff\xd8"):
