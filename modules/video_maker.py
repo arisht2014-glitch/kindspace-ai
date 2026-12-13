@@ -21,7 +21,7 @@ from modules.slide_library import get_relevant_learning_sources, render_library_
 
 ALLOWED_DURATIONS = tuple(range(30, 61))
 WIDTH, HEIGHT = 1280, 720
-VIDEO_ENGINE_VERSION = "2026.12.13-canva-github-v3"
+VIDEO_ENGINE_VERSION = "2026.12.13-canva-github-v4"
 
 
 def _font(size, bold=False):
@@ -298,14 +298,14 @@ def _validate_plan(raw_data, duration):
 
 
 def _render_mp4(
-    plan, duration, generate_presentation_image=None, slide_images=None, canva_video=None
+    plan, duration, generate_presentation_image=None, slide_images=None,
+    canva_video=None, generate_speech_audio=None
 ):
     """Build the narrated MP4, preferring the actual Canva presentation export."""
     try:
-        import edge_tts
         import imageio_ffmpeg
     except ImportError as exc:
-        raise RuntimeError("Audio/video packages are missing. Install edge-tts and imageio-ffmpeg, then redeploy.") from exc
+        raise RuntimeError("The video encoder package is missing. Install imageio-ffmpeg and redeploy.") from exc
 
     scenes = plan["scenes"]
     narration = " ".join(scene["narration"].strip() for scene in scenes)
@@ -318,12 +318,33 @@ def _render_mp4(
         audio_path = work / "narration.mp3"
         ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
 
-        async def create_narration():
-            speech = edge_tts.Communicate(narration, "en-US-AriaNeural")
-            await speech.save(str(audio_path))
+        audio_path = None
+        audio_errors = []
+        if generate_speech_audio is not None:
+            try:
+                audio_bytes = generate_speech_audio(narration)
+                if not audio_bytes:
+                    raise RuntimeError("Gemini returned an empty narration file.")
+                audio_path = work / "narration.wav"
+                audio_path.write_bytes(audio_bytes)
+            except Exception as exc:
+                audio_errors.append(f"Gemini voice: {str(exc)[:260]}")
 
-        import asyncio
-        asyncio.run(create_narration())
+        # Edge TTS remains a secondary provider. If both providers are unavailable,
+        # continue with a silent MP4 rather than failing the whole presentation.
+        if audio_path is None:
+            try:
+                import edge_tts
+                import asyncio
+
+                async def create_narration():
+                    speech = edge_tts.Communicate(narration, "en-US-AriaNeural")
+                    await speech.save(str(work / "narration.mp3"))
+
+                asyncio.run(create_narration())
+                audio_path = work / "narration.mp3"
+            except Exception as exc:
+                audio_errors.append(f"Backup voice: {str(exc)[:260]}")
 
         # Preferred path: use Canva's own MP4 export, preserving its real layouts,
         # fonts, imagery, graphic elements, transitions and animations.
@@ -351,26 +372,42 @@ def _render_mp4(
                 if source_duration <= 0:
                     raise RuntimeError("Canva's exported MP4 has no playable duration.")
                 speed_ratio = actual_duration / source_duration
-                mux_command = [
-                    ffmpeg, "-y", "-hide_banner", "-loglevel", "error",
-                    "-i", str(canva_video_path), "-i", str(audio_path),
-                    "-map", "0:v:0", "-map", "1:a:0",
-                    "-vf",
-                    f"setpts={speed_ratio:.8f}*PTS,fps=24,"
-                    "scale=1280:720:force_original_aspect_ratio=decrease,"
-                    "pad=1280:720:(ow-iw)/2:(oh-ih)/2,format=yuv420p",
-                    "-c:v", "libx264", "-preset", "veryfast", "-crf", "22",
-                    "-c:a", "aac", "-b:a", "128k", "-af", "apad",
-                    "-t", str(actual_duration), "-movflags", "+faststart",
-                    str(output),
-                ]
+                if audio_path:
+                    mux_command = [
+                        ffmpeg, "-y", "-hide_banner", "-loglevel", "error",
+                        "-i", str(canva_video_path), "-i", str(audio_path),
+                        "-map", "0:v:0", "-map", "1:a:0",
+                        "-vf",
+                        f"setpts={speed_ratio:.8f}*PTS,fps=24,"
+                        "scale=1280:720:force_original_aspect_ratio=decrease,"
+                        "pad=1280:720:(ow-iw)/2:(oh-ih)/2,format=yuv420p",
+                        "-c:v", "libx264", "-preset", "veryfast", "-crf", "22",
+                        "-c:a", "aac", "-b:a", "128k", "-af", "apad",
+                        "-t", str(actual_duration), "-movflags", "+faststart",
+                        str(output),
+                    ]
+                else:
+                    mux_command = [
+                        ffmpeg, "-y", "-hide_banner", "-loglevel", "error",
+                        "-i", str(canva_video_path), "-map", "0:v:0", "-an",
+                        "-vf",
+                        f"setpts={speed_ratio:.8f}*PTS,fps=24,"
+                        "scale=1280:720:force_original_aspect_ratio=decrease,"
+                        "pad=1280:720:(ow-iw)/2:(oh-ih)/2,format=yuv420p",
+                        "-c:v", "libx264", "-preset", "veryfast", "-crf", "22",
+                        "-t", str(actual_duration), "-movflags", "+faststart",
+                        str(output),
+                    ]
                 result = subprocess.run(
                     mux_command, capture_output=True, text=True, timeout=300
                 )
                 if result.returncode or not output.exists() or output.stat().st_size < 5000:
                     detail = (result.stderr or result.stdout or "FFmpeg could not combine the Canva video and narration.")[-900:]
                     raise RuntimeError(detail)
-                return output.read_bytes(), "Canva presentation MP4", None
+                if audio_path:
+                    return output.read_bytes(), "Canva presentation MP4", None
+                warning = "Narration could not be generated, so this MP4 has no voice-over. " + " | ".join(audio_errors)
+                return output.read_bytes(), "Canva presentation MP4 (silent)", warning
             except Exception as exc:
                 canva_error = f"Canva's MP4 export could not be combined with narration: {str(exc)[:260]}"
 
@@ -450,20 +487,26 @@ def _render_mp4(
             detail = (result.stderr or result.stdout or "FFmpeg could not render the slides.")[-1600:]
             raise RuntimeError(f"Slide rendering failed: {detail}")
 
-        audio_command = [
-            ffmpeg, "-y", "-hide_banner", "-loglevel", "error",
-            "-i", str(silent_video), "-i", str(audio_path),
-            "-map", "0:v:0", "-map", "1:a:0",
-            "-c:v", "copy", "-c:a", "aac", "-b:a", "128k",
-            "-af", "apad", "-t", str(actual_duration),
-            "-movflags", "+faststart", str(output),
-        ]
-        result = subprocess.run(audio_command, capture_output=True, text=True, timeout=240)
-        if result.returncode or not output.exists() or output.stat().st_size < 5000:
-            detail = (result.stderr or result.stdout or "FFmpeg did not create an MP4 with audio.")[-1600:]
-            raise RuntimeError(f"Audio/video export failed: {detail}")
-        render_source = "Canva slide exports" if slide_images else "Aurelora slide renderer"
-        return output.read_bytes(), render_source, canva_error
+        if audio_path:
+            audio_command = [
+                ffmpeg, "-y", "-hide_banner", "-loglevel", "error",
+                "-i", str(silent_video), "-i", str(audio_path),
+                "-map", "0:v:0", "-map", "1:a:0",
+                "-c:v", "copy", "-c:a", "aac", "-b:a", "128k",
+                "-af", "apad", "-t", str(actual_duration),
+                "-movflags", "+faststart", str(output),
+            ]
+            result = subprocess.run(audio_command, capture_output=True, text=True, timeout=240)
+            if result.returncode or not output.exists() or output.stat().st_size < 5000:
+                audio_errors.append((result.stderr or result.stdout or "Could not mux narration.")[-900:])
+                audio_path = None
+        if audio_path:
+            render_source = "Canva slide exports" if slide_images else "Aurelora slide renderer"
+        else:
+            output.write_bytes(silent_video.read_bytes())
+            render_source = "Canva slide exports (silent)" if slide_images else "Aurelora slide renderer (silent)"
+        warnings = [item for item in [canva_error, "Narration unavailable: " + " | ".join(audio_errors) if not audio_path and audio_errors else None] if item]
+        return output.read_bytes(), render_source, " | ".join(warnings) or None
 
 def _render_fallback_pptx(plan, generate_presentation_image=None):
     """Create a genuinely editable PowerPoint with native text, shapes and scene artwork."""
@@ -641,7 +684,7 @@ def _render_fallback_pptx(plan, generate_presentation_image=None):
     presentation.save(output)
     return output.getvalue()
 
-def render_video_maker(call_gemini, parse_json_response, generate_presentation_image=None):
+def render_video_maker(call_gemini, parse_json_response, generate_presentation_image=None, generate_speech_audio=None):
     conversation = get_active_conversation()
     conversation_id = conversation["id"]
     video_state_key = f"aur_video_state_{conversation_id}"
@@ -824,7 +867,7 @@ def render_video_maker(call_gemini, parse_json_response, generate_presentation_i
             with st.spinner("🎙️ Adding Aurelora narration to the Canva presentation video..."):
                 video_bytes, video_render_source, video_render_warning = _render_mp4(
                     plan, int(duration), generate_presentation_image,
-                    canva_slide_images, canva_video_bytes,
+                    canva_slide_images, canva_video_bytes, generate_speech_audio,
                 )
             filename = re.sub(
                 r"[^A-Za-z0-9_-]+", "_", plan["title"]
@@ -839,7 +882,9 @@ def render_video_maker(call_gemini, parse_json_response, generate_presentation_i
                 "video_render_source": video_render_source,
                 "video_render_warning": video_render_warning,
                 "presentation_warning": canva_warning,
-                "canva_video_used": bool(canva_video_bytes and video_render_source == "Canva presentation MP4"),
+                "canva_video_used": bool(canva_video_bytes and video_render_source.startswith("Canva presentation MP4")),
+                "audio_available": "silent" not in video_render_source.lower(),
+                "last_error": None,
                 "sources": learning_library.get("sources", []),
                 "reference_slides": learning_library.get("reference_slides", []),
                 "library_failures": learning_library.get("failures", []),
@@ -859,16 +904,20 @@ def render_video_maker(call_gemini, parse_json_response, generate_presentation_i
                 "Download the available presentation and narrated MP4 below."
             )
             st.session_state["ks_scroll_chat_bottom"] = True
-        except Exception:
+        except Exception as generation_error:
+            detail = f"{type(generation_error).__name__}: {str(generation_error)[:900]}"
+            video_state["last_error"] = detail
             add_message(
                 "assistant",
-                "I couldn't create that video just now. Please try your prompt again in a moment."
+                "I couldn't finish this video. Aurelora kept the diagnostic below so the issue can be fixed: " + detail
             )
             st.session_state["ks_scroll_chat_bottom"] = True
         st.rerun()
 
     plan = video_state.get("plan")
     video_bytes = video_state.get("video")
+    if video_state.get("last_error") and not video_bytes:
+        st.error("Video generation failed: " + str(video_state["last_error"]))
     if video_bytes:
         st.divider()
         st.subheader("📊 Your presentation")
@@ -920,10 +969,10 @@ def render_video_maker(call_gemini, parse_json_response, generate_presentation_i
                             st.caption(" · ".join(item["points"][:2]))
         elif use_github_library:
             st.info("No matching GitHub teaching deck was retrieved for this topic. This video was made using Aurelora's own learning content.")
-        st.subheader("🎬 Your narrated video")
+        st.subheader("🎬 Your narrated video" if video_state.get("audio_available", True) else "🎬 Your video")
         st.video(video_bytes, format="video/mp4")
         st.download_button(
-            "⬇️ Download video with audio (MP4)",
+            "⬇️ Download video with audio (MP4)" if video_state.get("audio_available", True) else "⬇️ Download video (MP4 — no narration)",
             data=video_bytes,
             file_name=video_state.get("filename", "aurelora_video") + ".mp4",
             mime="video/mp4",
