@@ -21,7 +21,7 @@ from modules.slide_library import get_relevant_learning_sources, render_library_
 
 ALLOWED_DURATIONS = tuple(range(30, 61))
 WIDTH, HEIGHT = 1280, 720
-VIDEO_ENGINE_VERSION = "2026.12.13-canva-github-v4"
+VIDEO_ENGINE_VERSION = "2026.12.13-canva-github-v5"
 
 
 def _font(size, bold=False):
@@ -679,6 +679,31 @@ def _render_fallback_pptx(plan, generate_presentation_image=None):
              8, muted, True)
         text(slide, "AURELORA AI", 10.8, 6.58, 1.7, 0.2, 8, muted, True,
              align=PP_ALIGN.RIGHT)
+
+    # Make extracted GitHub teaching material visible in the downloadable PPTX.
+    for reference in [item for item in plan.get("reference_slides", []) if item.get("title")][:3]:
+        points = [str(point).strip() for point in reference.get("points", []) if str(point).strip()][:4]
+        if not points:
+            continue
+        slide = presentation.slides.add_slide(blank)
+        slide.background.fill.solid()
+        slide.background.fill.fore_color.rgb = navy
+        shape(slide, MSO_SHAPE.RECTANGLE, 0, 0, 0.08, 7.5, teal)
+        text(slide, "GITHUB LEARNING REFERENCE", 0.85, 0.62, 6.0, 0.3, 10, teal, True)
+        text(slide, str(reference.get("title", "Learning reference"))[:90],
+             0.85, 1.18, 11.2, 0.95, 30, white, True)
+        text(slide, str(reference.get("source_title", "Open learning resource"))[:150],
+             0.88, 2.12, 10.8, 0.35, 12, muted, True)
+        y = 2.82
+        for point in points:
+            text(slide, "• " + point[:260], 1.0, y, 11.0, 0.72, 16, white)
+            y += 0.82
+        credit = (
+            str(reference.get("attribution", reference.get("source_title", "")))
+            + " · " + str(reference.get("license", ""))
+            + " · " + str(reference.get("url", ""))
+        )
+        text(slide, credit[:260], 0.88, 6.55, 11.5, 0.32, 7, muted)
 
     output = io.BytesIO()
     presentation.save(output)
