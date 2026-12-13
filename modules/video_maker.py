@@ -13,6 +13,7 @@ import streamlit.components.v1 as components
 from PIL import Image, ImageDraw, ImageFont, ImageOps
 
 from modules.history import add_message, get_active_conversation
+from modules.slide_library import get_relevant_learning_sources
 from modules.canva_integration import (
     CanvaError, create_presentation, handle_oauth_callback,
     is_configured as canva_is_configured, start_oauth,
@@ -594,10 +595,45 @@ def render_video_maker(call_gemini, parse_json_response, generate_presentation_i
             "Finish with one helpful takeaway. Do not include dangerous instructions, graphic content, shaming, "
             "diagnoses, unsupported claims, or personal data."
         )
+
+        # Automatically use curated GitHub teaching material in the background.
+        # There is deliberately no library panel or user-facing checkbox.
+        learning_library = {
+            "context": "", "sources": [], "reference_slides": [],
+            "failures": [], "matched_resources": [],
+        }
+        try:
+            learning_library = get_relevant_learning_sources(topic.strip())
+        except Exception:
+            # Reference retrieval is optional: video creation continues even when
+            # a public source repository is temporarily unavailable.
+            pass
+
+        if learning_library.get("context"):
+            extracted_slides = learning_library.get("reference_slides", [])
+            slide_outline = "\\n".join(
+                f"- {item['source_title']} / {item['title']}: "
+                + "; ".join(item.get("points", [])[:3])
+                for item in extracted_slides[:12]
+            )
+            prompt += (
+                "\\n\\nUse these curated educational references as background material "
+                "when writing the Aurelora lesson. Incorporate relevant factual teaching points "
+                "naturally into the narration and scenes, but keep the requested topic central. "
+                "Do not mention the repository or copy source wording at length. "
+                "Do not invent facts.\\n"
+                + slide_outline
+                + "\\n\\nReference context:\\n"
+                + learning_library["context"]
+            )
+
         try:
             with st.spinner("Aurelora is writing your slide outline and narration..."):
                 raw = call_gemini(prompt, json_mode=True)
                 plan = _validate_plan(parse_json_response(raw), int(duration))
+                plan["sources"] = learning_library.get("sources", [])
+                plan["reference_slides"] = learning_library.get("reference_slides", [])
+                plan["learning_context"] = learning_library.get("context", "")
 
             canva_url = None
             canva_slide_images = None
