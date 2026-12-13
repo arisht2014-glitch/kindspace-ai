@@ -6,6 +6,7 @@ import time
 from pathlib import Path
 
 import streamlit as st
+import streamlit.components.v1 as components
 from PIL import Image
 from google import genai
 from google.genai import types
@@ -70,6 +71,16 @@ st.markdown(
       [data-testid="stSidebar"] .block-container {padding-top: 1.3rem;}
       [data-testid="stSidebar"] button {padding-top: .35rem; padding-bottom: .35rem; min-height: 2.1rem;}
       [data-testid="stChatMessage"] {padding: .8rem 1rem; border-radius: 16px; width: 100%;}
+      /* Selected feature actions use Aurelora red for a clear active state. */
+      [data-testid="stButton"] button[kind="primary"] {
+        background: #c9344a !important;
+        border-color: #c9344a !important;
+        color: #ffffff !important;
+      }
+      [data-testid="stButton"] button[kind="primary"]:hover {
+        background: #a9253a !important;
+        border-color: #a9253a !important;
+      }
       /* Familiar chat alignment: user messages on the right, Aurelora on the left. */
       [data-testid="stChatMessage"]:has([data-testid="chatAvatarIcon-user"]) {
         flex-direction: row-reverse; text-align: right;
@@ -962,15 +973,22 @@ if not conversation["messages"]:
                 st.markdown(f"#### {card['title']}")
                 st.caption(card["description"])
                 action_label = "Open workspace" if "section" in card else "Use this tool"
+                is_selected = (
+                    card.get("mode") == st.session_state.get("ks_mode")
+                    or card.get("section") == active_section
+                )
                 if st.button(
                     action_label,
                     key=f"feature_card_{index}",
+                    type="primary" if is_selected else "secondary",
                     use_container_width=True,
                 ):
                     if "section" in card:
                         st.session_state["ks_pending_section"] = card["section"]
                     else:
                         st.session_state["ks_mode"] = card["mode"]
+                        st.session_state["ks_active_section"] = "Chat"
+                        st.session_state["ks_focus_chat_input"] = True
                     st.rerun()
 
 # Keep the active tool visible and changeable in the main workspace.
@@ -1029,6 +1047,26 @@ chat_submission = st.chat_input(
     accept_audio=True,
     audio_sample_rate=16000,
 )
+
+# Focus the composer after a feature is selected and keep the newest reply in view.
+if st.session_state.pop("ks_focus_chat_input", False) or st.session_state.pop("ks_scroll_chat_bottom", False):
+    components.html(
+        """
+        <script>
+        const parentDoc = window.parent.document;
+        const scrollAndFocus = () => {
+          const messages = parentDoc.querySelectorAll('[data-testid="stChatMessage"]');
+          if (messages.length) messages[messages.length - 1].scrollIntoView({behavior: 'smooth', block: 'end'});
+          const composer = parentDoc.querySelector('[data-testid="stChatInput"] textarea');
+          if (composer) composer.focus({preventScroll: true});
+          parentDoc.defaultView.scrollTo({top: parentDoc.documentElement.scrollHeight, behavior: 'smooth'});
+        };
+        setTimeout(scrollAndFocus, 120);
+        setTimeout(scrollAndFocus, 450);
+        </script>
+        """,
+        height=0,
+    )
 
 typed_prompt = None
 if chat_submission is not None:
@@ -1105,6 +1143,7 @@ if prompt_text:
         if privacy_note:
             assistant_response = privacy_note + assistant_response
         add_message("assistant", assistant_response)
+        st.session_state["ks_scroll_chat_bottom"] = True
         record_activity(
             selected_mode,
             risk=details.get("risk"),
@@ -1119,5 +1158,6 @@ if prompt_text:
             "Please try again in a moment, or choose another Aurelora mode."
         )
         add_message("assistant", assistant_response)
+        st.session_state["ks_scroll_chat_bottom"] = True
 
     st.rerun()
