@@ -132,11 +132,11 @@ def _render_mp4(plan, duration):
         each_duration = actual_duration / len(slides)
         entries = []
         for path in slides:
-            escaped = path.as_posix().replace("'", r"'\\''")
+            escaped = path.as_posix().replace("'", r"'\''")
             entries.extend([f"file '{escaped}'", f"duration {each_duration:.4f}"])
-        last = slides[-1].as_posix().replace("'", r"'\\''")
+        last = slides[-1].as_posix().replace("'", r"'\''")
         entries.append(f"file '{last}'")
-        concat_file.write_text("\\n".join(entries), encoding="utf-8")
+        concat_file.write_text("\n".join(entries), encoding="utf-8")
 
         silent_video = work / "slides_silent.mp4"
         output = work / "aurelora_video.mp4"
