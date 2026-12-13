@@ -1,5 +1,6 @@
 """Aurelora AI presentation-style video creator with polished slides and AI narration."""
 import hashlib
+import io
 import json
 import os
 import re
@@ -245,7 +246,7 @@ def _validate_plan(raw_data, duration):
     }
 
 
-def _render_mp4(plan, duration, generate_presentation_image=None):
+def _render_mp4(plan, duration, generate_presentation_image=None, slide_images=None):
     try:
         import edge_tts
         import imageio_ffmpeg
@@ -263,26 +264,36 @@ def _render_mp4(plan, duration, generate_presentation_image=None):
         slides = []
         for i, scene in enumerate(scenes, start=1):
             slide_path = work / f"scene_{i:02d}.png"
-            visual = None
-            if generate_presentation_image is not None:
-                try:
-                    image_prompt = (
-                        "Create a polished, premium educational presentation illustration. "
-                        "No text, no letters, no watermarks, no logos. "
-                        "Use a cohesive modern editorial 3D/2.5D illustration style, "
-                        "cinematic soft lighting, refined depth, tasteful colors, clean composition. "
-                        f"Overall presentation topic: {plan.get('title', 'Aurelora AI')}. "
-                        f"This slide's idea: {scene['heading']}. Supporting context: {scene['caption']}. "
-                        "Show one clear visual metaphor that explains this exact slide idea. "
-                        "Keep the main subject centered and leave breathing room around it."
+            # When Canva is the presentation engine, use its actual exported page
+            # artwork as the MP4 frame. This makes the video match the PPT exactly.
+            if slide_images and i <= len(slide_images):
+                with Image.open(io.BytesIO(slide_images[i - 1])) as canva_slide:
+                    frame = ImageOps.fit(
+                        canva_slide.convert("RGB"), (WIDTH, HEIGHT),
+                        method=Image.Resampling.LANCZOS,
                     )
-                    visual = generate_presentation_image(image_prompt)
-                except Exception:
-                    visual = None
-            _make_slide(
-                scene["heading"], scene["caption"], i, len(scenes),
-                plan.get("title", "Aurelora AI"), visual=visual
-            ).save(slide_path, "PNG", optimize=True)
+                    frame.save(slide_path, "PNG", optimize=True)
+            else:
+                visual = None
+                if generate_presentation_image is not None:
+                    try:
+                        image_prompt = (
+                            "Create a polished, premium educational presentation illustration. "
+                            "No text, no letters, no watermarks, no logos. "
+                            "Use a cohesive modern editorial 3D/2.5D illustration style, "
+                            "cinematic soft lighting, refined depth, tasteful colors, clean composition. "
+                            f"Overall presentation topic: {plan.get('title', 'Aurelora AI')}. "
+                            f"This slide's idea: {scene['heading']}. Supporting context: {scene['caption']}. "
+                            "Show one clear visual metaphor that explains this exact slide idea. "
+                            "Keep the main subject centered and leave breathing room around it."
+                        )
+                        visual = generate_presentation_image(image_prompt)
+                    except Exception:
+                        visual = None
+                _make_slide(
+                    scene["heading"], scene["caption"], i, len(scenes),
+                    plan.get("title", "Aurelora AI"), visual=visual
+                ).save(slide_path, "PNG", optimize=True)
             slides.append(slide_path)
 
         concat_file = work / "slides.txt"
@@ -461,11 +472,12 @@ def render_video_maker(call_gemini, parse_json_response, generate_presentation_i
 
             pptx_bytes = None
             canva_url = None
+            canva_slide_images = None
             presentation_engine = "Aurelora backup"
             if st.session_state.get("canva_access_token"):
                 try:
                     with st.spinner("✨ Canva is designing your editable presentation..."):
-                        pptx_bytes, canva_url = create_presentation(topic.strip(), plan)
+                        pptx_bytes, canva_url, canva_slide_images = create_presentation(topic.strip(), plan)
                     presentation_engine = "Canva"
                 except Exception as canva_error:
                     st.warning(
@@ -478,7 +490,7 @@ def render_video_maker(call_gemini, parse_json_response, generate_presentation_i
                     pptx_bytes = _render_fallback_pptx(plan)
 
             with st.spinner("🎙️ Creating AI narration and rendering your video..."):
-                video_bytes = _render_mp4(plan, int(duration), generate_presentation_image)
+                video_bytes = _render_mp4(plan, int(duration), generate_presentation_image, canva_slide_images)
             filename = re.sub(
                 r"[^A-Za-z0-9_-]+", "_", plan["title"]
             ).strip("_")[:60] or "aurelora_video"
