@@ -1051,7 +1051,7 @@ chat_submission = st.chat_input(
     audio_sample_rate=16000,
 )
 
-# Immediately scroll the entire Streamlit page to its bottom after feature selection or a reply.
+# Smoothly move the actual Streamlit page and its scrollable main container to the workspace bottom.
 focus_chat = st.session_state.pop("ks_focus_chat_input", False)
 scroll_to_workspace = st.session_state.pop("ks_scroll_to_workspace", False)
 scroll_chat_bottom = st.session_state.pop("ks_scroll_chat_bottom", False)
@@ -1060,24 +1060,35 @@ if focus_chat or scroll_to_workspace or scroll_chat_bottom:
         """
         <script>
         const doc = window.parent.document;
-        const jumpToFullPageBottom = () => {
-          const elements = [doc.documentElement, doc.body, ...doc.querySelectorAll('*')];
-          elements.forEach((element) => {
-            if (element.scrollHeight > element.clientHeight + 2) {
-              element.scrollTo({top: element.scrollHeight, behavior: 'smooth'});
+        const scrollToWorkspace = () => {
+          const chatInput = doc.querySelector('[data-testid="stChatInput"]');
+          let node = chatInput;
+          let scrolled = false;
+          while (node && node !== doc.body && node !== doc.documentElement) {
+            const style = window.parent.getComputedStyle(node);
+            if (/(auto|scroll)/.test(style.overflowY) &&
+                node.scrollHeight > node.clientHeight + 2) {
+              node.scrollTo({top: node.scrollHeight, behavior: 'smooth'});
+              scrolled = true;
             }
-          });
-          window.parent.scrollTo({
-            top: Math.max(
-              doc.documentElement.scrollHeight,
-              doc.body ? doc.body.scrollHeight : 0
-            ),
-            behavior: 'smooth'
-          });
+            node = node.parentElement;
+          }
+          const main = doc.querySelector('[data-testid="stMain"]') ||
+                       doc.querySelector('section.main');
+          if (main && main.scrollHeight > main.clientHeight + 2) {
+            main.scrollTo({top: main.scrollHeight, behavior: 'smooth'});
+            scrolled = true;
+          }
+          if (!scrolled) {
+            window.parent.scrollTo({
+              top: Math.max(doc.documentElement.scrollHeight, doc.body.scrollHeight),
+              behavior: 'smooth'
+            });
+          }
           const input = doc.querySelector('[data-testid="stChatInput"] textarea');
           if (input && FOCUS_CHAT) input.focus({preventScroll: true});
         };
-        jumpToFullPageBottom();
+        requestAnimationFrame(scrollToWorkspace);
         </script>
         """.replace("FOCUS_CHAT", "true" if focus_chat else "false"),
         height=0,
