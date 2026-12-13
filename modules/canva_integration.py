@@ -5,6 +5,8 @@ client credentials must be configured in Streamlit Secrets and are never committ
 """
 import base64
 import hashlib
+import hmac
+import json
 import io
 import zipfile
 import secrets
@@ -49,15 +51,55 @@ def _basic_auth(client_id, client_secret):
     return "Basic " + base64.b64encode(raw).decode("ascii")
 
 
+def _signed_oauth_state(verifier):
+    """Sign PKCE state so OAuth survives Canva's redirect into a fresh Streamlit tab."""
+    _, client_secret, _ = _credentials()
+    payload = {
+        "verifier": verifier,
+        "nonce": secrets.token_urlsafe(24),
+        "issued": int(time.time()),
+    }
+    body = base64.urlsafe_b64encode(
+        json.dumps(payload, separators=(",", ":")).encode("utf-8")
+    ).decode("ascii").rstrip("=")
+    signature = hmac.new(
+        client_secret.encode("utf-8"), body.encode("ascii"), hashlib.sha256
+    ).digest()
+    signed = base64.urlsafe_b64encode(signature).decode("ascii").rstrip("=")
+    return body + "." + signed
+
+
+def _read_oauth_state(state):
+    """Validate and recover the PKCE verifier from the signed OAuth state."""
+    try:
+        _, client_secret, _ = _credentials()
+        body, supplied_signature = str(state).split(".", 1)
+        expected = base64.urlsafe_b64encode(
+            hmac.new(
+                client_secret.encode("utf-8"), body.encode("ascii"), hashlib.sha256
+            ).digest()
+        ).decode("ascii").rstrip("=")
+        if not hmac.compare_digest(expected, supplied_signature):
+            raise ValueError("signature mismatch")
+        payload = json.loads(
+            base64.urlsafe_b64decode(body + "=" * (-len(body) % 4)).decode("utf-8")
+        )
+        if abs(int(time.time()) - int(payload["issued"])) > 600:
+            raise ValueError("state expired")
+        return payload["verifier"]
+    except Exception as exc:
+        raise CanvaError(
+            "Canva sign-in could not be verified or has expired. Please click Connect Canva and try again."
+        ) from exc
+
+
 def start_oauth():
     client_id, _, redirect_uri = _credentials()
     verifier = secrets.token_urlsafe(64)
     challenge = base64.urlsafe_b64encode(
         hashlib.sha256(verifier.encode("ascii")).digest()
     ).decode("ascii").rstrip("=")
-    state = secrets.token_urlsafe(32)
-    st.session_state["canva_oauth_verifier"] = verifier
-    st.session_state["canva_oauth_state"] = state
+    state = _signed_oauth_state(verifier)
     params = {
         "client_id": client_id,
         "redirect_uri": redirect_uri,
@@ -94,16 +136,15 @@ def _token_request(data):
 
 
 def handle_oauth_callback():
-    """Exchange a returned authorization code once, after validating OAuth state."""
+    """Exchange a returned authorization code using signed, tab-independent PKCE state."""
     params = st.query_params
     code = params.get("code")
     if not code:
         return False
-    expected = st.session_state.get("canva_oauth_state")
     returned = params.get("state")
-    verifier = st.session_state.get("canva_oauth_verifier")
-    if not expected or not returned or not secrets.compare_digest(str(expected), str(returned)) or not verifier:
-        raise CanvaError("Canva sign-in could not be verified. Please connect again.")
+    if not returned:
+        raise CanvaError("Canva did not return an OAuth state. Please connect again.")
+    verifier = _read_oauth_state(returned)
     _, _, redirect_uri = _credentials()
     _token_request({
         "grant_type": "authorization_code",
@@ -111,8 +152,6 @@ def handle_oauth_callback():
         "code_verifier": verifier,
         "redirect_uri": redirect_uri,
     })
-    for key in ("canva_oauth_state", "canva_oauth_verifier"):
-        st.session_state.pop(key, None)
     st.query_params.clear()
     return True
 
