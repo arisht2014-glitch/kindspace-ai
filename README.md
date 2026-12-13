@@ -43,7 +43,7 @@ Canva is the required presentation engine for Video Creator. Aurelora writes the
 
 ### One-time Canva setup
 
-1. Open the [Canva Developer Portal](https://www.canva.com/developers/apps) and select the **Aurelora AI app that matches the Client ID configured in Streamlit**.
+1. Open the [Canva Developer Portal](https://www.canva.com/developers/apps) and select the **Aurelora AI app shown in your screenshot**. Aurelora now uses the public Client ID visible in that app; you only need to store its matching Client Secret in Streamlit.
 
 2. Open **Outside Canva** in that app. If you see **Start integrating**, click it. Canva's quickstart says this step creates the OAuth client and reveals the Configuration and Redirect URLs sections; until then, those sections are not available. [Canva Quickstart](https://www.canva.dev/docs/apps/quickstart/)
 
