@@ -88,7 +88,10 @@ class CanvaPageCoverageTests(unittest.TestCase):
             url = canva.start_oauth()
             query = parse_qs(urlparse(url).query)
             self.assertEqual(query["client_id"], ["test-client-id"])
-            self.assertNotIn("redirect_uri", query)
+            self.assertEqual(
+                query["redirect_uri"],
+                ["https://numberguessinggame-k54yvrmdximyeymanxav2o.streamlit.app/"],
+            )
             self.assertEqual(query["response_type"], ["code"])
             self.assertEqual(query["code_challenge_method"], ["s256"])
         finally:
@@ -111,7 +114,10 @@ class CanvaPageCoverageTests(unittest.TestCase):
             self.assertTrue(canva.handle_oauth_callback())
             self.assertEqual(captured["code"], "auth-code")
             self.assertEqual(captured["code_verifier"], verifier)
-            self.assertNotIn("redirect_uri", captured)
+            self.assertEqual(
+                captured["redirect_uri"],
+                "https://numberguessinggame-k54yvrmdximyeymanxav2o.streamlit.app/",
+            )
         finally:
             canva.st.secrets = original_secrets
             if original_query is None:
