@@ -197,6 +197,11 @@ def create_presentation(topic, plan):
                 raise CanvaError("Canva generated a deck but did not return its design ID.")
             pptx_bytes = _export_pptx(design_id)
             slide_images = _export_png_slides(design_id)
+            if len(slide_images) != len(plan["scenes"]):
+                raise CanvaError(
+                    f"Canva exported {len(slide_images)} slide images for {len(plan['scenes'])} video scenes. "
+                    "Aurelora will use its built-in presentation and video backup instead."
+                )
             return pptx_bytes, design.get("url") or design.get("urls", {}).get("view_url"), slide_images
         if status == "failed":
             error = job.get("error") or {}
