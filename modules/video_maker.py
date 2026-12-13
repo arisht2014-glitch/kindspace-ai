@@ -355,20 +355,29 @@ def render_video_maker(call_gemini, parse_json_response, generate_presentation_i
         key=f"aur_video_chat_input_{conversation_id}",
     )
 
-    if st.session_state.pop("ks_focus_chat_input", False) or st.session_state.pop("ks_scroll_chat_bottom", False):
+    focus_chat = st.session_state.pop("ks_focus_chat_input", False)
+    scroll_to_workspace = st.session_state.pop("ks_scroll_to_workspace", False)
+    scroll_chat_bottom = st.session_state.pop("ks_scroll_chat_bottom", False)
+    if focus_chat or scroll_to_workspace or scroll_chat_bottom:
         components.html(
             """
             <script>
             const parentDoc = window.parent.document;
-            const scrollAndFocus = () => {
-              const messages = parentDoc.querySelectorAll('[data-testid="stChatMessage"]');
-              if (messages.length) messages[messages.length - 1].scrollIntoView({behavior: 'smooth', block: 'end'});
-              const composer = parentDoc.querySelector('[data-testid="stChatInput"] textarea');
-              if (composer) composer.focus({preventScroll: true});
-              parentDoc.defaultView.scrollTo({top: parentDoc.documentElement.scrollHeight, behavior: 'smooth'});
+            const scrollToVideoInput = () => {
+              const composer = parentDoc.querySelector('[data-testid="stChatInput"]');
+              if (composer) {
+                composer.scrollIntoView({behavior: 'smooth', block: 'center'});
+                const input = composer.querySelector('textarea');
+                if (input) input.focus({preventScroll: true});
+              } else {
+                parentDoc.defaultView.scrollTo({
+                  top: parentDoc.documentElement.scrollHeight,
+                  behavior: 'smooth'
+                });
+              }
             };
-            setTimeout(scrollAndFocus, 120);
-            setTimeout(scrollAndFocus, 450);
+            setTimeout(scrollToVideoInput, 150);
+            setTimeout(scrollToVideoInput, 500);
             </script>
             """,
             height=0,
