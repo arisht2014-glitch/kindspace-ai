@@ -26,4 +26,6 @@ jobs:
         with:
           python-version: "3.12"
       - name: Compile application and modules
-        run: python -m compileall -q app.py modules
+        run: python -m compileall -q app.py modules tests
+      - name: Test GitHub slide topic matching and extraction
+        run: python -m unittest discover -s tests -v
