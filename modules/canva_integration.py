@@ -1,0 +1,219 @@
+"""Canva Connect integration for Aurelora's Video Maker.
+
+Uses Canva OAuth Authorization Code + PKCE. Tokens stay in Streamlit session state;
+client credentials must be configured in Streamlit Secrets and are never committed.
+"""
+import base64
+import hashlib
+import secrets
+import time
+from urllib.parse import urlencode
+
+import requests
+import streamlit as st
+
+API = "https://api.canva.com/rest/v1"
+AUTH_URL = "https://www.canva.com/api/oauth/authorize"
+TOKEN_URL = f"{API}/oauth/token"
+SCOPES = "design:content:write design:content:read"
+
+
+class CanvaError(RuntimeError):
+    pass
+
+
+def _credentials():
+    client_id = st.secrets.get("CANVA_CLIENT_ID", "")
+    client_secret = st.secrets.get("CANVA_CLIENT_SECRET", "")
+    redirect_uri = st.secrets.get("CANVA_REDIRECT_URI", "")
+    if not (client_id and client_secret and redirect_uri):
+        raise CanvaError(
+            "Canva is not configured yet. Add CANVA_CLIENT_ID, "
+            "CANVA_CLIENT_SECRET and CANVA_REDIRECT_URI to Streamlit Secrets."
+        )
+    return client_id, client_secret, redirect_uri
+
+
+def is_configured():
+    try:
+        _credentials()
+        return True
+    except Exception:
+        return False
+
+
+def _basic_auth(client_id, client_secret):
+    raw = f"{client_id}:{client_secret}".encode("utf-8")
+    return "Basic " + base64.b64encode(raw).decode("ascii")
+
+
+def start_oauth():
+    client_id, _, redirect_uri = _credentials()
+    verifier = secrets.token_urlsafe(64)
+    challenge = base64.urlsafe_b64encode(
+        hashlib.sha256(verifier.encode("ascii")).digest()
+    ).decode("ascii").rstrip("=")
+    state = secrets.token_urlsafe(32)
+    st.session_state["canva_oauth_verifier"] = verifier
+    st.session_state["canva_oauth_state"] = state
+    params = {
+        "client_id": client_id,
+        "redirect_uri": redirect_uri,
+        "response_type": "code",
+        "scope": SCOPES,
+        "state": state,
+        "code_challenge": challenge,
+        "code_challenge_method": "s256",
+    }
+    return AUTH_URL + "?" + urlencode(params)
+
+
+def _token_request(data):
+    client_id, client_secret, _ = _credentials()
+    response = requests.post(
+        TOKEN_URL,
+        data=data,
+        headers={"Authorization": _basic_auth(client_id, client_secret)},
+        timeout=30,
+    )
+    if not response.ok:
+        try:
+            detail = response.json().get("message") or response.text
+        except Exception:
+            detail = response.text
+        raise CanvaError(f"Canva sign-in failed: {detail[:400]}")
+    token = response.json()
+    st.session_state["canva_access_token"] = token["access_token"]
+    st.session_state["canva_refresh_token"] = token.get("refresh_token")
+    st.session_state["canva_token_expires_at"] = time.time() + int(token.get("expires_in", 14400))
+    return token
+
+
+def handle_oauth_callback():
+    """Exchange a returned authorization code once, after validating OAuth state."""
+    params = st.query_params
+    code = params.get("code")
+    if not code:
+        return False
+    expected = st.session_state.get("canva_oauth_state")
+    returned = params.get("state")
+    verifier = st.session_state.get("canva_oauth_verifier")
+    if not expected or not returned or not secrets.compare_digest(str(expected), str(returned)) or not verifier:
+        raise CanvaError("Canva sign-in could not be verified. Please connect again.")
+    _, _, redirect_uri = _credentials()
+    _token_request({
+        "grant_type": "authorization_code",
+        "code": code,
+        "code_verifier": verifier,
+        "redirect_uri": redirect_uri,
+    })
+    for key in ("canva_oauth_state", "canva_oauth_verifier"):
+        st.session_state.pop(key, None)
+    st.query_params.clear()
+    return True
+
+
+def access_token():
+    token = st.session_state.get("canva_access_token")
+    expires = st.session_state.get("canva_token_expires_at", 0)
+    if token and time.time() < expires - 90:
+        return token
+    refresh = st.session_state.get("canva_refresh_token")
+    if not refresh:
+        raise CanvaError("Your Canva connection has expired. Please reconnect Canva.")
+    token_data = _token_request({"grant_type": "refresh_token", "refresh_token": refresh})
+    return token_data["access_token"]
+
+
+def _request(method, path, **kwargs):
+    token = access_token()
+    headers = kwargs.pop("headers", {})
+    headers["Authorization"] = f"Bearer {token}"
+    headers.setdefault("Content-Type", "application/json")
+    response = requests.request(
+        method, f"{API}{path}", headers=headers, timeout=60, **kwargs
+    )
+    if not response.ok:
+        try:
+            payload = response.json()
+            message = payload.get("message") or payload.get("code") or response.text
+        except Exception:
+            message = response.text
+        raise CanvaError(f"Canva API error ({response.status_code}): {str(message)[:500]}")
+    return response.json() if response.content else {}
+
+
+def create_presentation(topic, plan):
+    """Generate a Canva-native editable presentation and export it to PPTX."""
+    sections = []
+    for scene in plan["scenes"]:
+        sections.append({
+            "title": scene["heading"][:255],
+            "description": scene["caption"][:2000],
+            "points": [scene["narration"][:1000]],
+        })
+    brief = (
+        f"Create a polished, visually rich educational presentation for Aurelora AI "
+        f"about: {topic}. Use a cohesive premium visual system, strong typography, "
+        "clear hierarchy, tasteful illustrations, balanced whitespace, and accessible "
+        "contrast. Keep slides concise and student-friendly. Preserve the supplied slide "
+        "titles and core meaning. Use modern editorial layouts, not repetitive bullet-only slides. "
+        "Avoid invented statistics, logos, citations, or factual claims."
+    )
+    payload = {
+        "brief": brief,
+        "design_type": {"type": "preset", "name": "presentation"},
+        "outline": {"sections": sections},
+    }
+    created = _request("POST", "/generations", json=payload)
+    job = created.get("job", {})
+    job_id = job.get("id")
+    if not job_id:
+        raise CanvaError("Canva did not return a presentation generation job.")
+    deadline = time.time() + 150
+    while time.time() < deadline:
+        status = job.get("status")
+        if status == "success":
+            design = (job.get("result") or {}).get("design") or {}
+            design_id = design.get("id")
+            if not design_id:
+                raise CanvaError("Canva generated a deck but did not return its design ID.")
+            return _export_pptx(design_id), design.get("url") or design.get("urls", {}).get("view_url")
+        if status == "failed":
+            error = job.get("error") or {}
+            raise CanvaError(error.get("message") or "Canva could not generate this presentation.")
+        time.sleep(3)
+        result = _request("GET", f"/generations/{job_id}")
+        job = result.get("job", result)
+    raise CanvaError("Canva is taking too long to generate the presentation. Please try again.")
+
+
+def _export_pptx(design_id):
+    created = _request("POST", "/exports", json={
+        "design_id": design_id,
+        "format": {"type": "pptx"},
+    })
+    job = created.get("job", created)
+    export_id = job.get("id")
+    if not export_id:
+        raise CanvaError("Canva did not return a PowerPoint export job.")
+    deadline = time.time() + 120
+    while time.time() < deadline:
+        result = _request("GET", f"/exports/{export_id}")
+        job = result.get("job", result)
+        status = job.get("status")
+        if status == "success":
+            urls = (job.get("urls") or job.get("result", {}).get("urls") or [])
+            if isinstance(urls, str):
+                urls = [urls]
+            if not urls:
+                raise CanvaError("Canva finished the export but returned no download link.")
+            download = requests.get(urls[0], timeout=60)
+            download.raise_for_status()
+            if not download.content.startswith(b"PK"):
+                raise CanvaError("Canva's PowerPoint export was not a valid PPTX file.")
+            return download.content
+        if status == "failed":
+            raise CanvaError("Canva could not export the presentation to PowerPoint.")
+        time.sleep(2)
+    raise CanvaError("Canva's PowerPoint export is taking too long. Please try again.")
