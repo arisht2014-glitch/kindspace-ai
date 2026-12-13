@@ -52,7 +52,7 @@ TASKS = [
     "Help me reply safely",
     "Create an interactive kindness story",
     "Check a screenshot or meme (Image AI)",
-    "Video Maker",
+    "PPT Video Creator",
 ]
 DISTRESS_KEYWORDS = [
     "want to die", "kill myself", "hurt myself", "suicide",
@@ -834,8 +834,8 @@ if active_section == "About Us":
         st.write("Practise rewriting messages respectfully and responding without escalating conflict.")
         st.markdown("### 📊 SafeSpace Dashboard")
         st.write("View session-based learning activity and safety trends in the app.")
-        st.markdown("### 🎬 Video Maker")
-        st.write("Create more detailed storybook-style cartoon videos with animated characters and optional spoken narration.")
+        st.markdown("### 🎬 PPT Video Creator")
+        st.write("Create presentation-style videos from AI-generated slides, with editable titles, captions and a downloadable MP4.")
         st.markdown("### 💬 Ask Aurelora")
         st.write("Ask questions about empathy, privacy, misinformation and responsible technology use.")
 
@@ -910,9 +910,9 @@ if not conversation["messages"]:
             "section": "SafeSpace Dashboard",
         },
         {
-            "title": "🎬 Video Maker",
-            "description": "Create detailed cartoon videos with optional spoken narration and downloadable audio.",
-            "mode": "Video Maker",
+            "title": "🎬 PPT Video Creator",
+            "description": "Turn a topic into a presentation-style slide video. Review and edit each slide, then export a downloadable MP4.",
+            "mode": "PPT Video Creator",
         },
         {
             "title": "✨ Rewrite with kindness",
@@ -966,8 +966,8 @@ selected_mode = st.selectbox(
     label_visibility="collapsed",
 )
 
-if selected_mode == "Video Maker":
-    render_video_maker()
+if selected_mode == "PPT Video Creator":
+    render_video_maker(call_gemini, parse_json_response)
     st.stop()
 
 # Display the conversation, like a familiar AI chat workspace.
