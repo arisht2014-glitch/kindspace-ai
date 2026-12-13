@@ -8,7 +8,7 @@ import tempfile
 from pathlib import Path
 
 import streamlit as st
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFont, ImageOps
 
 ALLOWED_DURATIONS = (30, 45, 60)
 WIDTH, HEIGHT = 1280, 720
@@ -48,7 +48,7 @@ def _wrap(draw, text, font, max_width):
     return lines or [""]
 
 
-def _make_slide(title, caption, position, total, video_title="Aurelora AI"):
+def _make_slide(title, caption, position, total, video_title="Aurelora AI", visual=None):
     """Render a polished 16:9 presentation slide with a topic-inspired vector visual."""
     image = Image.new("RGB", (WIDTH, HEIGHT), "#081426")
     draw = ImageDraw.Draw(image, "RGBA")
@@ -109,13 +109,26 @@ def _make_slide(title, caption, position, total, video_title="Aurelora AI"):
     draw.ellipse((790, 245, 1050, 505), fill=(80, 207, 184, 24),
                  outline=(102, 235, 207, 95), width=3)
 
+    if visual is not None:
+        try:
+            visual = ImageOps.fit(visual.convert("RGB"), (474, 409), method=Image.Resampling.LANCZOS)
+            mask = Image.new("L", (474, 409), 0)
+            ImageDraw.Draw(mask).rounded_rectangle((0, 0, 473, 408), radius=26, fill=255)
+            image.paste(visual, (704, 181), mask)
+            overlay = Image.new("RGBA", (474, 66), (5, 16, 34, 150))
+            image.paste(overlay, (704, 524), overlay)
+            draw = ImageDraw.Draw(image, "RGBA")
+            draw.text((730, 545), "VISUAL STORY", font=_font(14, True), fill=(240, 249, 255, 240))
+        except Exception:
+            visual = None
+
     key = (title + " " + caption).lower()
-    if any(word in key for word in ("safe", "protect", "shield", "cyber", "privacy", "secure")):
+    if visual is None and any(word in key for word in ("safe", "protect", "shield", "cyber", "privacy", "secure")):
         # Shield with a check mark.
         pts = [(cx, 270), (1000, 300), (990, 405), (cx, 470), (850, 405), (840, 300)]
         draw.polygon(pts, fill=(72, 206, 178, 235))
         draw.line((875, 372, 910, 407, 970, 335), fill=(8, 42, 58, 255), width=15)
-    elif any(word in key for word in ("talk", "communicat", "kind", "bully", "chat", "speak")):
+    elif visual is None and any(word in key for word in ("talk", "communicat", "kind", "bully", "chat", "speak")):
         # Conversation cards.
         draw.rounded_rectangle((790, 285, 1005, 390), radius=25,
                                fill=(93, 222, 194, 245))
@@ -125,7 +138,7 @@ def _make_slide(title, caption, position, total, video_title="Aurelora AI"):
         draw.rounded_rectangle((880, 400, 1050, 472), radius=20,
                                fill=(147, 128, 239, 235))
         draw.polygon([(1015, 465), (1042, 491), (1044, 458)], fill=(147, 128, 239, 235))
-    elif any(word in key for word in ("learn", "idea", "think", "understand", "brain", "knowledge")):
+    elif visual is None and any(word in key for word in ("learn", "idea", "think", "understand", "brain", "knowledge")):
         # Lightbulb.
         draw.ellipse((850, 265, 1000, 415), fill=(255, 206, 102, 245))
         draw.rounded_rectangle((890, 395, 960, 445), radius=12, fill=(255, 206, 102, 255))
@@ -134,13 +147,13 @@ def _make_slide(title, caption, position, total, video_title="Aurelora AI"):
                                (1005, 285, 1030, 300), (845, 225, 865, 245),
                                (985, 225, 1005, 245)]:
             draw.line((x1, y1, x2, y2), fill=(255, 215, 130, 230), width=7)
-    elif any(word in key for word in ("heart", "emotion", "feel", "wellbeing", "kindness")):
+    elif visual is None and any(word in key for word in ("heart", "emotion", "feel", "wellbeing", "kindness")):
         # Heart motif.
         draw.ellipse((840, 290, 940, 395), fill=(245, 111, 145, 245))
         draw.ellipse((910, 290, 1010, 395), fill=(245, 111, 145, 245))
         draw.polygon([(842, 350), (1008, 350), (925, 475)], fill=(245, 111, 145, 245))
         draw.ellipse((875, 325, 900, 350), fill=(255, 220, 230, 150))
-    else:
+    elif visual is None:
         # Layered presentation tiles for general topics.
         draw.rounded_rectangle((810, 275, 1015, 445), radius=22,
                                fill=(91, 222, 190, 240))
@@ -192,7 +205,7 @@ def _validate_plan(raw_data, duration):
     }
 
 
-def _render_mp4(plan, duration):
+def _render_mp4(plan, duration, generate_presentation_image=None):
     try:
         import edge_tts
         import imageio_ffmpeg
@@ -210,7 +223,26 @@ def _render_mp4(plan, duration):
         slides = []
         for i, scene in enumerate(scenes, start=1):
             slide_path = work / f"scene_{i:02d}.png"
-            _make_slide(scene["heading"], scene["caption"], i, len(scenes), plan.get("title", "Aurelora AI")).save(slide_path, "PNG", optimize=True)
+            visual = None
+            if generate_presentation_image is not None:
+                try:
+                    image_prompt = (
+                        "Create a polished, premium educational presentation illustration. "
+                        "No text, no letters, no watermarks, no logos. "
+                        "Use a cohesive modern editorial 3D/2.5D illustration style, "
+                        "cinematic soft lighting, refined depth, tasteful colors, clean composition. "
+                        f"Overall presentation topic: {plan.get('title', 'Aurelora AI')}. "
+                        f"This slide's idea: {scene['heading']}. Supporting context: {scene['caption']}. "
+                        "Show one clear visual metaphor that explains this exact slide idea. "
+                        "Keep the main subject centered and leave breathing room around it."
+                    )
+                    visual = generate_presentation_image(image_prompt)
+                except Exception:
+                    visual = None
+            _make_slide(
+                scene["heading"], scene["caption"], i, len(scenes),
+                plan.get("title", "Aurelora AI"), visual=visual
+            ).save(slide_path, "PNG", optimize=True)
             slides.append(slide_path)
 
         concat_file = work / "slides.txt"
@@ -292,7 +324,7 @@ def render_video_maker(call_gemini, parse_json_response, generate_presentation_i
                 st.session_state["aur_video_topic"] = topic.strip()
                 st.session_state["aur_video_duration"] = int(duration)
                 with st.spinner("🎙️ Creating AI narration and rendering your video. This may take a minute..."):
-                    video_bytes = _render_mp4(plan, int(duration))
+                    video_bytes = _render_mp4(plan, int(duration), generate_presentation_image)
                 st.session_state["aur_video_ready"] = video_bytes
                 st.session_state["aur_video_filename"] = re.sub(
                     r"[^A-Za-z0-9_-]+", "_", plan["title"]
