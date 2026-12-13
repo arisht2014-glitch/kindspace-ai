@@ -343,17 +343,20 @@ def generate_narration_audio(text):
         try:
             response = client.models.generate_content(
                 model=model,
-                contents=narration,
-                config=types.GenerateContentConfig(
-                    response_modalities=["AUDIO"],
-                    speech_config=types.SpeechConfig(
-                        voice_config=types.VoiceConfig(
-                            prebuilt_voice_config=types.PrebuiltVoiceConfig(
-                                voice_name="Aoede"
-                            )
-                        )
-                    ),
-                ),
+                contents=[{
+                    "role": "user",
+                    "parts": [{
+                        "text": narration,
+                        "speech_metadata": {"style": "warm, clear, friendly educational narration"},
+                    }],
+                }],
+                config={
+                    "response_modalities": ["AUDIO"],
+                    "speech_config": {
+                        "language_code": "en-US",
+                        "voice_config": {"voice": "Aoede"},
+                    },
+                },
             )
             for candidate in (response.candidates or []):
                 if not candidate.content:
