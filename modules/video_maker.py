@@ -326,7 +326,6 @@ def _render_mp4(plan, duration, generate_presentation_image=None):
 def render_video_maker(call_gemini, parse_json_response, generate_presentation_image=None):
     st.markdown("# 🎬 Aurelora PPT Video Creator")
     st.write("Turn any topic into a presentation-style video with AI voice narration.")
-    st.info("Aurelora automatically writes the slides, creates the voice-over and renders your MP4. No approval step is required.")
 
     st.markdown("### What would you like your video to be about?")
     duration = st.select_slider(
@@ -342,35 +341,32 @@ def render_video_maker(call_gemini, parse_json_response, generate_presentation_i
     )
 
     if topic:
-        if not topic.strip():
-            st.warning("Please enter a topic first.")
-        else:
-            scene_count = 4 + (int(duration) - 30) // 15
-            prompt = (
-                "You are Aurelora AI's student-friendly educational video script writer. "
-                f"Topic: {json.dumps(topic.strip(), ensure_ascii=False)}. "
-                f"Create a script for a {duration}-second presentation-style video with exactly {scene_count} scenes. "
-                "Return only JSON with keys title and scenes. Each scene must contain heading, caption, narration. "
-                "Keep each on-screen caption to 12 words or fewer. Make every slide communicate one clear idea with a short, visually strong heading and concise caption. Vary the ideas across scenes and avoid repeating points. Make narration warm, factual, practical and age-appropriate. "
-                "Finish with one helpful takeaway. Do not include dangerous instructions, graphic content, shaming, "
-                "diagnoses, unsupported claims, or personal data."
-            )
-            try:
-                with st.spinner("Aurelora is writing your slides and preparing the voice-over..."):
-                    raw = call_gemini(prompt, json_mode=True)
-                    plan = _validate_plan(parse_json_response(raw), int(duration))
-                st.session_state["aur_video_plan"] = plan
-                st.session_state["aur_video_topic"] = topic.strip()
-                st.session_state["aur_video_duration"] = int(duration)
-                with st.spinner("🎙️ Creating AI narration and rendering your video. This may take a minute..."):
-                    video_bytes = _render_mp4(plan, int(duration), generate_presentation_image)
-                st.session_state["aur_video_ready"] = video_bytes
-                st.session_state["aur_video_filename"] = re.sub(
-                    r"[^A-Za-z0-9_-]+", "_", plan["title"]
-                ).strip("_")[:60] or "aurelora_video"
-                st.success("Your video with AI voice narration is ready!")
-            except Exception as exc:
-                st.error(f"Could not create the video: {exc}")
+        scene_count = 4 + (int(duration) - 30) // 15
+        prompt = (
+            "You are Aurelora AI's student-friendly educational video script writer. "
+            f"Topic: {json.dumps(topic.strip(), ensure_ascii=False)}. "
+            f"Create a script for a {duration}-second presentation-style video with exactly {scene_count} scenes. "
+            "Return only JSON with keys title and scenes. Each scene must contain heading, caption, narration. "
+            "Keep each on-screen caption to 12 words or fewer. Make every slide communicate one clear idea with a short, visually strong heading and concise caption. Vary the ideas across scenes and avoid repeating points. Make narration warm, factual, practical and age-appropriate. "
+            "Finish with one helpful takeaway. Do not include dangerous instructions, graphic content, shaming, "
+            "diagnoses, unsupported claims, or personal data."
+        )
+        try:
+            with st.spinner("Aurelora is writing your slides and preparing the voice-over..."):
+                raw = call_gemini(prompt, json_mode=True)
+                plan = _validate_plan(parse_json_response(raw), int(duration))
+            st.session_state["aur_video_plan"] = plan
+            st.session_state["aur_video_topic"] = topic.strip()
+            st.session_state["aur_video_duration"] = int(duration)
+            with st.spinner("🎙️ Creating AI narration and rendering your video. This may take a minute..."):
+                video_bytes = _render_mp4(plan, int(duration), generate_presentation_image)
+            st.session_state["aur_video_ready"] = video_bytes
+            st.session_state["aur_video_filename"] = re.sub(
+                r"[^A-Za-z0-9_-]+", "_", plan["title"]
+            ).strip("_")[:60] or "aurelora_video"
+            st.success("Your video with AI voice narration is ready!")
+        except Exception as exc:
+            st.error(f"Could not create the video: {exc}")
 
     plan = st.session_state.get("aur_video_plan")
     video_bytes = st.session_state.get("aur_video_ready")
