@@ -33,6 +33,8 @@ class CanvaError(RuntimeError):
 
 
 DEFAULT_REDIRECT_URI = "https://numberguessinggame-k54yvrmdximyeymanxav2o.streamlit.app/"
+# Public OAuth client ID copied from the user's Aurelora AI Developer Portal screenshot.
+DEFAULT_CANVA_CLIENT_ID = "OC-AaJu4sMuuEGs"
 
 _CANVA_SETTING_NAMES = (
     "CANVA_CLIENT_ID",
@@ -65,9 +67,11 @@ def _is_placeholder(value):
 
 
 def _setting_with_source(name):
-    """Read settings safely; the deployed app redirect URI is always canonical."""
+    """Read settings safely; Aurelora's confirmed Client ID and redirect are canonical."""
     if name == "CANVA_REDIRECT_URI":
         return DEFAULT_REDIRECT_URI, "built-in app URL"
+    if name == "CANVA_CLIENT_ID":
+        return DEFAULT_CANVA_CLIENT_ID, "built-in Aurelora Canva app ID"
 
     try:
         value = _find_nested_secret(st.secrets, name)
