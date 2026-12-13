@@ -30,6 +30,19 @@ spec.loader.exec_module(canva)
 
 
 class CanvaPageCoverageTests(unittest.TestCase):
+    def test_nested_canva_settings_are_found(self):
+        nested = {"canva": {
+            "CANVA_CLIENT_ID": "client-id",
+            "CANVA_CLIENT_SECRET": "client-secret",
+            "CANVA_REDIRECT_URI": "https://example.test/",
+        }}
+        self.assertEqual(canva._find_nested_secret(nested, "CANVA_CLIENT_ID"), "client-id")
+        self.assertEqual(canva._find_nested_secret(nested, "CANVA_CLIENT_SECRET"), "client-secret")
+        self.assertEqual(canva._find_nested_secret(nested, "CANVA_REDIRECT_URI"), "https://example.test/")
+
+    def test_unknown_nested_setting_is_not_found(self):
+        self.assertIsNone(canva._find_nested_secret({"other": {"KEY": "value"}}, "CANVA_CLIENT_ID"))
+
     def test_omitted_page_numbers_means_all_pages(self):
         self.assertTrue(canva._format_supports_all_pages({}, 4))
 
