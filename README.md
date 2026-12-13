@@ -41,32 +41,34 @@ Use app.py as the Streamlit main file. Add GEMINI_API_KEY to Streamlit app Secre
 
 Canva is the required presentation engine for Video Creator. Aurelora writes the lesson outline and narration, Canva generates the editable presentation, and Aurelora exports every Canva page and embeds those actual pages into the narrated MP4. If Canva cannot create or export the complete presentation, Aurelora shows the error instead of silently substituting its own slides.
 
-### One-time Canva setup
+### One-time Canva setup and persistent background connection
 
-1. Open the [Canva Developer Portal](https://www.canva.com/developers/apps) and select the **Aurelora AI app shown in your screenshot**. Aurelora now uses the public Client ID visible in that app; you only need to store its matching Client Secret in Streamlit.
+Canva must be authorized once by the account owner. To keep it connected across Streamlit restarts and browser sessions, Aurelora stores the rotating refresh token encrypted in a private Supabase table. Access and refresh tokens are never sent to the browser.
 
-2. Open **Outside Canva** in that app. If you see **Start integrating**, click it. Canva's quickstart says this step creates the OAuth client and reveals the Configuration and Redirect URLs sections; until then, those sections are not available. [Canva Quickstart](https://www.canva.dev/docs/apps/quickstart/)
+1. Complete the Canva Developer Portal setup above and save the matching `CANVA_CLIENT_SECRET` in Streamlit Secrets.
 
-3. Under **Outside Canva → Configuration**:
-   - Turn on **Canva REST APIs** under Integration methods.
-   - Copy the **Client ID** shown in this section.
-   - Generate a **Client secret** in this section and store it securely. Canva only shows the generated secret once.
-   - Enable the scopes `design:content:write`, `design:content:read`, and `profile:read`.
+2. Create a Supabase project at [Supabase](https://supabase.com/dashboard). Copy its Project URL and a server-only Secret API key from Project Settings → API Keys. Use a Secret key (`sb_secret_...`) or the legacy `service_role` key. It must stay server-side; it bypasses Row Level Security. [Supabase API key guidance](https://supabase.com/docs/guides/getting-started/api-keys)
 
-   The Client ID must be the OAuth Client ID shown under **Outside Canva → Configuration**. Do not use an app ID from the app overview or a Client ID belonging to another Canva app.
+3. In the Supabase SQL Editor, run the complete migration:
+   `supabase/migrations/20261213_canva_oauth_vault.sql`
+   This creates one encrypted-token row with RLS enabled and no access for the public or authenticated client roles. Only the server-side service role can use it.
 
-4. Under **Outside Canva → Redirect URLs**, register this exact URL:
-   `https://numberguessinggame-k54yvrmdximyeymanxav2o.streamlit.app/`
+4. Generate a Fernet encryption key on a trusted computer with:
+   `python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"`
+   Keep the generated value private. Do not send it in chat or commit it to GitHub.
 
-5. Aurelora is preconfigured with the public Client ID shown in the confirmed Aurelora AI Developer Portal screenshot (`OC-AaJu4sMuuEGs`). In Streamlit Community Cloud → Aurelora app → **Manage app → Settings → Secrets**, add the matching Client Secret generated for that same Canva app:
+5. In Streamlit Community Cloud → Aurelora → **Manage app → Settings → Secrets**, add these alongside the existing Canva secret:
 
 ```toml
-CANVA_CLIENT_SECRET = "your-outside-canva-client-secret"
+CANVA_CLIENT_SECRET = "your-canva-client-secret"
+SUPABASE_URL = "https://your-project-ref.supabase.co"
+SUPABASE_SECRET_KEY = "your-server-only-supabase-secret-key"
+CANVA_TOKEN_ENCRYPTION_KEY = "your-private-fernet-key"
 ```
 
-   Aurelora supplies the redirect URI itself. You do not need a `CANVA_CLIENT_ID` or `CANVA_REDIRECT_URI` secret.
+6. Refresh Aurelora. The **Connect Canva** button appears only until the first authorization is complete. After approval, Aurelora saves the encrypted refresh token in Supabase, hides the button, and refreshes Canva authorization in the background. If access is revoked or the refresh token becomes invalid, one new authorization is required.
 
-6. Save the Canva app configuration and Streamlit Secrets. Refresh Aurelora, select **Connect Canva**, and authorize access.
+**Important shared-account warning:** Aurelora currently has no user login. A permanent Canva connection is therefore an app-wide shared Canva account. Anyone who can access Video Creator may use that Canva account and its AI allowance. Restrict access to the app or add user authentication and per-user limits before making this public.
 
 The Design Generation API requires the connected Canva user to have the `design_generation` capability (the user's Canva AI and Magic Design eligibility and team permissions determine this) and uses the user's Canva AI allowance. A successful connection alone does not guarantee that Canva will permit design generation. [Capabilities reference](https://www.canva.dev/docs/apps/rest-apis/reference/users/get-user-capabilities/) · [Generation API requirements](https://www.canva.dev/docs/apps/rest-apis/reference/generations/create-design-generation-job/)
 
