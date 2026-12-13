@@ -8,6 +8,7 @@ import hashlib
 import hmac
 import json
 import io
+import os
 import re
 import zipfile
 import secrets
@@ -30,24 +31,43 @@ class CanvaError(RuntimeError):
     pass
 
 
+_CANVA_SETTING_NAMES = (
+    "CANVA_CLIENT_ID",
+    "CANVA_CLIENT_SECRET",
+    "CANVA_REDIRECT_URI",
+)
+
+
+def _setting(name):
+    """Read a Canva setting from Streamlit Secrets, with env vars as a fallback."""
+    try:
+        value = st.secrets.get(name, "")
+    except Exception:
+        value = ""
+    return str(value or os.getenv(name, "")).strip()
+
+
+def get_missing_settings():
+    """Return only missing setting names; never expose credential values."""
+    return [name for name in _CANVA_SETTING_NAMES if not _setting(name)]
+
+
 def _credentials():
-    client_id = st.secrets.get("CANVA_CLIENT_ID", "")
-    client_secret = st.secrets.get("CANVA_CLIENT_SECRET", "")
-    redirect_uri = st.secrets.get("CANVA_REDIRECT_URI", "")
-    if not (client_id and client_secret and redirect_uri):
+    missing = get_missing_settings()
+    if missing:
         raise CanvaError(
-            "Canva is not configured yet. Add CANVA_CLIENT_ID, "
-            "CANVA_CLIENT_SECRET and CANVA_REDIRECT_URI to Streamlit Secrets."
+            "Canva is not configured. Missing Streamlit Secrets or environment "
+            "settings: " + ", ".join(missing) + "."
         )
-    return client_id, client_secret, redirect_uri
+    return (
+        _setting("CANVA_CLIENT_ID"),
+        _setting("CANVA_CLIENT_SECRET"),
+        _setting("CANVA_REDIRECT_URI"),
+    )
 
 
 def is_configured():
-    try:
-        _credentials()
-        return True
-    except Exception:
-        return False
+    return not get_missing_settings()
 
 
 def _basic_auth(client_id, client_secret):
