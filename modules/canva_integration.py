@@ -196,6 +196,12 @@ def get_user_capabilities():
     return payload.get("capabilities", [])
 
 
+def get_design_export_formats(design_id):
+    """Ask Canva which formats are supported by each page of a generated design."""
+    payload = _request("GET", f"/designs/{design_id}/export-formats")
+    return payload.get("formats", {})
+
+
 def create_presentation(topic, plan):
     """Generate a Canva presentation and return PPTX, source URL, page images and native MP4."""
     sections = []
@@ -257,21 +263,44 @@ def create_presentation(topic, plan):
             slide_images = []
             video_bytes = None
             export_errors = []
-
-            # Export failures are isolated. A failed PPTX or PNG export must not
-            # discard a perfectly good Canva-generated presentation/video.
             try:
-                pptx_bytes = _export_pptx(design_id)
+                formats = get_design_export_formats(design_id)
             except Exception as exc:
-                export_errors.append(f"PowerPoint export: {str(exc)[:180]}")
+                formats = {}
+                export_errors.append(f"Canva export-format check: {str(exc)[:180]}")
 
-            try:
-                video_bytes = _export_mp4(design_id)
-            except Exception as exc:
-                export_errors.append(f"Canva MP4 export: {str(exc)[:180]}")
+            # Export PPTX when Canva reports that this design supports it.
+            if "pptx" in formats or not formats:
+                try:
+                    pptx_bytes = _export_pptx(design_id)
+                except Exception as exc:
+                    export_errors.append(f"PowerPoint export: {str(exc)[:180]}")
+            else:
+                export_errors.append("Canva reports that this design does not support PPTX export.")
 
-            # PNG page exports are a fallback only. If native Canva MP4 succeeds,
-            # do not spend extra time exporting the same pages a second time.
+            # For multi-page presentations, Canva may support MP4 only on some
+            # pages. Do not mistake a partial export for the full presentation.
+            mp4_options = formats.get("mp4") or {}
+            mp4_pages = mp4_options.get("page_numbers")
+            expected_pages = int(design.get("page_count") or len(plan["scenes"]))
+            mp4_covers_all_pages = (
+                "mp4" in formats
+                and (not mp4_pages or len(mp4_pages) >= expected_pages)
+            )
+            if mp4_covers_all_pages or not formats:
+                try:
+                    video_bytes = _export_mp4(design_id)
+                except Exception as exc:
+                    export_errors.append(f"Canva MP4 export: {str(exc)[:180]}")
+            elif "mp4" in formats:
+                export_errors.append(
+                    f"Canva MP4 is available for {len(mp4_pages or [])} of {expected_pages} pages only; using all-page PNG export."
+                )
+            else:
+                export_errors.append("Canva does not list MP4 as an export format for this design; using all-page PNG export.")
+
+            # PNG is the complete-deck fallback when MP4 is not available for
+            # every page or the native MP4 export fails.
             if not video_bytes:
                 try:
                     slide_images = _export_png_slides(design_id)
