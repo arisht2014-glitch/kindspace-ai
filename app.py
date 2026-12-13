@@ -1051,8 +1051,7 @@ chat_submission = st.chat_input(
     audio_sample_rate=16000,
 )
 
-# Move directly to the selected tool controls. The chat composer is fixed to
-# the viewport bottom, so use the tool selector as the page-scroll destination.
+# Scroll the main app (not the sidebar) to the active tool selector.
 focus_chat = st.session_state.pop("ks_focus_chat_input", False)
 scroll_to_workspace = st.session_state.pop("ks_scroll_to_workspace", False)
 scroll_chat_bottom = st.session_state.pop("ks_scroll_chat_bottom", False)
@@ -1060,19 +1059,36 @@ if focus_chat or scroll_to_workspace or scroll_chat_bottom:
     components.html(
         """
         <script>
-        const doc = window.parent.document;
-        const jumpToSelectedTool = () => {
-          const selector = doc.querySelector('[data-testid="stSelectbox"]');
+        (() => {
+          const doc = window.parent.document;
           const main = doc.querySelector('[data-testid="stMain"]') ||
-                       doc.querySelector('section.main');
-          const target = selector || main;
-          if (target) {
-            target.scrollIntoView({behavior: 'smooth', block: 'end', inline: 'nearest'});
+                       doc.querySelector('section.main') ||
+                       doc.querySelector('main');
+          if (!main) return;
+
+          // Scope the target to the main page. A global selectbox query can
+          // accidentally find a sidebar control and leave the page in place.
+          const target = main.querySelector('[data-testid="stSelectbox"]') || main;
+          target.scrollIntoView({
+            behavior: 'smooth',
+            block: 'end',
+            inline: 'nearest'
+          });
+
+          // Make sure the main Streamlit scroll surface reaches the tool area.
+          let parent = target.parentElement;
+          while (parent && parent !== main.parentElement) {
+            const style = window.parent.getComputedStyle(parent);
+            if (/(auto|scroll)/.test(style.overflowY) &&
+                parent.scrollHeight > parent.clientHeight + 2) {
+              parent.scrollTo({top: target.offsetTop + target.offsetHeight, behavior: 'smooth'});
+            }
+            parent = parent.parentElement;
           }
-          const input = doc.querySelector('[data-testid="stChatInput"] textarea');
+          const input = main.querySelector('[data-testid="stChatInput"] textarea') ||
+                        doc.querySelector('[data-testid="stChatInput"] textarea');
           if (input && FOCUS_CHAT) input.focus({preventScroll: true});
-        };
-        jumpToSelectedTool();
+        })();
         </script>
         """.replace("FOCUS_CHAT", "true" if focus_chat else "false"),
         height=0,
