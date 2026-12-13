@@ -15,7 +15,7 @@ import streamlit as st
 API = "https://api.canva.com/rest/v1"
 AUTH_URL = "https://www.canva.com/api/oauth/authorize"
 TOKEN_URL = f"{API}/oauth/token"
-SCOPES = "design:content:write design:content:read"
+SCOPES = "design:content:write design:content:read profile:read"
 
 
 class CanvaError(RuntimeError):
@@ -84,7 +84,9 @@ def _token_request(data):
         raise CanvaError(f"Canva sign-in failed: {detail[:400]}")
     token = response.json()
     st.session_state["canva_access_token"] = token["access_token"]
-    st.session_state["canva_refresh_token"] = token.get("refresh_token")
+    # Canva may omit refresh_token when rotating an existing refresh token.
+    if token.get("refresh_token"):
+        st.session_state["canva_refresh_token"] = token["refresh_token"]
     st.session_state["canva_token_expires_at"] = time.time() + int(token.get("expires_in", 14400))
     return token
 
@@ -143,6 +145,12 @@ def _request(method, path, **kwargs):
     return response.json() if response.content else {}
 
 
+def get_user_capabilities():
+    """Return the connected Canva user API capabilities."""
+    payload = _request("GET", "/users/me/capabilities")
+    return payload.get("capabilities", [])
+
+
 def create_presentation(topic, plan):
     """Generate a Canva-native editable presentation and export it to PPTX."""
     sections = []
@@ -165,6 +173,13 @@ def create_presentation(topic, plan):
         "design_type": {"type": "preset", "name": "presentation"},
         "outline": {"sections": sections},
     }
+    capabilities = get_user_capabilities()
+    if "design_generation" not in capabilities:
+        raise CanvaError(
+            "This Canva account or integration does not have the design_generation capability. "
+            "Enable it for the Canva integration, or Aurelora will use its built-in PowerPoint backup."
+        )
+
     created = _request("POST", "/generations", json=payload)
     job = created.get("job", {})
     job_id = job.get("id")
