@@ -11,7 +11,10 @@ import io
 import re
 import zipfile
 import secrets
+import subprocess
+import tempfile
 import time
+from pathlib import Path
 from urllib.parse import urlencode
 
 import requests
@@ -289,7 +292,7 @@ def create_presentation(topic, plan):
 
 
 def _export_mp4(design_id):
-    """Export the Canva presentation itself as MP4, preserving its actual slide design."""
+    """Export every Canva presentation page as MP4 and join the clips in page order."""
     created = _request("POST", "/exports", json={
         "design_id": design_id,
         "format": {
@@ -313,29 +316,80 @@ def _export_mp4(design_id):
                 urls = [urls]
             if not urls:
                 raise CanvaError("Canva finished the MP4 export but returned no download URL.")
-            response = requests.get(urls[0], timeout=90)
-            response.raise_for_status()
-            content = response.content
-            if content.startswith(b"PK"):
-                with zipfile.ZipFile(io.BytesIO(content)) as archive:
-                    names = sorted(
-                        (name for name in archive.namelist() if name.lower().endswith(".mp4")),
-                        key=_natural_file_key,
-                    )
-                    if len(names) != 1:
-                        raise CanvaError(
-                            "Canva returned multiple separate MP4 files; using the exported Canva slide pages instead."
-                        )
-                    content = archive.read(names[0])
-            if len(content) < 5000 or content[4:8] != b"ftyp":
-                raise CanvaError("Canva's MP4 export was not a valid video file.")
-            return content
+
+            # Canva may return one URL per page for a multi-page presentation.
+            # Download every URL in the returned order, not just the first page.
+            clips = []
+            for url in urls:
+                response = requests.get(url, timeout=90)
+                response.raise_for_status()
+                content = response.content
+                if content.startswith(b"PK"):
+                    try:
+                        with zipfile.ZipFile(io.BytesIO(content)) as archive:
+                            names = sorted(
+                                (name for name in archive.namelist()
+                                 if name.lower().endswith(".mp4")),
+                                key=_natural_file_key,
+                            )
+                            for name in names:
+                                clips.append(archive.read(name))
+                    except zipfile.BadZipFile as exc:
+                        raise CanvaError("Canva returned an invalid MP4 archive.") from exc
+                else:
+                    clips.append(content)
+
+            clips = [part for part in clips if len(part) >= 5000 and part[4:8] == b"ftyp"]
+            if not clips:
+                raise CanvaError("Canva's export contained no valid MP4 page videos.")
+
+            # A presentation may produce multiple page clips. Join them into one
+            # continuous video so Aurelora shows the entire Canva deck.
+            if len(clips) == 1:
+                return clips[0]
+            return _combine_mp4_pages(clips)
         if status == "failed":
             error = job.get("error") or {}
             raise CanvaError(error.get("message") or "Canva could not export this presentation as MP4.")
         time.sleep(2)
-    raise CanvaError("Canva's MP4 export is taking too long. Please try again.")
+    raise CanvaError("Canva's MP4 export is taking too long.")
 
+
+def _combine_mp4_pages(clips):
+    """Join Canva's one-file-per-page MP4 exports in their original page order."""
+    try:
+        import imageio_ffmpeg
+        ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
+    except Exception as exc:
+        raise CanvaError("FFmpeg is not available to join Canva's exported page videos.") from exc
+
+    with tempfile.TemporaryDirectory(prefix="aurelora_canva_pages_") as folder:
+        work = Path(folder)
+        entries = []
+        for index, clip in enumerate(clips, start=1):
+            page_file = work / f"canva_page_{index:03d}.mp4"
+            page_file.write_bytes(clip)
+            entries.append(f"file '{page_file.as_posix()}'")
+        concat_file = work / "canva_pages.txt"
+        concat_file.write_text("\n".join(entries), encoding="utf-8")
+        output = work / "canva_full_presentation.mp4"
+        command = [
+            ffmpeg, "-y", "-hide_banner", "-loglevel", "error",
+            "-f", "concat", "-safe", "0", "-i", str(concat_file),
+            "-vf",
+            "fps=24,scale=1280:720:force_original_aspect_ratio=decrease,"
+            "pad=1280:720:(ow-iw)/2:(oh-ih)/2,format=yuv420p",
+            "-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "21",
+            "-movflags", "+faststart", str(output),
+        ]
+        result = subprocess.run(command, capture_output=True, text=True, timeout=240)
+        if result.returncode or not output.exists() or output.stat().st_size < 5000:
+            detail = (result.stderr or result.stdout or "FFmpeg could not join Canva's page videos.")[-900:]
+            raise CanvaError(f"Could not combine Canva slide videos: {detail}")
+        combined = output.read_bytes()
+        if combined[4:8] != b"ftyp":
+            raise CanvaError("Canva's joined presentation is not a valid MP4.")
+        return combined
 
 def _natural_file_key(name):
     """Sort 1.png, 2.png, 10.png in slide order rather than alphabetically."""
