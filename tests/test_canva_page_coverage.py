@@ -12,9 +12,16 @@ MODULE_PATH = ROOT / "modules" / "canva_integration.py"
 fake_streamlit = types.ModuleType("streamlit")
 fake_streamlit.secrets = {}
 fake_streamlit.session_state = {}
+def cache_data(*args, **kwargs):
+    if args and callable(args[0]):
+        return args[0]
+    return lambda function: function
+fake_streamlit.cache_data = cache_data
+fake_streamlit.expander = lambda *args, **kwargs: None
 sys.modules.setdefault("streamlit", fake_streamlit)
 
 fake_requests = types.ModuleType("requests")
+fake_requests.get = lambda *args, **kwargs: None
 sys.modules.setdefault("requests", fake_requests)
 
 spec = importlib.util.spec_from_file_location("aurelora_canva_integration", MODULE_PATH)
