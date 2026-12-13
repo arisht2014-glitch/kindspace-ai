@@ -176,6 +176,11 @@ def get_relevant_learning_sources(topic):
         if any(trigger in topic_text for trigger in triggers):
             selected_ids.extend(resource_ids)
 
+    # The source library should still contribute useful reference material for
+    # broad student-learning topics that do not match a narrow keyword.
+    if not selected_ids:
+        selected_ids.extend(["digital_civility", "moderation"])
+
     selected_ids = list(dict.fromkeys(selected_ids))[:4]
     resources_by_id = {item["id"]: item for item in RESOURCES}
     selected = [resources_by_id[item_id] for item_id in selected_ids if item_id in resources_by_id]
