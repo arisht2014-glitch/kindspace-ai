@@ -385,8 +385,8 @@ def _render_mp4(plan, duration, generate_presentation_image=None, slide_images=N
         return output.read_bytes()
 
 
-def _render_fallback_pptx(plan):
-    """Build a PowerPoint backup using Aurelora's existing slide renderer."""
+def _render_fallback_pptx(plan, generate_presentation_image=None):
+    """Build a PowerPoint backup with scene-specific AI artwork and varied layouts."""
     try:
         from pptx import Presentation
         from pptx.util import Inches
@@ -401,9 +401,23 @@ def _render_fallback_pptx(plan):
         blank = presentation.slide_layouts[6]
         for index, scene in enumerate(plan["scenes"], start=1):
             image_path = work / f"slide_{index:02d}.png"
+            visual = None
+            if generate_presentation_image is not None:
+                try:
+                    image_prompt = (
+                        "Create one premium editorial 3D/2.5D illustration for a presentation slide. "
+                        "No text, no letters, no watermark, no logo. Cohesive cinematic lighting, "
+                        "refined depth, elegant composition, polished educational visual. "
+                        f"Presentation topic: {plan.get('title', 'Aurelora AI')}. "
+                        f"Specific slide idea: {scene['heading']}. Context: {scene['caption']}. "
+                        "Depict this exact idea clearly, with one strong visual metaphor."
+                    )
+                    visual = generate_presentation_image(image_prompt)
+                except Exception:
+                    visual = None
             _make_slide(
                 scene["heading"], scene["caption"], index, len(plan["scenes"]),
-                plan.get("title", "Aurelora AI")
+                plan.get("title", "Aurelora AI"), visual=visual
             ).save(image_path, "PNG", optimize=True)
             slide = presentation.slides.add_slide(blank)
             slide.shapes.add_picture(
@@ -530,7 +544,7 @@ def render_video_maker(call_gemini, parse_json_response, generate_presentation_i
 
             if pptx_bytes is None:
                 with st.spinner("Creating the Aurelora PowerPoint backup..."):
-                    pptx_bytes = _render_fallback_pptx(plan)
+                    pptx_bytes = _render_fallback_pptx(plan, generate_presentation_image)
 
             with st.spinner("🎙️ Creating AI narration and rendering your video..."):
                 video_bytes = _render_mp4(plan, int(duration), generate_presentation_image, canva_slide_images)
