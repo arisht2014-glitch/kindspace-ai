@@ -21,13 +21,21 @@ class CanvaVaultError(RuntimeError):
     """Safe-to-display token-vault setup or availability error."""
 
 
+def _nested_value(container, name):
+    if not isinstance(container, Mapping):
+        return None
+    if name in container:
+        return container.get(name)
+    for child in container.values():
+        found = _nested_value(child, name)
+        if found not in (None, ""):
+            return found
+    return None
+
+
 def _secret(name):
     try:
-        secrets = st.secrets
-        if isinstance(secrets, Mapping):
-            value = secrets.get(name, "")
-        else:
-            value = ""
+        value = _nested_value(st.secrets, name)
     except Exception:
         value = ""
     return str(value or os.getenv(name, "")).strip()
@@ -80,11 +88,14 @@ def _cipher():
 
 
 def _headers(secret_key, prefer=None):
+    # Current sb_secret keys are opaque and must be sent only as apikey.
+    # Legacy service_role keys are JWTs and continue to use Authorization.
     headers = {
         "apikey": secret_key,
-        "Authorization": "Bearer " + secret_key,
         "Content-Type": "application/json",
     }
+    if not str(secret_key).startswith("sb_secret_"):
+        headers["Authorization"] = "Bearer " + secret_key
     if prefer:
         headers["Prefer"] = prefer
     return headers
@@ -203,6 +214,15 @@ def save_tokens(bundle):
         TABLE + "?on_conflict=id",
         json=payload,
         prefer="resolution=merge-duplicates,return=minimal",
+    )
+
+
+def delete_tokens():
+    """Delete a revoked or invalid persistent Canva authorization."""
+    _rest_request(
+        "DELETE",
+        TABLE + "?id=eq." + ROW_ID,
+        prefer="return=minimal",
     )
 
 
