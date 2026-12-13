@@ -109,60 +109,83 @@ def _validate_plan(raw_data, duration):
 
 def _render_mp4(plan, duration):
     try:
+        import edge_tts
         import imageio_ffmpeg
     except ImportError as exc:
-        raise RuntimeError("Video rendering package is missing. Add imageio-ffmpeg and redeploy.") from exc
+        raise RuntimeError("Audio/video packages are missing. Install edge-tts and imageio-ffmpeg, then redeploy.") from exc
+
+    scenes = plan["scenes"]
+    narration = " ".join(scene["narration"].strip() for scene in scenes)
+    # Allow enough runtime for the spoken narration instead of cutting it off.
+    spoken_seconds = max(1, len(narration.split())) / 2.35
+    actual_duration = max(float(duration), spoken_seconds + 2.0)
 
     with tempfile.TemporaryDirectory(prefix="aurelora_video_") as folder:
         work = Path(folder)
         slides = []
-        scenes = plan["scenes"]
         for i, scene in enumerate(scenes, start=1):
             slide_path = work / f"scene_{i:02d}.png"
             _make_slide(scene["heading"], scene["caption"], i, len(scenes)).save(slide_path, "PNG", optimize=True)
             slides.append(slide_path)
 
         concat_file = work / "slides.txt"
-        each_duration = duration / len(slides)
+        each_duration = actual_duration / len(slides)
         entries = []
         for path in slides:
-            escaped = path.as_posix().replace("'", r"'\''")
+            escaped = path.as_posix().replace("'", r"'\\''")
             entries.extend([f"file '{escaped}'", f"duration {each_duration:.4f}"])
-        last = slides[-1].as_posix().replace("'", r"'\''")
+        last = slides[-1].as_posix().replace("'", r"'\\''")
         entries.append(f"file '{last}'")
-        concat_file.write_text("\n".join(entries), encoding="utf-8")
+        concat_file.write_text("\\n".join(entries), encoding="utf-8")
 
+        silent_video = work / "slides_silent.mp4"
         output = work / "aurelora_video.mp4"
-        command = [
-            imageio_ffmpeg.get_ffmpeg_exe(), "-y", "-hide_banner", "-loglevel", "error",
+        ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
+        video_command = [
+            ffmpeg, "-y", "-hide_banner", "-loglevel", "error",
             "-f", "concat", "-safe", "0", "-i", str(concat_file),
             "-vf", "fps=24,scale=1280:720,format=yuv420p",
-            "-t", str(duration), "-an", "-c:v", "libx264",
-            "-preset", "veryfast", "-crf", "24", "-movflags", "+faststart", str(output),
+            "-t", str(actual_duration), "-an", "-c:v", "libx264",
+            "-preset", "veryfast", "-crf", "24", "-movflags", "+faststart", str(silent_video),
         ]
-        result = subprocess.run(command, capture_output=True, text=True, timeout=240)
+        result = subprocess.run(video_command, capture_output=True, text=True, timeout=240)
+        if result.returncode or not silent_video.exists():
+            detail = (result.stderr or result.stdout or "FFmpeg could not render the slides.")[-1600:]
+            raise RuntimeError(f"Slide rendering failed: {detail}")
+
+        audio_path = work / "narration.mp3"
+        async def create_narration():
+            speech = edge_tts.Communicate(narration, "en-US-AriaNeural")
+            await speech.save(str(audio_path))
+        import asyncio
+        asyncio.run(create_narration())
+
+        audio_command = [
+            ffmpeg, "-y", "-hide_banner", "-loglevel", "error",
+            "-i", str(silent_video), "-i", str(audio_path),
+            "-map", "0:v:0", "-map", "1:a:0",
+            "-c:v", "copy", "-c:a", "aac", "-b:a", "128k",
+            "-af", "apad", "-shortest", "-movflags", "+faststart", str(output),
+        ]
+        result = subprocess.run(audio_command, capture_output=True, text=True, timeout=240)
         if result.returncode or not output.exists() or output.stat().st_size < 5000:
-            detail = (result.stderr or result.stdout or "FFmpeg did not create an MP4.")[-1600:]
-            raise RuntimeError(f"Video rendering failed: {detail}")
+            detail = (result.stderr or result.stdout or "FFmpeg did not create an MP4 with audio.")[-1600:]
+            raise RuntimeError(f"Audio/video export failed: {detail}")
         return output.read_bytes()
 
-
 def render_video_maker(call_gemini, parse_json_response):
-    st.markdown("# 🎬 Aurelora Short Video Maker")
-    st.write("Create a 30–60 second educational explainer from a topic you choose.")
-    st.info(
-        "Aurelora creates a script preview first. **It will not render a video until you "
-        "review the script, give permission, and press the final creation button.**"
-    )
+    st.markdown("# 🎬 Aurelora PPT Video Creator")
+    st.write("Turn any topic into a presentation-style video with AI voice narration.")
+    st.info("Aurelora automatically writes the slides, creates the voice-over and renders your MP4. No approval step is required.")
 
     with st.form("aurelora_video_topic_form"):
         topic = st.text_input("Enter your video topic", max_chars=180,
                               placeholder="Example: How to stop cyberbullying")
         duration = st.select_slider("Choose video length", options=list(ALLOWED_DURATIONS),
                                      value=45, format_func=lambda x: f"{x} seconds")
-        make_script = st.form_submit_button("Generate script for review", type="primary")
+        make_video = st.form_submit_button("✨ Create my video", type="primary")
 
-    if make_script:
+    if make_video:
         if not topic.strip():
             st.warning("Please enter a topic first.")
         else:
@@ -170,94 +193,48 @@ def render_video_maker(call_gemini, parse_json_response):
             prompt = (
                 "You are Aurelora AI's student-friendly educational video script writer. "
                 f"Topic: {json.dumps(topic.strip(), ensure_ascii=False)}. "
-                f"Create a script for a {duration}-second video with exactly {scene_count} scenes. "
+                f"Create a script for a {duration}-second presentation-style video with exactly {scene_count} scenes. "
                 "Return only JSON with keys title and scenes. Each scene must contain heading, caption, narration. "
                 "Keep each on-screen caption to 12 words or fewer. Make narration warm, factual, practical and age-appropriate. "
                 "Finish with one helpful takeaway. Do not include dangerous instructions, graphic content, shaming, "
                 "diagnoses, unsupported claims, or personal data."
             )
             try:
-                with st.spinner("Aurelora is preparing your script..."):
+                with st.spinner("Aurelora is writing your slides and preparing the voice-over..."):
                     raw = call_gemini(prompt, json_mode=True)
                     plan = _validate_plan(parse_json_response(raw), int(duration))
                 st.session_state["aur_video_plan"] = plan
                 st.session_state["aur_video_topic"] = topic.strip()
                 st.session_state["aur_video_duration"] = int(duration)
-                st.session_state["aur_video_ready"] = None
-                st.session_state["aur_video_revision"] = st.session_state.get("aur_video_revision", 0) + 1
-                st.success("Script created. Please review each scene before approving.")
-            except Exception as exc:
-                st.error(f"Could not create the script: {exc}")
-
-    plan = st.session_state.get("aur_video_plan")
-    if not plan:
-        st.markdown("#### How it works")
-        st.markdown("1. Enter a topic and choose 30, 45 or 60 seconds.\n2. Review and edit the AI-generated scenes.\n3. Give explicit permission.\n4. Create and download the captioned MP4.")
-        return
-
-    revision = st.session_state.get("aur_video_revision", 1)
-    st.divider()
-    st.subheader("1. Review and edit the script")
-    st.caption(f"Topic: {st.session_state.get('aur_video_topic', '')} · "
-               f"Length: {st.session_state.get('aur_video_duration', 45)} seconds")
-    title = st.text_input("Video title", value=plan["title"], key=f"aur_video_title_{revision}")
-    edited_scenes = []
-    for index, scene in enumerate(plan["scenes"]):
-        with st.expander(f"Scene {index + 1}: {scene['heading']}", expanded=(index == 0)):
-            heading = st.text_input("Scene heading", value=scene["heading"],
-                                    key=f"aur_video_heading_{revision}_{index}")
-            caption = st.text_area("On-screen caption", value=scene["caption"],
-                                   height=80, key=f"aur_video_caption_{revision}_{index}")
-            narration = st.text_area("Narration script (review copy)", value=scene["narration"],
-                                     height=90, key=f"aur_video_narration_{revision}_{index}")
-            edited_scenes.append({
-                "heading": heading.strip(),
-                "caption": caption.strip(),
-                "narration": narration.strip(),
-            })
-
-    edited_plan = {"title": title.strip(), "scenes": edited_scenes}
-    signature = hashlib.sha256(
-        json.dumps(edited_plan, ensure_ascii=False, sort_keys=True).encode("utf-8")
-    ).hexdigest()[:12]
-
-    st.subheader("2. Permission before video creation")
-    approval = st.checkbox(
-        "I have reviewed this script and give Aurelora AI permission to create this video.",
-        key=f"aur_video_approve_{revision}_{signature}",
-    )
-    st.caption("Changing the title or any scene resets approval. The video is rendered only after this permission is checked.")
-    create_clicked = st.button(
-        "Approve & create video",
-        type="primary",
-        disabled=not approval,
-        key=f"aur_video_create_{revision}_{signature}",
-    )
-    if create_clicked:
-        if not edited_plan["title"] or any(not s["heading"] or not s["caption"] for s in edited_scenes):
-            st.error("Please complete the title, scene headings and captions before creating the video.")
-        else:
-            try:
-                with st.spinner("Creating your captioned MP4..."):
-                    video_bytes = _render_mp4(edited_plan, int(st.session_state["aur_video_duration"]))
+                with st.spinner("🎙️ Creating AI narration and rendering your video. This may take a minute..."):
+                    video_bytes = _render_mp4(plan, int(duration))
                 st.session_state["aur_video_ready"] = video_bytes
                 st.session_state["aur_video_filename"] = re.sub(
-                    r"[^A-Za-z0-9_-]+", "_", edited_plan["title"]
+                    r"[^A-Za-z0-9_-]+", "_", plan["title"]
                 ).strip("_")[:60] or "aurelora_video"
-                st.session_state["aur_video_output_signature"] = signature
+                st.success("Your video with AI voice narration is ready!")
             except Exception as exc:
-                st.error(str(exc))
+                st.error(f"Could not create the video: {exc}")
 
-    if st.session_state.get("aur_video_ready") and st.session_state.get("aur_video_output_signature") == signature:
+    plan = st.session_state.get("aur_video_plan")
+    video_bytes = st.session_state.get("aur_video_ready")
+    if video_bytes:
         st.divider()
-        st.subheader("3. Your video is ready")
-        video_bytes = st.session_state["aur_video_ready"]
+        st.subheader("🎬 Your video is ready")
         st.video(video_bytes, format="video/mp4")
         st.download_button(
-            "⬇️ Download MP4",
+            "⬇️ Download video with audio (MP4)",
             data=video_bytes,
             file_name=st.session_state.get("aur_video_filename", "aurelora_video") + ".mp4",
             mime="video/mp4",
             type="primary",
         )
-        st.caption("This first version exports a captioned 16:9 MP4 without voice audio. The narration script is included above for review.")
+        if plan:
+            with st.expander("View the generated slide script"):
+                for index, scene in enumerate(plan["scenes"], start=1):
+                    st.markdown(f"**Slide {index}: {scene['heading']}**")
+                    st.write(scene["caption"])
+                    st.caption("Voice-over: " + scene["narration"])
+    else:
+        st.markdown("#### How it works")
+        st.markdown("1. Enter a topic and choose a video length.\\n2. Aurelora writes the presentation slides and narration.\\n3. It automatically creates the voice-over and renders the MP4.\\n4. Preview and download your video.")
