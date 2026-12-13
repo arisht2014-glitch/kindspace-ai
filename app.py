@@ -909,8 +909,8 @@ if active_section == "About Us":
         st.write("Practise rewriting messages respectfully and responding without escalating conflict.")
         st.markdown("### 📊 SafeSpace Dashboard")
         st.write("View session-based learning activity and safety trends in the app.")
-        st.markdown("### 🎬 PPT Video Creator")
-        st.write("Create presentation-style videos from AI-generated slides, with editable titles, captions and a downloadable MP4.")
+        st.markdown("### 🎬 Video Creator")
+        st.write("Create Canva-designed videos with Aurelora AI voice narration and a downloadable MP4.")
         st.markdown("### 💬 Ask Aurelora")
         st.write("Ask questions about empathy, privacy, misinformation and responsible technology use.")
 
@@ -985,9 +985,9 @@ if not conversation["messages"]:
             "section": "SafeSpace Dashboard",
         },
         {
-            "title": "🎬 PPT Video Creator",
-            "description": "Turn a topic into a presentation-style slide video. Review and edit each slide, then export a downloadable MP4.",
-            "mode": "PPT Video Creator",
+            "title": "🎬 Video Creator",
+            "description": "Use Canva AI to design video slides, then add Aurelora voice narration and export a single MP4 video.",
+            "mode": "Video Creator",
         },
         {
             "title": "✨ Rewrite with kindness",
@@ -1041,7 +1041,7 @@ if not conversation["messages"]:
 
 # Keep the active tool visible and changeable in the main workspace.
 st.caption("Choose what Aurelora should help with:")
-# Clear an old selection for the removed slide-style video maker.
+# Clear an old selection that is no longer available in the current tool list.
 if st.session_state.get("ks_mode") not in TASKS:
     st.session_state["ks_mode"] = TASKS[0]
 selected_mode = st.selectbox(
@@ -1051,7 +1051,7 @@ selected_mode = st.selectbox(
     label_visibility="collapsed",
 )
 
-if selected_mode == "PPT Video Creator":
+if selected_mode == "Video Creator":
     render_video_maker(call_gemini, parse_json_response, generate_presentation_image, generate_narration_audio)
     st.stop()
 
