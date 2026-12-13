@@ -21,7 +21,7 @@ from modules.slide_library import get_relevant_learning_sources, render_library_
 
 ALLOWED_DURATIONS = tuple(range(30, 61))
 WIDTH, HEIGHT = 1280, 720
-VIDEO_ENGINE_VERSION = "2026.12.13-canva-github-v5"
+VIDEO_ENGINE_VERSION = "2026.12.13-canva-video-v6"
 
 
 def _font(size, bold=False):
@@ -508,207 +508,6 @@ def _render_mp4(
         warnings = [item for item in [canva_error, "Narration unavailable: " + " | ".join(audio_errors) if not audio_path and audio_errors else None] if item]
         return output.read_bytes(), render_source, " | ".join(warnings) or None
 
-def _render_fallback_pptx(plan, generate_presentation_image=None):
-    """Create a genuinely editable PowerPoint with native text, shapes and scene artwork."""
-    try:
-        from pptx import Presentation
-        from pptx.dml.color import RGBColor
-        from pptx.enum.shapes import MSO_SHAPE
-        from pptx.enum.text import PP_ALIGN, MSO_ANCHOR
-        from pptx.util import Inches, Pt
-    except ImportError as exc:
-        raise RuntimeError("PowerPoint export package is missing. Install python-pptx.") from exc
-
-    presentation = Presentation()
-    presentation.slide_width = Inches(13.333)
-    presentation.slide_height = Inches(7.5)
-    blank = presentation.slide_layouts[6]
-    navy = RGBColor(8, 20, 38)
-    panel = RGBColor(17, 37, 63)
-    white = RGBColor(246, 249, 255)
-    muted = RGBColor(187, 204, 228)
-    teal = RGBColor(86, 224, 194)
-    purple = RGBColor(135, 121, 239)
-
-    def shape(slide, kind, x, y, w, h, fill, transparency=0, line=None):
-        item = slide.shapes.add_shape(kind, Inches(x), Inches(y), Inches(w), Inches(h))
-        item.fill.solid()
-        item.fill.fore_color.rgb = fill
-        if transparency:
-            item.fill.transparency = transparency
-        if line:
-            item.line.color.rgb = line
-            item.line.width = Pt(1)
-        else:
-            item.line.fill.background()
-        return item
-
-    def text(slide, value, x, y, w, h, size, color, bold=False,
-             font="Aptos Display", align=None):
-        box = slide.shapes.add_textbox(Inches(x), Inches(y), Inches(w), Inches(h))
-        frame = box.text_frame
-        frame.clear()
-        frame.word_wrap = True
-        frame.margin_left = Inches(0.02)
-        frame.margin_right = Inches(0.02)
-        frame.margin_top = Inches(0.02)
-        frame.margin_bottom = Inches(0.02)
-        frame.vertical_anchor = MSO_ANCHOR.MIDDLE
-        p = frame.paragraphs[0]
-        p.text = str(value)
-        p.font.name = font
-        p.font.size = Pt(size)
-        p.font.bold = bold
-        p.font.color.rgb = color
-        if align is not None:
-            p.alignment = align
-        return box
-
-    for index, scene in enumerate(plan["scenes"], start=1):
-        slide = presentation.slides.add_slide(blank)
-        slide.background.fill.solid()
-        slide.background.fill.fore_color.rgb = navy
-        shape(slide, MSO_SHAPE.RECTANGLE, 0, 0, 0.08, 7.5, teal)
-        shape(slide, MSO_SHAPE.OVAL, 9.4, -2.2, 5.3, 4.2, purple, 78)
-        shape(slide, MSO_SHAPE.OVAL, -2.3, 5.5, 5.2, 3.0, teal, 88)
-        shape(slide, MSO_SHAPE.ROUNDED_RECTANGLE, 0.35, 0.28, 12.6, 6.95,
-              navy, 0, RGBColor(44, 65, 91))
-
-        shape(slide, MSO_SHAPE.OVAL, 0.7, 0.53, 0.38, 0.38, teal)
-        shape(slide, MSO_SHAPE.OVAL, 0.81, 0.64, 0.16, 0.16, navy)
-        text(slide, "AURELORA", 1.22, 0.48, 1.5, 0.25, 13, white, True)
-        text(slide, "LEARNING STUDIO", 1.23, 0.75, 1.7, 0.18, 7, muted, True)
-        text(slide, plan.get("title", "AURELORA AI").upper()[:44],
-             4.0, 0.53, 4.8, 0.28, 9, muted, True, align=PP_ALIGN.CENTER)
-        shape(slide, MSO_SHAPE.ROUNDED_RECTANGLE, 11.42, 0.48, 1.08, 0.44,
-              panel, 0, RGBColor(54, 78, 106))
-        text(slide, f"{index:02d} / {len(plan['scenes']):02d}",
-             11.48, 0.52, 0.96, 0.32, 9, white, True, align=PP_ALIGN.CENTER)
-
-        # Five distinct slide compositions; every text element remains editable.
-        layout = (index - 1) % 5
-        visual = None
-        if generate_presentation_image is not None:
-            try:
-                prompt = (
-                    "Premium editorial 3D educational presentation illustration, no text, "
-                    "no letters, no logos, no watermark. Cinematic soft lighting, refined depth, "
-                    "clean art direction and a clear single visual metaphor. "
-                    f"Topic: {plan.get('title', 'Aurelora AI')}. "
-                    f"Slide idea: {scene['heading']}. Context: {scene['caption']}."
-                )
-                visual = generate_presentation_image(prompt)
-            except Exception:
-                visual = None
-
-        if layout in (0, 1):
-            # Editorial split: large editable headline and a large visual canvas.
-            shape(slide, MSO_SHAPE.ROUNDED_RECTANGLE, 0.75, 1.35, 11.85, 5.15, panel)
-            text(slide, "KEY IDEA", 1.05, 1.68, 1.6, 0.32, 10, teal, True)
-            text(slide, scene["heading"], 1.02, 2.15, 5.05, 1.55,
-                 30 if layout == 0 else 27, white, True)
-            shape(slide, MSO_SHAPE.ROUNDED_RECTANGLE, 1.05, 3.95, 0.95, 0.06, teal)
-            text(slide, scene["caption"], 1.05, 4.25, 4.95, 1.15, 17, muted)
-            vx, vy, vw, vh = 6.55, 1.68, 5.55, 4.45
-        elif layout == 2:
-            # Statement slide: oversized editable title, no repetitive card grid.
-            text(slide, f"{index:02d}", 0.9, 1.3, 2.0, 1.6, 88,
-                 RGBColor(42, 62, 87), True)
-            text(slide, "REMEMBER THIS", 1.15, 2.0, 3.0, 0.35, 11, teal, True)
-            text(slide, scene["heading"], 1.12, 2.55, 8.2, 1.45, 38, white, True)
-            shape(slide, MSO_SHAPE.ROUNDED_RECTANGLE, 1.15, 4.25, 1.0, 0.06, teal)
-            text(slide, scene["caption"], 1.15, 4.55, 8.0, 1.0, 19, muted)
-            vx, vy, vw, vh = 9.55, 2.0, 2.5, 2.7
-        elif layout == 3:
-            # Three-step journey with editable labels and connecting arrows.
-            text(slide, "A SIMPLE WAY FORWARD", 1.0, 1.45, 4.0, 0.35, 11, teal, True)
-            text(slide, scene["heading"], 1.0, 1.9, 10.8, 0.95, 32, white, True)
-            text(slide, scene["caption"], 1.0, 2.95, 10.7, 0.7, 17, muted)
-            labels = ("NOTICE", "UNDERSTAND", "TAKE ACTION")
-            for j, (label, x) in enumerate(zip(labels, (1.35, 5.2, 9.05)), start=1):
-                shape(slide, MSO_SHAPE.OVAL, x, 4.35, 0.72, 0.72, teal, 8)
-                text(slide, str(j), x+0.08, 4.47, 0.56, 0.42, 18, navy, True,
-                     align=PP_ALIGN.CENTER)
-                text(slide, label, x-0.25, 5.22, 1.25, 0.32, 9, muted, True,
-                     align=PP_ALIGN.CENTER)
-                if j < 3:
-                    shape(slide, MSO_SHAPE.RECTANGLE, x+0.9, 4.68, 2.0, 0.025, teal)
-            vx = vy = vw = vh = None
-        else:
-            # Image-led layout with editable title/caption sidebar.
-            vx, vy, vw, vh = 0.85, 1.55, 7.0, 4.8
-            shape(slide, MSO_SHAPE.ROUNDED_RECTANGLE, 8.15, 1.55, 4.0, 4.8, panel)
-            text(slide, f"INSIGHT {index:02d}", 8.55, 1.95, 2.5, 0.35, 10, teal, True)
-            text(slide, scene["heading"], 8.55, 2.55, 3.15, 1.6, 26, white, True)
-            shape(slide, MSO_SHAPE.ROUNDED_RECTANGLE, 8.55, 4.45, 0.75, 0.06, teal)
-            text(slide, scene["caption"], 8.55, 4.78, 3.1, 1.15, 15, muted)
-
-        if visual is not None and vx is not None:
-            try:
-                img_stream = io.BytesIO()
-                visual.convert("RGB").save(img_stream, format="PNG")
-                img_stream.seek(0)
-                slide.shapes.add_picture(img_stream, Inches(vx), Inches(vy),
-                                         width=Inches(vw), height=Inches(vh))
-            except Exception:
-                visual = None
-        if vx is not None and visual is None:
-            # Clean, editable abstract illustration fallback.
-            shape(slide, MSO_SHAPE.ROUNDED_RECTANGLE, vx, vy, vw, vh, panel,
-                  0, RGBColor(52, 81, 111))
-            shape(slide, MSO_SHAPE.OVAL, vx+vw*0.28, vy+vh*0.12,
-                  vw*0.44, vh*0.72, teal, 78, teal)
-            shape(slide, MSO_SHAPE.ROUNDED_RECTANGLE, vx+vw*0.33, vy+vh*0.30,
-                  vw*0.42, vh*0.35, purple, 5)
-            text(slide, "IDEA  →  INSIGHT", vx+0.25, vy+vh-0.55,
-                 vw-0.5, 0.28, 10, white, True, align=PP_ALIGN.CENTER)
-
-        # Retain source credits on the final editable slide.
-        if index == len(plan["scenes"]) and plan.get("sources"):
-            source_credit = "Learning references: " + " · ".join(
-                item.get("attribution", item.get("title", "")) for item in plan["sources"]
-            )
-            text(slide, source_credit[:180], 0.82, 6.23, 11.8, 0.20, 6, muted)
-
-        # Footer progress track and subtle brand line.
-        shape(slide, MSO_SHAPE.ROUNDED_RECTANGLE, 0.78, 6.95, 11.8, 0.045,
-              RGBColor(43, 61, 83))
-        shape(slide, MSO_SHAPE.ROUNDED_RECTANGLE, 0.78, 6.95,
-              11.8 * index / max(1, len(plan["scenes"])), 0.045, teal)
-        text(slide, "LEARN  /  REFLECT  /  GROW", 0.78, 6.58, 3.5, 0.2,
-             8, muted, True)
-        text(slide, "AURELORA AI", 10.8, 6.58, 1.7, 0.2, 8, muted, True,
-             align=PP_ALIGN.RIGHT)
-
-    # Make extracted GitHub teaching material visible in the downloadable PPTX.
-    for reference in [item for item in plan.get("reference_slides", []) if item.get("title")][:3]:
-        points = [str(point).strip() for point in reference.get("points", []) if str(point).strip()][:4]
-        if not points:
-            continue
-        slide = presentation.slides.add_slide(blank)
-        slide.background.fill.solid()
-        slide.background.fill.fore_color.rgb = navy
-        shape(slide, MSO_SHAPE.RECTANGLE, 0, 0, 0.08, 7.5, teal)
-        text(slide, "GITHUB LEARNING REFERENCE", 0.85, 0.62, 6.0, 0.3, 10, teal, True)
-        text(slide, str(reference.get("title", "Learning reference"))[:90],
-             0.85, 1.18, 11.2, 0.95, 30, white, True)
-        text(slide, str(reference.get("source_title", "Open learning resource"))[:150],
-             0.88, 2.12, 10.8, 0.35, 12, muted, True)
-        y = 2.82
-        for point in points:
-            text(slide, "• " + point[:260], 1.0, y, 11.0, 0.72, 16, white)
-            y += 0.82
-        credit = (
-            str(reference.get("attribution", reference.get("source_title", "")))
-            + " · " + str(reference.get("license", ""))
-            + " · " + str(reference.get("url", ""))
-        )
-        text(slide, credit[:260], 0.88, 6.55, 11.5, 0.32, 7, muted)
-
-    output = io.BytesIO()
-    presentation.save(output)
-    return output.getvalue()
-
 def render_video_maker(call_gemini, parse_json_response, generate_presentation_image=None, generate_speech_audio=None):
     conversation = get_active_conversation()
     conversation_id = conversation["id"]
@@ -722,8 +521,8 @@ def render_video_maker(call_gemini, parse_json_response, generate_presentation_i
         video_state.clear()
         video_state["_video_engine_version"] = VIDEO_ENGINE_VERSION
 
-    st.markdown("# 🎬 Aurelora PPT Video Creator")
-    st.write("Turn any topic into a presentation-style video with AI voice narration.")
+    st.markdown("# 🎬 Aurelora Video Creator")
+    st.write("Create a video with Canva-designed visuals and Aurelora voice narration.")
     st.caption(f"Video engine build: {VIDEO_ENGINE_VERSION} · Canva full-page export · GitHub slide extraction")
     if previous_version != VIDEO_ENGINE_VERSION and had_old_video:
         st.info("Aurelora's video engine has been upgraded. The previous video was cleared; create a new video to use the updated Canva and GitHub slide integrations.")
@@ -741,11 +540,11 @@ def render_video_maker(call_gemini, parse_json_response, generate_presentation_i
     if canva_is_configured() and not st.session_state.get("canva_access_token"):
         try:
             st.link_button("Connect Canva", start_oauth(), type="primary")
-            st.caption("Connect once to let Aurelora create editable Canva presentations and export them as PowerPoint.")
+            st.caption("Connect Canva to design your video slides with Canva AI. Aurelora will add voice narration and export one MP4 video.")
         except CanvaError as exc:
             st.info(str(exc))
     elif not canva_is_configured():
-        st.caption("Canva connection setup is pending. Video Maker will use its built-in PowerPoint backup until Canva is configured.")
+        st.caption("Connect Canva to use Canva AI for slide design. Until then, Aurelora can still create a narrated video using its built-in visual fallback.")
     elif st.session_state.get("canva_access_token"):
         st.caption("✨ Canva is connected — it is the default presentation engine.")
 
@@ -859,35 +658,27 @@ def render_video_maker(call_gemini, parse_json_response, generate_presentation_i
                 plan["reference_slides"] = learning_library.get("reference_slides", [])
                 plan["learning_context"] = learning_library.get("context", "")
 
-            pptx_bytes = None
             canva_url = None
             canva_slide_images = None
             canva_video_bytes = None
-            presentation_engine = "Aurelora backup"
+            presentation_engine = "Aurelora visual fallback"
             canva_warning = None
             if st.session_state.get("canva_access_token"):
                 try:
-                    with st.spinner("✨ Canva is designing your presentation and exporting every page for video..."):
-                        pptx_bytes, canva_url, canva_slide_images, canva_video_bytes = create_presentation(topic.strip(), plan)
+                    with st.spinner("✨ Canva AI is designing your video slides..."):
+                        canva_url, canva_slide_images, canva_video_bytes = create_presentation(topic.strip(), plan)
                     presentation_engine = "Canva"
                 except Exception as canva_error:
                     canva_warning = (
-                        "Canva export failed for this video. Aurelora used its backup renderer instead. "
-                        f"Canva reported: {str(canva_error)[:350]}"
+                        "Canva could not finish this design, so Aurelora used its visual fallback. "
+                        f"Canva reported: {str(canva_error)[:500]}"
                     )
             elif canva_is_configured():
                 canva_warning = (
-                    "Canva is configured but is not connected in this browser session. "
-                    "Select Connect Canva above, finish authorisation, then create a new video."
+                    "Canva is configured but not connected in this browser session. "
+                    "Select Connect Canva, complete authorisation, and create a new video."
                 )
 
-            # A PowerPoint download remains available even when Canva's PPTX export
-            # fails; this does not change the fact that MP4 visuals may come from Canva.
-            if pptx_bytes is None:
-                with st.spinner("Creating an editable Aurelora PowerPoint file..."):
-                    pptx_bytes = _render_fallback_pptx(plan, generate_presentation_image)
-                    if presentation_engine == "Canva":
-                        presentation_engine = "Canva video + Aurelora editable PPTX backup"
 
             with st.spinner("🎙️ Adding Aurelora narration to the Canva presentation video..."):
                 video_bytes, video_render_source, video_render_warning = _render_mp4(
@@ -902,7 +693,6 @@ def render_video_maker(call_gemini, parse_json_response, generate_presentation_i
                 "plan": plan,
                 "video": video_bytes,
                 "filename": filename,
-                "pptx": pptx_bytes,
                 "presentation_engine": presentation_engine,
                 "video_render_source": video_render_source,
                 "video_render_warning": video_render_warning,
@@ -922,11 +712,11 @@ def render_video_maker(call_gemini, parse_json_response, generate_presentation_i
                 f"Your video **{plan['title']}** is ready! "
                 f"Duration selected: **{duration} seconds**. "
                 f"Slides: {slide_titles}. "
-                f"Presentation engine: **{presentation_engine}**. "
+                f"Slide design: **{presentation_engine}**. "
                 f"Video visuals: **{video_render_source}**. "
                 f"GitHub learning decks matched: **{len(learning_library.get('sources', []))}**; "
                 f"extracted source slides: **{len(learning_library.get('reference_slides', []))}**. "
-                "Download the available presentation and narrated MP4 below."
+                "Open the Canva design if connected, and download the narrated MP4 below."
             )
             st.session_state["ks_scroll_chat_bottom"] = True
         except Exception as generation_error:
@@ -945,20 +735,10 @@ def render_video_maker(call_gemini, parse_json_response, generate_presentation_i
         st.error("Video generation failed: " + str(video_state["last_error"]))
     if video_bytes:
         st.divider()
-        st.subheader("📊 Your presentation")
-        pptx_bytes = video_state.get("pptx")
-        if pptx_bytes:
-            st.download_button(
-                "⬇️ Download PowerPoint (.pptx)",
-                data=pptx_bytes,
-                file_name=video_state.get("filename", "aurelora_presentation") + ".pptx",
-                mime="application/vnd.openxmlformats-officedocument.presentationml.presentation",
-                type="primary",
-                key=f"aur_pptx_download_{conversation_id}",
-            )
+        st.subheader("🎬 Your video")
         if video_state.get("canva_url"):
-            st.link_button("Open editable Canva presentation", video_state["canva_url"])
-        st.caption(f"Presentation created with: {video_state.get('presentation_engine', 'Aurelora backup')}")
+            st.link_button("Open Canva design", video_state["canva_url"])
+        st.caption(f"Slide design: {video_state.get('presentation_engine', 'Aurelora visual fallback')}")
         st.caption(f"Video visuals: {video_state.get('video_render_source', 'Aurelora slide renderer')}")
         if video_state.get("presentation_warning"):
             st.warning(video_state["presentation_warning"])
@@ -972,8 +752,6 @@ def render_video_maker(call_gemini, parse_json_response, generate_presentation_i
                     + " — "
                     + str(library_error.get("error", "Unable to retrieve source"))
                 )
-        if video_state.get("presentation_engine") == "Canva" and not pptx_bytes:
-            st.info("Canva created the presentation video, but its PowerPoint file export was unavailable in this run. Open the editable Canva design using the link above.")
         if video_state.get("sources"):
             with st.expander(
                 f"GitHub learning slides used ({len(video_state.get('reference_slides', []))} extracted slide units)",
@@ -997,7 +775,7 @@ def render_video_maker(call_gemini, parse_json_response, generate_presentation_i
         st.subheader("🎬 Your narrated video" if video_state.get("audio_available", True) else "🎬 Your video")
         st.video(video_bytes, format="video/mp4")
         st.download_button(
-            "⬇️ Download video with audio (MP4)" if video_state.get("audio_available", True) else "⬇️ Download video (MP4 — no narration)",
+            "⬇️ Download narrated video (MP4)" if video_state.get("audio_available", True) else "⬇️ Download video (MP4 — narration unavailable)",
             data=video_bytes,
             file_name=video_state.get("filename", "aurelora_video") + ".mp4",
             mime="video/mp4",
