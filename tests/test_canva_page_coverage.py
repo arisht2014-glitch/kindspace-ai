@@ -52,6 +52,19 @@ class CanvaPageCoverageTests(unittest.TestCase):
             ),
         )
 
+    def test_redirect_uri_ignores_stale_secret_override(self):
+        canva.st.secrets = {
+            "CANVA_REDIRECT_URI": "https://old-deployment.example/"
+        }
+        self.assertEqual(
+            canva._setting_with_source("CANVA_REDIRECT_URI"),
+            (
+                "https://numberguessinggame-k54yvrmdximyeymanxav2o.streamlit.app/",
+                "built-in app URL",
+            ),
+        )
+        canva.st.secrets = {}
+
     def test_only_client_credentials_are_required(self):
         self.assertEqual(
             canva._CANVA_SETTING_NAMES,
