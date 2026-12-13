@@ -15,14 +15,14 @@ from PIL import Image, ImageDraw, ImageFont, ImageOps
 from modules.history import add_message, get_active_conversation
 from modules.slide_library import get_relevant_learning_sources
 from modules.canva_integration import (
-    CanvaError, create_presentation, get_missing_settings,
-    get_setting_diagnostics, handle_oauth_callback,
+    CanvaError, canva_is_connected, canva_vault_status, create_presentation,
+    get_missing_settings, get_setting_diagnostics, handle_oauth_callback,
     is_configured as canva_is_configured, start_oauth,
 )
 
 ALLOWED_DURATIONS = tuple(range(30, 61))
 WIDTH, HEIGHT = 1280, 720
-VIDEO_ENGINE_VERSION = "2026.12.13-canva-video-v12"
+VIDEO_ENGINE_VERSION = "2026.12.13-canva-video-v13"
 
 
 def _font(size, bold=False):
@@ -521,16 +521,29 @@ def render_video_maker(call_gemini, parse_json_response, generate_presentation_i
     if previous_version != VIDEO_ENGINE_VERSION and had_old_video:
         st.info("Aurelora's video creator has been updated. Create a new video to use the latest Canva and narration workflow.")
 
-    # Canva is the primary presentation engine; Aurelora's built-in renderer is the
-    # automatic backup when Canva is not connected or a Canva operation fails.
+    # Complete the one-time Canva callback and store rotating tokens in the
+    # encrypted server-side vault. After this, the connection is automatic.
     try:
         connected_now = handle_oauth_callback()
         if connected_now:
-            st.success("Canva connected successfully. New presentations will use Canva by default.")
+            st.success("Canva connected and saved securely. Future videos will connect automatically.")
     except CanvaError as exc:
         st.warning(str(exc))
 
-    if canva_is_configured() and not st.session_state.get("canva_access_token"):
+    vault_ready, vault_message = canva_vault_status()
+    if not vault_ready:
+        st.warning(vault_message)
+        st.caption(
+            "Run supabase/migrations/20261213_canva_oauth_vault.sql in your Supabase SQL Editor, "
+            "then add the three server-side vault settings to Streamlit Secrets."
+        )
+        st.code(
+            'SUPABASE_URL = "https://your-project.supabase.co"\\n'
+            'SUPABASE_SECRET_KEY = "your-server-only-supabase-secret-key"\\n'
+            'CANVA_TOKEN_ENCRYPTION_KEY = "your-generated-fernet-key"',
+            language="toml",
+        )
+    elif canva_is_configured() and not canva_is_connected():
         try:
             st.link_button("Connect Canva", start_oauth(), type="primary")
             st.caption("Connect Canva to design your video slides with Canva AI. Aurelora will add voice narration and export one MP4 video.")
@@ -566,8 +579,8 @@ def render_video_maker(call_gemini, parse_json_response, generate_presentation_i
             'CANVA_CLIENT_SECRET = "your-matching-canva-client-secret"',
             language="toml",
         )
-    elif st.session_state.get("canva_access_token"):
-        st.caption("✨ Canva is connected — it is the default presentation engine.")
+    elif canva_is_connected():
+        st.caption("✨ Canva is connected securely. Aurelora will reconnect and refresh authorization automatically in the background.")
 
     # Reuse the exact same active conversation used by Aurelora's other tools.
     for message in conversation["messages"]:
