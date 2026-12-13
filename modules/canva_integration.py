@@ -65,7 +65,10 @@ def _is_placeholder(value):
 
 
 def _setting_with_source(name):
-    """Read a setting from Streamlit Secrets or environment; do not expose values."""
+    """Read settings safely; the deployed app redirect URI is always canonical."""
+    if name == "CANVA_REDIRECT_URI":
+        return DEFAULT_REDIRECT_URI, "built-in app URL"
+
     try:
         value = _find_nested_secret(st.secrets, name)
         if value not in (None, ""):
