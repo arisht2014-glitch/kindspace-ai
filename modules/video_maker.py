@@ -49,137 +49,170 @@ def _wrap(draw, text, font, max_width):
 
 
 def _make_slide(title, caption, position, total, video_title="Aurelora AI", visual=None):
-    """Render a polished 16:9 presentation slide with a topic-inspired vector visual."""
-    image = Image.new("RGB", (WIDTH, HEIGHT), "#081426")
+    """Render a premium editorial 16:9 slide for Aurelora's narrated videos."""
+    image = Image.new("RGB", (WIDTH, HEIGHT), "#07111f")
     draw = ImageDraw.Draw(image, "RGBA")
 
-    # Deep navy gradient with soft ambient colour fields.
+    # Rich midnight gradient and restrained ambient lighting.
     for y in range(HEIGHT):
         t = y / HEIGHT
         draw.line((0, y, WIDTH, y),
-                  fill=(int(7 + 7*t), int(17 + 15*t), int(37 + 24*t), 255))
-    draw.ellipse((820, -310, 1450, 320), fill=(103, 75, 210, 48))
-    draw.ellipse((850, 470, 1430, 1050), fill=(16, 190, 166, 30))
-    draw.rectangle((0, 0, 14, HEIGHT), fill=(79, 224, 190, 255))
+                  fill=(int(6 + 8*t), int(15 + 12*t), int(31 + 25*t), 255))
+    draw.ellipse((830, -350, 1450, 270), fill=(101, 75, 210, 42))
+    draw.ellipse((900, 470, 1450, 1030), fill=(17, 190, 165, 25))
+    draw.rectangle((0, 0, 8, HEIGHT), fill=(93, 229, 196, 255))
 
-    # Top brand bar.
-    draw.rounded_rectangle((62, 42, 1218, 112), radius=20,
+    # Fine framing and premium brand masthead.
+    draw.rounded_rectangle((46, 34, 1234, 686), radius=30,
+                           outline=(196, 220, 247, 30), width=2)
+    draw.ellipse((76, 58, 111, 93), fill=(91, 231, 194, 255))
+    draw.ellipse((86, 68, 101, 83), fill=(8, 30, 47, 255))
+    draw.text((126, 58), "AURELORA", font=_font(23, True),
+              fill=(247, 250, 255, 255))
+    draw.text((127, 87), "LEARNING STUDIO", font=_font(11, True),
+              fill=(129, 157, 190, 255))
+    deck_label = str(video_title).strip().upper()[:38]
+    draw.text((460, 70), deck_label, font=_font(14, True),
+              fill=(160, 181, 208, 255))
+    draw.rounded_rectangle((1090, 55, 1195, 99), radius=16,
                            fill=(255, 255, 255, 13),
-                           outline=(210, 231, 255, 35), width=1)
-    draw.ellipse((86, 62, 116, 92), fill=(91, 231, 194, 255))
-    draw.text((132, 60), "AURELORA", font=_font(24, True), fill=(245, 250, 255, 255))
-    draw.text((284, 65), "AI PRESENTATION", font=_font(16, True), fill=(155, 178, 211, 255))
-    draw.text((1080, 65), f"{position:02d}  /  {total:02d}",
-              font=_font(19, True), fill=(208, 224, 247, 255))
+                           outline=(205, 224, 248, 38), width=1)
+    counter = f"{position:02d} / {total:02d}"
+    bbox = draw.textbbox((0, 0), counter, font=_font(15, True))
+    draw.text((1142 - (bbox[2]-bbox[0])/2, 69), counter,
+              font=_font(15, True), fill=(222, 235, 250, 255))
 
-    # Main content card and visual panel.
-    draw.rounded_rectangle((62, 142, 1218, 632), radius=30,
-                           fill=(14, 29, 56, 220),
-                           outline=(195, 220, 255, 35), width=2)
-    draw.rounded_rectangle((92, 181, 655, 590), radius=24,
-                           fill=(255, 255, 255, 8),
-                           outline=(205, 225, 255, 24), width=1)
+    # Content and artwork surfaces.
+    draw.rounded_rectangle((72, 132, 1208, 624), radius=27,
+                           fill=(14, 29, 51, 238),
+                           outline=(190, 218, 248, 35), width=1)
+    draw.rounded_rectangle((96, 157, 655, 598), radius=22,
+                           fill=(255, 255, 255, 7),
+                           outline=(190, 218, 248, 24), width=1)
+    draw.rounded_rectangle((686, 157, 1184, 598), radius=22,
+                           fill=(22, 42, 69, 255),
+                           outline=(148, 187, 226, 42), width=1)
 
-    # Section marker and headline.
-    draw.rounded_rectangle((124, 211, 300, 250), radius=18,
-                           fill=(44, 194, 164, 35),
-                           outline=(91, 231, 194, 100), width=1)
-    draw.text((145, 220), f"KEY IDEA  {position:02d}",
-              font=_font(15, True), fill=(119, 245, 213, 255))
+    # Elegant section marker.
+    draw.rounded_rectangle((124, 190, 310, 228), radius=18,
+                           fill=(43, 190, 160, 28),
+                           outline=(91, 231, 194, 105), width=1)
+    draw.ellipse((140, 203, 151, 214), fill=(104, 239, 205, 255))
+    draw.text((164, 199), f"INSIGHT  {position:02d}",
+              font=_font(14, True), fill=(133, 244, 216, 255))
 
-    heading_font = _font(43, True)
-    heading_lines = _wrap(draw, title, heading_font, 475)[:3]
-    y = 284
+    # Responsive headline: long headings shrink gracefully rather than collide.
+    heading_font_size = 46
+    heading_font = _font(heading_font_size, True)
+    heading_lines = _wrap(draw, title, heading_font, 480)
+    while len(heading_lines) > 3 and heading_font_size > 34:
+        heading_font_size -= 2
+        heading_font = _font(heading_font_size, True)
+        heading_lines = _wrap(draw, title, heading_font, 480)
+    heading_lines = heading_lines[:3]
+    y = 264
+    line_gap = heading_font_size + 13
     for line in heading_lines:
-        draw.text((124, y), line, font=heading_font, fill=(250, 252, 255, 255))
-        y += 57
+        draw.text((124, y), line, font=heading_font,
+                  fill=(250, 252, 255, 255), stroke_width=0)
+        y += line_gap
 
-    caption_font = _font(25)
-    caption_lines = _wrap(draw, caption, caption_font, 475)[:5]
-    y = min(max(y + 16, 440), 465)
+    # Short accent rule separates title and supporting message.
+    rule_y = min(y + 10, 440)
+    draw.rounded_rectangle((124, rule_y, 202, rule_y + 5), radius=3,
+                           fill=(94, 231, 196, 255))
+    caption_font = _font(23)
+    caption_lines = _wrap(draw, caption, caption_font, 480)[:4]
+    caption_y = rule_y + 25
     for line in caption_lines:
-        draw.text((126, y), line, font=caption_font, fill=(194, 211, 235, 255))
-        y += 36
+        draw.text((124, caption_y), line, font=caption_font,
+                  fill=(190, 208, 231, 255))
+        caption_y += 34
 
-    # Right-side visual: a topic-sensitive vector illustration, not a stock image.
-    cx, cy = 920, 382
-    draw.rounded_rectangle((704, 181, 1178, 590), radius=26,
-                           fill=(25, 47, 83, 190),
-                           outline=(160, 199, 244, 48), width=2)
-    draw.ellipse((790, 245, 1050, 505), fill=(80, 207, 184, 24),
-                 outline=(102, 235, 207, 95), width=3)
-
+    # Artwork is framed with a subtle glow; vector artwork remains the fallback.
+    cx, cy = 935, 377
+    draw.ellipse((790, 220, 1080, 520), fill=(73, 203, 180, 18),
+                 outline=(98, 224, 204, 45), width=2)
     if visual is not None:
         try:
-            visual = ImageOps.fit(visual.convert("RGB"), (474, 409), method=Image.Resampling.LANCZOS)
-            mask = Image.new("L", (474, 409), 0)
-            ImageDraw.Draw(mask).rounded_rectangle((0, 0, 473, 408), radius=26, fill=255)
-            image.paste(visual, (704, 181), mask)
-            overlay = Image.new("RGBA", (474, 66), (5, 16, 34, 150))
-            image.paste(overlay, (704, 524), overlay)
+            visual = ImageOps.fit(visual.convert("RGB"), (498, 441),
+                                  method=Image.Resampling.LANCZOS)
+            mask = Image.new("L", (498, 441), 0)
+            ImageDraw.Draw(mask).rounded_rectangle(
+                (0, 0, 497, 440), radius=22, fill=255
+            )
+            image.paste(visual, (686, 157), mask)
+            # Bottom gradient-like caption strip over generated artwork.
+            overlay = Image.new("RGBA", (498, 58), (5, 15, 29, 170))
+            image.paste(overlay, (686, 540), overlay)
             draw = ImageDraw.Draw(image, "RGBA")
-            draw.text((730, 545), "VISUAL STORY", font=_font(14, True), fill=(240, 249, 255, 240))
+            draw.text((713, 559), "AURELORA  •  VISUAL EXPLAINER",
+                      font=_font(12, True), fill=(242, 248, 255, 245))
         except Exception:
             visual = None
 
     key = (title + " " + caption).lower()
     if visual is None and any(word in key for word in ("safe", "protect", "shield", "cyber", "privacy", "secure")):
-        # Shield with a check mark.
-        pts = [(cx, 270), (1000, 300), (990, 405), (cx, 470), (850, 405), (840, 300)]
-        draw.polygon(pts, fill=(72, 206, 178, 235))
-        draw.line((875, 372, 910, 407, 970, 335), fill=(8, 42, 58, 255), width=15)
+        pts = [(cx, 258), (1010, 294), (995, 405), (cx, 486), (875, 405), (860, 294)]
+        draw.polygon(pts, fill=(72, 206, 178, 238))
+        draw.line((892, 374, 925, 408, 982, 337),
+                  fill=(8, 42, 58, 255), width=16)
     elif visual is None and any(word in key for word in ("talk", "communicat", "kind", "bully", "chat", "speak")):
-        # Conversation cards.
-        draw.rounded_rectangle((790, 285, 1005, 390), radius=25,
+        draw.rounded_rectangle((790, 270, 1040, 390), radius=27,
                                fill=(93, 222, 194, 245))
-        draw.polygon([(835, 382), (820, 416), (875, 390)], fill=(93, 222, 194, 245))
-        for yy in (315, 340, 365):
-            draw.rounded_rectangle((830, yy, 955, yy + 7), radius=4, fill=(13, 57, 70, 210))
-        draw.rounded_rectangle((880, 400, 1050, 472), radius=20,
-                               fill=(147, 128, 239, 235))
-        draw.polygon([(1015, 465), (1042, 491), (1044, 458)], fill=(147, 128, 239, 235))
+        draw.polygon([(840, 382), (820, 420), (885, 390)],
+                     fill=(93, 222, 194, 245))
+        for yy in (305, 333, 361):
+            draw.rounded_rectangle((830, yy, 985, yy + 7), radius=4,
+                                   fill=(13, 57, 70, 210))
+        draw.rounded_rectangle((875, 410, 1080, 490), radius=22,
+                               fill=(147, 128, 239, 240))
+        draw.polygon([(1040, 482), (1072, 510), (1074, 475)],
+                     fill=(147, 128, 239, 240))
     elif visual is None and any(word in key for word in ("learn", "idea", "think", "understand", "brain", "knowledge")):
-        # Lightbulb.
-        draw.ellipse((850, 265, 1000, 415), fill=(255, 206, 102, 245))
-        draw.rounded_rectangle((890, 395, 960, 445), radius=12, fill=(255, 206, 102, 255))
-        draw.rounded_rectangle((898, 450, 952, 465), radius=7, fill=(232, 241, 255, 230))
-        for x1, y1, x2, y2 in [(925, 225, 925, 250), (820, 285, 845, 300),
-                               (1005, 285, 1030, 300), (845, 225, 865, 245),
-                               (985, 225, 1005, 245)]:
+        draw.ellipse((855, 260, 1015, 420), fill=(255, 206, 102, 245))
+        draw.rounded_rectangle((900, 404, 970, 457), radius=12,
+                               fill=(255, 206, 102, 255))
+        draw.rounded_rectangle((907, 462, 963, 477), radius=7,
+                               fill=(232, 241, 255, 230))
+        for x1, y1, x2, y2 in ((935, 220, 935, 246), (820, 280, 845, 295),
+                               (1025, 280, 1050, 295), (850, 220, 870, 242),
+                               (1000, 220, 1020, 242)):
             draw.line((x1, y1, x2, y2), fill=(255, 215, 130, 230), width=7)
     elif visual is None and any(word in key for word in ("heart", "emotion", "feel", "wellbeing", "kindness")):
-        # Heart motif.
-        draw.ellipse((840, 290, 940, 395), fill=(245, 111, 145, 245))
-        draw.ellipse((910, 290, 1010, 395), fill=(245, 111, 145, 245))
-        draw.polygon([(842, 350), (1008, 350), (925, 475)], fill=(245, 111, 145, 245))
-        draw.ellipse((875, 325, 900, 350), fill=(255, 220, 230, 150))
+        draw.ellipse((850, 292, 950, 392), fill=(245, 111, 145, 245))
+        draw.ellipse((920, 292, 1020, 392), fill=(245, 111, 145, 245))
+        draw.polygon([(852, 350), (1018, 350), (935, 482)],
+                     fill=(245, 111, 145, 245))
+        draw.ellipse((883, 322, 907, 346), fill=(255, 220, 230, 150))
     elif visual is None:
-        # Layered presentation tiles for general topics.
-        draw.rounded_rectangle((810, 275, 1015, 445), radius=22,
+        draw.rounded_rectangle((805, 275, 1030, 455), radius=22,
                                fill=(91, 222, 190, 240))
-        draw.rounded_rectangle((835, 250, 1040, 420), radius=22,
+        draw.rounded_rectangle((835, 248, 1060, 428), radius=22,
                                fill=(132, 119, 232, 245),
                                outline=(223, 224, 255, 110), width=2)
-        draw.rounded_rectangle((860, 225, 1065, 395), radius=22,
+        draw.rounded_rectangle((865, 220, 1090, 400), radius=22,
                                fill=(242, 247, 255, 245))
-        draw.rounded_rectangle((890, 265, 1035, 279), radius=6,
+        draw.rounded_rectangle((895, 263, 1060, 278), radius=6,
                                fill=(35, 67, 104, 255))
-        draw.rounded_rectangle((890, 300, 1015, 309), radius=5,
+        draw.rounded_rectangle((895, 302, 1038, 311), radius=5,
                                fill=(126, 150, 181, 220))
-        draw.rounded_rectangle((890, 325, 1028, 334), radius=5,
+        draw.rounded_rectangle((895, 329, 1050, 338), radius=5,
                                fill=(126, 150, 181, 220))
-        draw.rounded_rectangle((890, 355, 965, 370), radius=7,
+        draw.rounded_rectangle((895, 360, 985, 375), radius=7,
                                fill=(55, 190, 159, 255))
 
-    # Bottom footer and progress.
-    draw.text((92, 655), "LEARN  •  REFLECT  •  GROW",
-              font=_font(15, True), fill=(145, 177, 208, 255))
-    draw.rounded_rectangle((930, 661, 1185, 670), radius=5,
-                           fill=(255, 255, 255, 35))
-    draw.rounded_rectangle((930, 661, 930 + int(255 * position / total), 670),
-                           radius=5, fill=(91, 231, 194, 255))
+    # Footer with a restrained progress indicator.
+    draw.text((78, 645), "LEARN  /  REFLECT  /  GROW",
+              font=_font(13, True), fill=(132, 160, 190, 255))
+    draw.text((1002, 645), "AURELORA AI",
+              font=_font(12, True), fill=(132, 160, 190, 255))
+    draw.rounded_rectangle((78, 670, 1202, 676), radius=3,
+                           fill=(255, 255, 255, 25))
+    progress_width = int(1124 * position / max(total, 1))
+    draw.rounded_rectangle((78, 670, 78 + progress_width, 676), radius=3,
+                           fill=(91, 231, 194, 255))
     return image
-
 
 def _validate_plan(raw_data, duration):
     if not isinstance(raw_data, dict):
