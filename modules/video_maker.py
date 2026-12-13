@@ -328,14 +328,20 @@ def render_video_maker(call_gemini, parse_json_response, generate_presentation_i
     st.write("Turn any topic into a presentation-style video with AI voice narration.")
     st.info("Aurelora automatically writes the slides, creates the voice-over and renders your MP4. No approval step is required.")
 
-    with st.form("aurelora_video_topic_form"):
-        topic = st.text_input("Enter your video topic", max_chars=180,
-                              placeholder="Example: How to stop cyberbullying")
-        duration = st.select_slider("Choose video length", options=list(ALLOWED_DURATIONS),
-                                     value=45, format_func=lambda x: f"{x} seconds")
-        make_video = st.form_submit_button("✨ Create my video", type="primary")
+    st.markdown("### What would you like your video to be about?")
+    duration = st.select_slider(
+        "Video length",
+        options=list(ALLOWED_DURATIONS),
+        value=45,
+        format_func=lambda x: f"{x} sec",
+    )
+    st.caption("Type a topic or describe the presentation you want, then press Enter.")
+    topic = st.chat_input(
+        "E.g. Create a video about stopping cyberbullying...",
+        max_chars=180,
+    )
 
-    if make_video:
+    if topic:
         if not topic.strip():
             st.warning("Please enter a topic first.")
         else:
