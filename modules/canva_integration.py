@@ -22,6 +22,17 @@ from urllib.parse import urlencode
 import requests
 import streamlit as st
 
+from modules.canva_token_vault import (
+    CanvaVaultError,
+    check_ready as check_canva_vault_ready,
+    claim_refresh_lock,
+    is_configured as canva_vault_is_configured,
+    load_tokens as load_persisted_canva_tokens,
+    missing_settings as missing_canva_vault_settings,
+    release_refresh_lock,
+    save_tokens as save_persisted_canva_tokens,
+)
+
 API = "https://api.canva.com/rest/v1"
 AUTH_URL = "https://www.canva.com/api/oauth/authorize"
 TOKEN_URL = f"{API}/oauth/token"
@@ -194,27 +205,82 @@ def start_oauth():
     return AUTH_URL + "?" + urlencode(params)
 
 
-def _token_request(data):
+def _token_request(data, previous_bundle=None):
+    """Exchange an OAuth code or rotating refresh token and persist it securely."""
     client_id, client_secret, _ = _credentials()
-    response = requests.post(
-        TOKEN_URL,
-        data=data,
-        headers={"Authorization": _basic_auth(client_id, client_secret)},
-        timeout=30,
-    )
+    if not canva_vault_is_configured():
+        raise CanvaError(
+            "Persistent Canva storage is not configured. Set up the Supabase token vault before connecting Canva."
+        )
+
+    if data.get("grant_type") == "refresh_token" and previous_bundle is None:
+        previous_bundle = load_persisted_canva_tokens() or {}
+
+    try:
+        response = requests.post(
+            TOKEN_URL,
+            data=data,
+            headers={"Authorization": _basic_auth(client_id, client_secret)},
+            timeout=30,
+        )
+    except requests.RequestException as exc:
+        raise CanvaError("Could not reach Canva's OAuth token service. Please retry.") from exc
+
     if not response.ok:
         try:
             detail = response.json().get("message") or response.text
         except Exception:
             detail = response.text
-        raise CanvaError(f"Canva sign-in failed: {detail[:400]}")
+        raise CanvaError(f"Canva sign-in failed: {str(detail)[:400]}")
+
     token = response.json()
-    st.session_state["canva_access_token"] = token["access_token"]
-    # Canva may omit refresh_token when rotating an existing refresh token.
-    if token.get("refresh_token"):
-        st.session_state["canva_refresh_token"] = token["refresh_token"]
-    st.session_state["canva_token_expires_at"] = time.time() + int(token.get("expires_in", 14400))
-    return token
+    access = token.get("access_token")
+    refresh = token.get("refresh_token") or (previous_bundle or {}).get("refresh_token")
+    if not access or not refresh:
+        raise CanvaError("Canva did not return both access and refresh tokens; persistent connection was not saved.")
+
+    expires_at = time.time() + int(token.get("expires_in", 14400))
+    bundle = {
+        "access_token": access,
+        "refresh_token": refresh,
+        "expires_at": expires_at,
+        "token_type": token.get("token_type", "Bearer"),
+        "scope": token.get("scope", ""),
+    }
+    try:
+        save_persisted_canva_tokens(bundle)
+    except CanvaVaultError as exc:
+        raise CanvaError("Canva authorized successfully, but Aurelora could not save the secure token: " + str(exc)) from exc
+
+    # Keep a session copy for the active request; the encrypted database is the source of truth.
+    st.session_state["canva_access_token"] = access
+    st.session_state["canva_refresh_token"] = refresh
+    st.session_state["canva_token_expires_at"] = expires_at
+    return {**token, "expires_at": expires_at, "refresh_token": refresh}
+
+
+def canva_vault_status():
+    """Return a safe connection-store readiness result for the Video Creator UI."""
+    if not canva_vault_is_configured():
+        missing = missing_canva_vault_settings()
+        return False, "Persistent Canva connection needs these Streamlit Secrets: " + ", ".join(missing)
+    return check_canva_vault_ready()
+
+
+def canva_is_connected():
+    """Check the durable token store, not only the current Streamlit session."""
+    if not canva_vault_is_configured():
+        return False
+    try:
+        bundle = load_persisted_canva_tokens()
+    except CanvaVaultError:
+        return False
+    if not bundle or not bundle.get("refresh_token"):
+        return False
+    st.session_state["canva_access_token"] = bundle.get("access_token")
+    st.session_state["canva_refresh_token"] = bundle.get("refresh_token")
+    st.session_state["canva_token_expires_at"] = bundle.get("expires_at", 0)
+    return True
 
 
 def handle_oauth_callback():
@@ -240,15 +306,52 @@ def handle_oauth_callback():
 
 
 def access_token():
-    token = st.session_state.get("canva_access_token")
-    expires = st.session_state.get("canva_token_expires_at", 0)
+    """Return a valid Canva token, rotating and persisting refresh tokens safely."""
+    if not canva_vault_is_configured():
+        raise CanvaError("Persistent Canva token storage is not configured.")
+
+    bundle = load_persisted_canva_tokens()
+    if not bundle:
+        # A just-authorized session may still contain its token before the DB write settles.
+        raise CanvaError("Aurelora has not been connected to Canva yet. Complete the one-time authorization.")
+
+    token = bundle.get("access_token")
+    expires = float(bundle.get("expires_at") or 0)
     if token and time.time() < expires - 90:
+        st.session_state["canva_access_token"] = token
+        st.session_state["canva_refresh_token"] = bundle.get("refresh_token")
+        st.session_state["canva_token_expires_at"] = expires
         return token
-    refresh = st.session_state.get("canva_refresh_token")
+
+    refresh = bundle.get("refresh_token")
     if not refresh:
-        raise CanvaError("Your Canva connection has expired. Please reconnect Canva.")
-    token_data = _token_request({"grant_type": "refresh_token", "refresh_token": refresh})
-    return token_data["access_token"]
+        raise CanvaError("The saved Canva authorization has no refresh token. Reconnect Canva once.")
+
+    if not claim_refresh_lock(seconds=60):
+        # Another Streamlit session is already rotating the one-time refresh token.
+        deadline = time.time() + 18
+        while time.time() < deadline:
+            time.sleep(0.5)
+            latest = load_persisted_canva_tokens()
+            if latest and latest.get("access_token") and float(latest.get("expires_at") or 0) > time.time() + 90:
+                st.session_state["canva_access_token"] = latest["access_token"]
+                st.session_state["canva_refresh_token"] = latest.get("refresh_token")
+                st.session_state["canva_token_expires_at"] = latest["expires_at"]
+                return latest["access_token"]
+        raise CanvaError("Another Aurelora session is refreshing Canva authorization. Please retry in a few seconds.")
+
+    try:
+        token_data = _token_request(
+            {"grant_type": "refresh_token", "refresh_token": refresh},
+            previous_bundle=bundle,
+        )
+        return token_data["access_token"]
+    finally:
+        try:
+            release_refresh_lock()
+        except CanvaVaultError:
+            # The DB lease expires automatically; do not mask a successful token rotation.
+            pass
 
 
 def _request(method, path, **kwargs):
