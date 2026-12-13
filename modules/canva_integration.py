@@ -218,6 +218,30 @@ def create_presentation(topic, plan):
     ]
     source_credit = " | ".join(source_attributions)[:420]
     source_guidance = str(plan.get("learning_context") or "")[:3500]
+
+    # Add a short, visibly credited appendix of actual extracted GitHub slide units.
+    # These are real presentation pages, not just hidden prompt context.
+    for reference in [item for item in plan.get("reference_slides", []) if item.get("title")][:3]:
+        reference_points = [
+            str(point).strip() for point in reference.get("points", [])
+            if str(point).strip()
+        ][:4]
+        if not reference_points:
+            continue
+        credit = (
+            str(reference.get("source_title", "Open learning resource"))
+            + " | " + str(reference.get("license", ""))
+            + " | " + str(reference.get("attribution", ""))
+        )
+        sections.append({
+            "title": str(reference.get("title", "Learning reference"))[:255],
+            "description": (
+                "Credited learning-reference appendix page based on an extracted public GitHub teaching slide. "
+                "Present the learning points clearly and preserve the source attribution. "
+                + credit[:700]
+            ),
+            "points": reference_points,
+        })
     brief = (
         f"Create a polished, visually rich educational presentation for Aurelora AI "
         f"about: {topic}. Use a cohesive premium visual system, strong typography, "
