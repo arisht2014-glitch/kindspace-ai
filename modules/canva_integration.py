@@ -203,7 +203,7 @@ def get_design_export_formats(design_id):
 
 
 def create_presentation(topic, plan):
-    """Generate a Canva presentation and return PPTX, source URL, page images and native MP4."""
+    """Generate a Canva presentation and return its design URL, page images and native MP4."""
     sections = []
     for scene in plan["scenes"]:
         sections.append({
@@ -265,7 +265,7 @@ def create_presentation(topic, plan):
     if "design_generation" not in capabilities:
         raise CanvaError(
             "This Canva account or integration does not have the design_generation capability. "
-            "Enable it for the Canva integration, or Aurelora will use its built-in PowerPoint backup."
+            "Enable it for the Canva integration, or Aurelora will use its built-in visual fallback."
         )
 
     created = _request("POST", "/generations", json=payload)
@@ -283,7 +283,6 @@ def create_presentation(topic, plan):
                 raise CanvaError("Canva generated a deck but did not return its design ID.")
 
             design_url = design.get("url") or design.get("urls", {}).get("view_url")
-            pptx_bytes = None
             slide_images = []
             video_bytes = None
             export_errors = []
@@ -292,15 +291,6 @@ def create_presentation(topic, plan):
             except Exception as exc:
                 formats = {}
                 export_errors.append(f"Canva export-format check: {str(exc)[:180]}")
-
-            # Export PPTX when Canva reports that this design supports it.
-            if "pptx" in formats or not formats:
-                try:
-                    pptx_bytes = _export_pptx(design_id)
-                except Exception as exc:
-                    export_errors.append(f"PowerPoint export: {str(exc)[:180]}")
-            else:
-                export_errors.append("Canva reports that this design does not support PPTX export.")
 
             # For multi-page presentations, Canva may support MP4 only on some
             # pages. Do not mistake a partial export for the full presentation.
@@ -338,7 +328,7 @@ def create_presentation(topic, plan):
                     + details
                 )
 
-            return pptx_bytes, design_url, slide_images, video_bytes
+            return design_url, slide_images, video_bytes
         if status == "failed":
             error = job.get("error") or {}
             raise CanvaError(error.get("message") or "Canva could not generate this presentation.")
@@ -452,38 +442,6 @@ def _natural_file_key(name):
     """Sort 1.png, 2.png, 10.png in slide order rather than alphabetically."""
     return [int(part) if part.isdigit() else part.lower()
             for part in re.split(r"(\d+)", str(name))]
-
-def _export_pptx(design_id):
-    created = _request("POST", "/exports", json={
-        "design_id": design_id,
-        "format": {"type": "pptx"},
-    })
-    job = created.get("job", created)
-    export_id = job.get("id")
-    if not export_id:
-        raise CanvaError("Canva did not return a PowerPoint export job.")
-    deadline = time.time() + 120
-    while time.time() < deadline:
-        result = _request("GET", f"/exports/{export_id}")
-        job = result.get("job", result)
-        status = job.get("status")
-        if status == "success":
-            urls = (job.get("urls") or job.get("result", {}).get("urls") or [])
-            if isinstance(urls, str):
-                urls = [urls]
-            if not urls:
-                raise CanvaError("Canva finished the export but returned no download link.")
-            download = requests.get(urls[0], timeout=60)
-            download.raise_for_status()
-            if not download.content.startswith(b"PK"):
-                raise CanvaError("Canva's PowerPoint export was not a valid PPTX file.")
-            return download.content
-        if status == "failed":
-            raise CanvaError("Canva could not export the presentation to PowerPoint.")
-        time.sleep(2)
-    raise CanvaError("Canva's PowerPoint export is taking too long. Please try again.")
-
-
 
 def _export_png_slides(design_id):
     """Export every Canva presentation page as an ordered list of PNG/JPEG bytes."""
