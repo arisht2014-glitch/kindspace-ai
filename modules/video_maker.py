@@ -409,12 +409,20 @@ def _validate_plan(raw_data, duration):
         ][:limit]
 
     clean = []
-    for item in scenes[:expected]:
+    scene_limit = min(expected, len(scenes))
+    total_narration_words = _narration_word_budget(duration, scene_limit)
+    narration_budgets = _distribute_word_budget(
+        total_narration_words, scene_limit
+    )
+    for scene_index, item in enumerate(scenes[:expected]):
         if not isinstance(item, dict):
             continue
         heading = str(item.get("heading", "")).strip()[:90]
         caption = str(item.get("caption", "")).strip()[:170]
-        narration = str(item.get("narration", "")).strip()[:480]
+        narration = _limit_narration_words(
+            str(item.get("narration", "")).strip()[:480],
+            narration_budgets[scene_index],
+        )
         key_points = clean_list(item.get("key_points"), 3, 92)
         example = str(item.get("example", "")).strip()[:130]
         interaction = str(item.get("interaction", "")).strip()[:120]
@@ -453,6 +461,17 @@ def _narration_word_budget(duration, scene_count, words_per_second=1.8):
     runtime = _target_video_duration(duration)
     scene_count = max(1, int(scene_count))
     return max(scene_count, int(runtime * words_per_second))
+
+
+def _distribute_word_budget(total_words, scene_count):
+    """Allocate an exact narration word budget across the requested slides."""
+    total_words = max(1, int(total_words))
+    scene_count = max(1, int(scene_count))
+    return [
+        max(1, round((index + 1) * total_words / scene_count)
+            - round(index * total_words / scene_count))
+        for index in range(scene_count)
+    ]
 
 
 def _limit_narration_words(text, max_words):
