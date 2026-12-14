@@ -653,7 +653,7 @@ st.session_state.setdefault("ks_pending_prompt", None)
 
 # Apply landing-card navigation before the keyed sidebar radio is instantiated.
 pending_section = st.session_state.pop("ks_pending_section", None)
-if pending_section in {"Home", "Chat", "Digital Citizenship Academy", "SafeSpace Dashboard"}:
+if pending_section in {"Home", "Chat", "Digital Citizenship Quiz", "SafeSpace Dashboard"}:
     st.session_state["ks_active_section"] = pending_section
 
 with st.sidebar:
@@ -670,7 +670,7 @@ with st.sidebar:
     st.markdown("**Explore Aurelora**")
     active_section = st.radio(
         "Choose a workspace",
-        ["Home", "Chat", "Digital Citizenship Academy", "SafeSpace Dashboard", "About Us"],
+        ["Home", "Chat", "Digital Citizenship Quiz", "SafeSpace Dashboard", "About Us"],
         key="ks_active_section",
         label_visibility="collapsed",
     )
@@ -869,7 +869,7 @@ if active_section == "Home":
     )
     st.stop()
 
-if active_section == "Digital Citizenship Academy":
+if active_section == "Digital Citizenship Quiz":
     render_academy(generate_academy_quiz)
     st.stop()
 
@@ -976,9 +976,9 @@ if not conversation["messages"]:
             "mode": "Emotional Awareness AI",
         },
         {
-            "title": "🎓 Digital Citizenship Academy",
+            "title": "🎓 Digital Citizenship Quiz",
             "description": "Learn responsible online behaviour with short lessons and interactive quizzes.",
-            "section": "Digital Citizenship Academy",
+            "section": "Digital Citizenship Quiz",
         },
         {
             "title": "📊 SafeSpace Dashboard",
