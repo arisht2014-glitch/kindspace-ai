@@ -6,12 +6,19 @@ import unittest
 from modules.rewrite import (
     REWRITE_WITH_KINDNESS_INSTRUCTIONS,
     REWRITE_QUALITY_REVIEW_INSTRUCTIONS,
+    REWRITE_MODEL_ID,
+    REWRITE_BACKUP_MODEL_ID,
     build_rewrite_review_input,
     validate_rewrite_payload,
 )
 
 
 class RewriteInstructionTests(unittest.TestCase):
+    def test_hydrogen_is_primary_and_exactly_one_backup_is_configured(self):
+        self.assertEqual(REWRITE_MODEL_ID, "gemini-4-hydrogen")
+        self.assertEqual(REWRITE_BACKUP_MODEL_ID, "gemini-3.5-flash-lite")
+        self.assertNotEqual(REWRITE_MODEL_ID, REWRITE_BACKUP_MODEL_ID)
+
     def test_first_pass_adapts_to_different_message_purposes(self):
         prompt = REWRITE_WITH_KINDNESS_INSTRUCTIONS.lower()
         for phrase in (
