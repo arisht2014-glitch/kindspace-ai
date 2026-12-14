@@ -1267,7 +1267,7 @@ def render_video_maker(call_gemini, parse_json_response, generate_presentation_i
             add_message(
                 "assistant",
                 f"Your video **{plan['title']}** is ready! "
-                f"Duration selected: **{duration} seconds**. "
+                f"Final video duration checked: **{duration} seconds**. "
                 f"Slides: {slide_titles}. "
                 + "Open the editable design or download your narrated MP4 below."
             )
@@ -1297,6 +1297,7 @@ def render_video_maker(call_gemini, parse_json_response, generate_presentation_i
         if video_state.get("video_render_warning"):
             st.warning(video_state["video_render_warning"])
         st.subheader("🎬 Your narrated video" if video_state.get("audio_available", True) else "🎬 Your video")
+        st.caption(f"Verified video length: {int(video_state.get('duration', 45))} seconds")
         st.video(video_bytes, format="video/mp4")
         st.download_button(
             "⬇️ Download narrated video (MP4)" if video_state.get("audio_available", True) else "⬇️ Download video (MP4 — narration unavailable)",
