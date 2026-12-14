@@ -1121,6 +1121,14 @@ def render_video_maker(call_gemini, parse_json_response, generate_presentation_i
         )
         add_message("user", topic.strip())
         scene_count = 4 + (int(duration) - 30) // 15
+        narration_word_budget = _narration_word_budget(int(duration), scene_count)
+        narration_scene_budgets = _distribute_word_budget(
+            narration_word_budget, scene_count
+        )
+        narration_budget_brief = ", ".join(
+            f"slide {index + 1}: no more than {budget} words"
+            for index, budget in enumerate(narration_scene_budgets)
+        )
         prompt = (
             "You are Aurelora AI's student-friendly educational presentation writer and learning-experience designer. "
             f"Topic: {json.dumps(topic.strip(), ensure_ascii=False)}. "
@@ -1138,8 +1146,11 @@ def render_video_maker(call_gemini, parse_json_response, generate_presentation_i
             "accurate and useful, not filler. Write visual_direction as a specific art brief for that slide, "
             "describing people, objects, setting, action, comparison or process to illustrate in one sentence. "
             "Ask for rich, topic-specific images and diagrams, not generic decorative backgrounds. "
-            "Keep narration concise at about 20–25 spoken words per slide so the richer on-screen content "
-            "does not make the selected video duration excessively long. "
+            f"The complete voice-over must fit a hard runtime of exactly {int(duration)} seconds. "
+            f"Use no more than {narration_word_budget} spoken words across all slides, with these per-slide limits: "
+            f"{narration_budget_brief}. "
+            "Use short, natural sentences with clear pauses; do not add greetings, repeated summaries or filler. "
+            "The selected duration is fixed: do not write a longer voice-over expecting the video to extend. "
             "Keep the tone warm, factual, practical and age-appropriate. Finish with one memorable takeaway. "
             "Do not include dangerous instructions, graphic content, shaming, diagnoses, unsupported claims, "
             "invented statistics, or personal data."
