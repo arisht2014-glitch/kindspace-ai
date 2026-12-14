@@ -494,42 +494,48 @@ def import_presentation_pptx(pptx_bytes, title, expected_pages=None):
         result = _request("GET", f"/imports/{job_id}")
         job = result.get("job", result)
 
+def _build_canva_slide_section(scene):
+    """Convert one rich scene into the structured content Canva receives."""
+    slide_points = [
+        str(point).strip()
+        for point in scene.get("key_points", [])
+        if str(point).strip()
+    ][:3]
+    if not slide_points:
+        slide_points = [str(scene.get("caption", "")).strip()[:170]]
+    example = str(scene.get("example", "")).strip()
+    interaction = str(scene.get("interaction", "")).strip()
+    choices = [
+        str(choice).strip()
+        for choice in scene.get("choices", [])
+        if str(choice).strip()
+    ][:3]
+    if example:
+        slide_points.append("Real-life example: " + example[:130])
+    if interaction:
+        interaction_point = "Pause and participate: " + interaction[:120]
+        if choices:
+            interaction_point += " Options: " + " | ".join(
+                f"{chr(65 + index)}. {choice}" for index, choice in enumerate(choices)
+            )
+        slide_points.append(interaction_point[:420])
+    visual_direction = str(scene.get("visual_direction", "")).strip()
+    description = str(scene.get("caption", "")).strip()
+    if visual_direction:
+        description += " Visual direction: " + visual_direction
+    return {
+        "title": str(scene.get("heading", "Key idea"))[:255],
+        "description": description[:2000],
+        "points": slide_points[:5],
+    }
+
+
 def create_presentation(topic, plan):
     """Generate a Canva presentation and return its design URL, page images and native MP4."""
-    sections = []
-    for scene in plan["scenes"]:
-        slide_points = [
-            str(point).strip()
-            for point in scene.get("key_points", [])
-            if str(point).strip()
-        ][:3]
-        if not slide_points:
-            slide_points = [str(scene.get("caption", "")).strip()[:220]]
-        example = str(scene.get("example", "")).strip()
-        interaction = str(scene.get("interaction", "")).strip()
-        choices = [
-            str(choice).strip()
-            for choice in scene.get("choices", [])
-            if str(choice).strip()
-        ][:3]
-        if example:
-            slide_points.append("Real-life example: " + example[:220])
-        if interaction:
-            interaction_point = "Pause and participate: " + interaction[:180]
-            if choices:
-                interaction_point += " Options: " + " | ".join(
-                    f"{chr(65 + index)}. {choice}" for index, choice in enumerate(choices)
-                )
-            slide_points.append(interaction_point[:420])
-        visual_direction = str(scene.get("visual_direction", "")).strip()
-        description = str(scene.get("caption", "")).strip()
-        if visual_direction:
-            description += " Visual direction: " + visual_direction
-        sections.append({
-            "title": scene["heading"][:255],
-            "description": description[:2000],
-            "points": slide_points[:5],
-        })
+    sections = [
+        _build_canva_slide_section(scene)
+        for scene in plan["scenes"]
+    ]
     source_attributions = [
         item.get("attribution", item.get("title", ""))
         for item in plan.get("sources", [])
