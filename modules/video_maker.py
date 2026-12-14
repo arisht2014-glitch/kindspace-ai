@@ -24,7 +24,7 @@ from modules.canva_integration import (
 
 ALLOWED_DURATIONS = tuple(range(30, 61))
 WIDTH, HEIGHT = 1280, 720
-VIDEO_ENGINE_VERSION = "2026.12.14-canva-video-v20"
+VIDEO_ENGINE_VERSION = "2026.12.14-canva-video-v21"
 
 
 def _font(size, bold=False):
@@ -59,6 +59,126 @@ def _wrap(draw, text, font, max_width):
     if current:
         lines.append(current)
     return lines or [""]
+
+
+def _make_fallback_slide_visual(scene, index=1):
+    """Create guaranteed, topic-aware artwork when the image API cannot return a picture."""
+    width, height = 1280, 720
+    image = Image.new("RGB", (width, height), "#0b1830")
+    draw = ImageDraw.Draw(image, "RGBA")
+
+    # Layered aurora-like gradients and soft light fields.
+    for y in range(height):
+        blend = y / max(height - 1, 1)
+        draw.line(
+            (0, y, width, y),
+            fill=(
+                int(8 + 13 * blend),
+                int(20 + 15 * blend),
+                int(43 + 28 * blend),
+                255,
+            ),
+        )
+    draw.ellipse((760, -300, 1450, 390), fill=(111, 91, 231, 48))
+    draw.ellipse((-250, 420, 520, 1050), fill=(39, 205, 177, 42))
+    draw.ellipse((350, 80, 970, 700), outline=(106, 225, 203, 55), width=4)
+    draw.ellipse((405, 135, 915, 645), outline=(153, 132, 243, 45), width=3)
+
+    heading = str(scene.get("heading", "Learning together"))
+    context = " ".join([
+        str(scene.get("caption", "")),
+        str(scene.get("visual_direction", "")),
+        *[str(point) for point in scene.get("key_points", [])[:3]],
+    ])
+    key = (heading + " " + context).lower()
+
+    # Floating cards add depth and give every fallback image more than one focal object.
+    draw.rounded_rectangle((72, 82, 335, 245), radius=28,
+                           fill=(25, 53, 83, 225), outline=(100, 219, 201, 100), width=3)
+    draw.rounded_rectangle((930, 78, 1197, 253), radius=28,
+                           fill=(42, 42, 89, 225), outline=(160, 139, 246, 100), width=3)
+    draw.ellipse((144, 125, 257, 238), fill=(77, 215, 190, 50))
+    draw.ellipse((1000, 121, 1116, 237), fill=(145, 123, 241, 60))
+
+    if any(term in key for term in ("empathy", "kind", "friend", "feel", "emotion", "respect", "community")):
+        # Two friendly characters with a shared heart and speech bubbles.
+        draw.rounded_rectangle((240, 430, 535, 690), radius=115, fill=(48, 177, 169, 255))
+        draw.rounded_rectangle((745, 430, 1040, 690), radius=115, fill=(121, 104, 221, 255))
+        draw.ellipse((300, 235, 490, 425), fill=(244, 190, 145, 255))
+        draw.ellipse((790, 235, 980, 425), fill=(205, 153, 130, 255))
+        draw.ellipse((352, 305, 375, 328), fill=(27, 42, 62, 255))
+        draw.ellipse((418, 305, 441, 328), fill=(27, 42, 62, 255))
+        draw.ellipse((842, 305, 865, 328), fill=(27, 42, 62, 255))
+        draw.ellipse((908, 305, 931, 328), fill=(27, 42, 62, 255))
+        draw.arc((365, 328, 430, 380), 10, 165, fill=(115, 61, 75, 255), width=8)
+        draw.arc((855, 328, 920, 380), 10, 165, fill=(115, 61, 75, 255), width=8)
+        draw.ellipse((550, 280, 650, 380), fill=(246, 116, 157, 255))
+        draw.ellipse((625, 280, 725, 380), fill=(246, 116, 157, 255))
+        draw.polygon([(552, 330), (723, 330), (637, 468)], fill=(246, 116, 157, 255))
+        draw.rounded_rectangle((86, 285, 330, 370), radius=28, fill=(239, 248, 255, 245))
+        draw.polygon([(230, 350), (280, 399), (278, 350)], fill=(239, 248, 255, 245))
+        for x in (130, 180, 230):
+            draw.ellipse((x, 318, x+18, 336), fill=(67, 104, 132, 255))
+        draw.rounded_rectangle((940, 292, 1194, 380), radius=28, fill=(223, 215, 255, 245))
+        draw.polygon([(975, 360), (940, 404), (1010, 365)], fill=(223, 215, 255, 245))
+        for x in (1000, 1050, 1100):
+            draw.ellipse((x, 326, x+18, 344), fill=(83, 73, 139, 255))
+
+    elif any(term in key for term in ("safe", "cyber", "privacy", "protect", "secure", "password", "bully", "report")):
+        # A large phone, shield and secure lock make online-safety ideas recognisable.
+        draw.rounded_rectangle((260, 115, 590, 640), radius=55,
+                               fill=(34, 52, 83, 255), outline=(170, 198, 230, 210), width=12)
+        draw.rounded_rectangle((290, 170, 560, 570), radius=30, fill=(13, 30, 55, 255))
+        draw.rounded_rectangle((335, 215, 515, 265), radius=20, fill=(69, 205, 183, 255))
+        draw.rounded_rectangle((335, 295, 515, 325), radius=14, fill=(130, 155, 190, 220))
+        draw.rounded_rectangle((335, 350, 495, 380), radius=14, fill=(130, 155, 190, 180))
+        draw.rounded_rectangle((335, 415, 515, 485), radius=22, fill=(92, 95, 177, 255))
+        shield = [(835, 130), (1060, 220), (1030, 455), (945, 580), (860, 455), (825, 220)]
+        draw.polygon(shield, fill=(70, 213, 181, 255))
+        draw.line((875, 345, 930, 405, 1020, 290), fill=(8, 58, 65, 255), width=27, joint="curve")
+        draw.rounded_rectangle((690, 495, 875, 640), radius=28, fill=(125, 110, 222, 255))
+        draw.arc((730, 445, 835, 555), 180, 360, fill=(211, 221, 252, 255), width=20)
+        draw.ellipse((775, 540, 795, 560), fill=(248, 249, 255, 255))
+
+    elif any(term in key for term in ("news", "misinformation", "fact", "source", "check", "media", "claim")):
+        # A news card, source list and magnifying glass suggest verification and comparison.
+        draw.rounded_rectangle((205, 105, 720, 635), radius=38,
+                               fill=(242, 247, 255, 255))
+        draw.rounded_rectangle((260, 165, 665, 250), radius=20, fill=(40, 185, 166, 255))
+        draw.rounded_rectangle((260, 290, 600, 312), radius=10, fill=(93, 116, 146, 230))
+        draw.rounded_rectangle((260, 340, 630, 362), radius=10, fill=(137, 154, 177, 210))
+        draw.rounded_rectangle((260, 390, 575, 412), radius=10, fill=(137, 154, 177, 210))
+        draw.rounded_rectangle((260, 460, 470, 545), radius=20, fill=(117, 103, 221, 255))
+        draw.ellipse((690, 300, 1010, 620), outline=(225, 237, 255, 255), width=34)
+        draw.ellipse((735, 345, 965, 575), fill=(49, 90, 119, 130))
+        draw.line((960, 575, 1130, 680), fill=(225, 237, 255, 255), width=48)
+        draw.line((790, 445, 850, 505, 925, 405), fill=(83, 225, 185, 255), width=22, joint="curve")
+
+    else:
+        # A learning workspace with a book, tablet, bulb and connected idea cards.
+        draw.rounded_rectangle((260, 155, 760, 530), radius=38,
+                               fill=(29, 52, 83, 255), outline=(145, 187, 221, 210), width=10)
+        draw.rounded_rectangle((295, 195, 725, 475), radius=22, fill=(13, 32, 58, 255))
+        draw.rounded_rectangle((345, 255, 665, 285), radius=12, fill=(75, 215, 188, 255))
+        draw.rounded_rectangle((345, 325, 625, 346), radius=10, fill=(146, 167, 195, 220))
+        draw.rounded_rectangle((345, 375, 645, 396), radius=10, fill=(146, 167, 195, 180))
+        draw.polygon([(175, 560), (845, 560), (760, 650), (260, 650)], fill=(119, 103, 221, 255))
+        draw.ellipse((875, 180, 1100, 405), fill=(255, 205, 111, 255))
+        draw.rounded_rectangle((930, 385, 1045, 470), radius=25, fill=(237, 171, 83, 255))
+        draw.line((988, 110, 988, 55), fill=(255, 221, 142, 255), width=13)
+        draw.line((835, 245, 780, 215), fill=(255, 221, 142, 255), width=13)
+        draw.line((1140, 245, 1195, 215), fill=(255, 221, 142, 255), width=13)
+
+    # Small ambient orbs keep the composition polished without obscuring the subject.
+    for cx, cy, radius, color in [
+        (160, 505, 24, (79, 220, 191, 180)),
+        (1120, 120, 20, (176, 153, 255, 180)),
+        (1090, 600, 30, (79, 220, 191, 140)),
+        (155, 150, 12, (255, 220, 149, 190)),
+    ]:
+        draw.ellipse((cx-radius, cy-radius, cx+radius, cy+radius), fill=color)
+
+    return image
 
 
 def _make_slide(title, caption, position, total, video_title="Aurelora AI", visual=None):
@@ -646,18 +766,20 @@ def _build_canva_import_pptx(plan, generate_presentation_image=None):
         add_text(slide, str(plan.get("title") or "Aurelora AI")[:65], 0.86, 6.78, 5.9, 0.28, 10, muted, True)
         add_text(slide, f"{index:02d}  /  {len(scenes):02d}", 11.42, 6.82, 0.85, 0.25, 10, white, True)
 
-        # Generate one rich topic image per slide. The illustration includes a
-        # hero scene and smaller supporting moments rather than a lone icon.
+        # Generate a topic-specific picture. The fallback is a real embedded
+        # illustration, not an empty colored placeholder, so every imported slide
+        # retains visible artwork even when the image API is unavailable.
+        visual = None
+        image_generation_error = None
         if callable(generate_presentation_image):
             visual_context = "; ".join(str(point) for point in points[:3])
             prompt = (
-                "Create a polished 16:9 educational presentation illustration, with no text, "
-                "letters, numbers, logos or watermarks. Make a visually rich but uncluttered "
-                "editorial 3D/2.5D composition: one large hero scene plus two smaller supporting "
-                "visual vignettes or mini-panels that explain the same idea. Use dimensional "
-                "objects, characters, visual sequences and meaningful details rather than abstract "
-                "decoration. Use an elegant navy, teal and violet palette with cinematic lighting. "
-                "Keep all content age-appropriate and legible at presentation size. "
+                "Create a polished 16:9 educational illustration for a student learning presentation. "
+                "Show a clear central story scene and two smaller supporting visual moments that help "
+                "explain the topic. Use friendly, expressive, age-appropriate characters and meaningful "
+                "objects; make the visual specific to the slide rather than a generic decorative image. "
+                "Use a premium 3D/2.5D editorial style, cinematic soft lighting, crisp details and a "
+                "navy, teal and violet palette. No text, letters, numbers, logos or watermarks. "
                 + "Slide idea: " + str(scene.get("heading", ""))
                 + ". Caption: " + str(scene.get("caption", ""))
                 + ". Teaching points: " + visual_context
@@ -665,28 +787,40 @@ def _build_canva_import_pptx(plan, generate_presentation_image=None):
             )
             try:
                 visual = generate_presentation_image(prompt)
-                if visual is not None:
-                    import io as _io
-                    visual_bytes = _io.BytesIO()
-                    visual.convert("RGB").save(visual_bytes, format="PNG", optimize=True)
-                    visual_bytes.seek(0)
-                    slide.shapes.add_picture(
-                        visual_bytes, Inches(7.48), Inches(1.32),
-                        width=Inches(4.78), height=Inches(4.48)
-                    )
-            except Exception:
-                # The designed vector composition remains the deliberate fallback.
-                pass
+            except Exception as exc:
+                image_generation_error = str(exc)[:180]
 
-        # Three editable visual cue tiles add a second layer of visual storytelling.
+        if visual is None:
+            visual = _make_fallback_slide_visual(scene, index)
+
+        import io as _io
+        visual_bytes = _io.BytesIO()
+        visual = visual.convert("RGB")
+        # Keep a true 16:9 image aspect ratio; do not stretch generated images.
+        fitted_visual = ImageOps.fit(
+            visual, (1280, 720), method=Image.Resampling.LANCZOS
+        )
+        fitted_visual.save(visual_bytes, format="PNG", optimize=True)
+        visual_bytes.seek(0)
+        slide.shapes.add_picture(
+            visual_bytes, Inches(7.48), Inches(1.32),
+            width=Inches(4.78), height=Inches(2.69)
+        )
+
+        # Supporting visual tiles sit beneath the main illustration. Their
+        # small editable icons make the visual story understandable at a glance.
         cue_points = points[:3]
+        cue_defaults = ["NOTICE", "THINK", "CHOOSE"]
         for cue_index in range(3):
-            cue = str(cue_points[cue_index]) if cue_index < len(cue_points) else ["NOTICE", "THINK", "CHOOSE"][cue_index]
-            cue = re.sub(r"[^A-Za-z0-9 ]+", "", cue).strip().upper()[:18] or f"IDEA {cue_index + 1}"
+            cue = str(cue_points[cue_index]) if cue_index < len(cue_points) else cue_defaults[cue_index]
+            cue = re.sub(r"[^A-Za-z0-9 ]+", "", cue).strip()[:18] or f"IDEA {cue_index + 1}"
             x = 7.48 + cue_index * 1.62
-            add_shape(slide, MSO_SHAPE.ROUNDED_RECTANGLE, x, 5.94, 1.48, 0.43,
-                      RGBColor(24, 70, 82) if cue_index != 1 else RGBColor(57, 48, 94))
-            add_text(slide, cue, x + 0.07, 6.05, 1.34, 0.20, 8, teal, True)
+            tile_color = RGBColor(24, 70, 82) if cue_index != 1 else RGBColor(57, 48, 94)
+            add_shape(slide, MSO_SHAPE.ROUNDED_RECTANGLE, x, 4.25, 1.48, 2.02, tile_color)
+            add_shape(slide, MSO_SHAPE.OVAL, x + 0.42, 4.50, 0.64, 0.64,
+                      RGBColor(66, 190, 169) if cue_index != 1 else RGBColor(133, 112, 226))
+            add_text(slide, str(cue_index + 1), x + 0.64, 4.67, 0.20, 0.18, 10, white, True)
+            add_text(slide, cue, x + 0.09, 5.32, 1.30, 0.75, 8, white, True)
 
     output = io.BytesIO()
     deck.save(output)
@@ -966,10 +1100,7 @@ def render_video_maker(call_gemini, parse_json_response, generate_presentation_i
                 f"Your video **{plan['title']}** is ready! "
                 f"Duration selected: **{duration} seconds**. "
                 f"Slides: {slide_titles}. "
-                f"Slide design: **{presentation_engine}**. "
-                f"Video visuals: **{video_render_source}**. "
-                + (f"Canva slides embedded: **{len(canva_slide_images)}**. " if canva_slide_images else "The full Canva presentation video was embedded. ")
-                + "Open the Canva design and download the narrated MP4 below."
+                + "Open the editable design or download your narrated MP4 below."
             )
             st.session_state["ks_scroll_chat_bottom"] = True
         except Exception as generation_error:
@@ -992,10 +1123,6 @@ def render_video_maker(call_gemini, parse_json_response, generate_presentation_i
         st.subheader("🎬 Your video")
         if video_state.get("canva_url"):
             st.link_button("Open Canva design", video_state["canva_url"])
-        st.caption(f"Slide design: {video_state.get('presentation_engine', 'Canva')}")
-        if video_state.get("canva_slide_count"):
-            st.caption(f"Canva slides embedded in this video: {video_state['canva_slide_count']}")
-        st.caption(f"Video visuals: {video_state.get('video_render_source', 'Canva slide exports')}")
         if video_state.get("presentation_warning"):
             st.warning(video_state["presentation_warning"])
         if video_state.get("video_render_warning"):
