@@ -25,7 +25,7 @@ from modules.canva_integration import (
 ALLOWED_DURATIONS = tuple(range(30, 61))
 WIDTH, HEIGHT = 1280, 720
 VIDEO_WIDTH, VIDEO_HEIGHT = 1920, 1080
-VIDEO_ENGINE_VERSION = "2026.12.14-canva-video-v24"
+VIDEO_ENGINE_VERSION = "2026.12.14-canva-video-v25"
 
 
 def _font(size, bold=False):
