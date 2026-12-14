@@ -24,7 +24,8 @@ from modules.canva_integration import (
 
 ALLOWED_DURATIONS = tuple(range(30, 61))
 WIDTH, HEIGHT = 1280, 720
-VIDEO_ENGINE_VERSION = "2026.12.14-canva-video-v22"
+VIDEO_WIDTH, VIDEO_HEIGHT = 1920, 1080
+VIDEO_ENGINE_VERSION = "2026.12.14-canva-video-v23"
 
 
 def _font(size, bold=False):
@@ -532,8 +533,8 @@ def _render_mp4(
                         "-map", "0:v:0", "-map", "1:a:0",
                         "-vf",
                         f"setpts={speed_ratio:.8f}*PTS,fps=24,"
-                        "scale=1280:720:force_original_aspect_ratio=decrease,"
-                        "pad=1280:720:(ow-iw)/2:(oh-ih)/2,format=yuv420p",
+                        "scale=1920:1080:force_original_aspect_ratio=decrease,"
+                        "pad=1920:1080:(ow-iw)/2:(oh-ih)/2,format=yuv420p",
                         "-c:v", "libx264", "-preset", "veryfast", "-crf", "22",
                         "-c:a", "aac", "-b:a", "128k", "-af", "apad",
                         "-t", str(actual_duration), "-movflags", "+faststart",
@@ -545,8 +546,8 @@ def _render_mp4(
                         "-i", str(canva_video_path), "-map", "0:v:0", "-an",
                         "-vf",
                         f"setpts={speed_ratio:.8f}*PTS,fps=24,"
-                        "scale=1280:720:force_original_aspect_ratio=decrease,"
-                        "pad=1280:720:(ow-iw)/2:(oh-ih)/2,format=yuv420p",
+                        "scale=1920:1080:force_original_aspect_ratio=decrease,"
+                        "pad=1920:1080:(ow-iw)/2:(oh-ih)/2,format=yuv420p",
                         "-c:v", "libx264", "-preset", "veryfast", "-crf", "22",
                         "-t", str(actual_duration), "-movflags", "+faststart",
                         str(output),
@@ -570,6 +571,7 @@ def _render_mp4(
         # slides just because the counts differ.
         frame_count = len(slide_images) if slide_images else len(scenes)
         slides = []
+        visual_reference = None
         for i in range(frame_count):
             scene_index = min(
                 len(scenes) - 1,
@@ -580,7 +582,7 @@ def _render_mp4(
             if slide_images:
                 with Image.open(io.BytesIO(slide_images[i])) as canva_slide:
                     frame = ImageOps.fit(
-                        canva_slide.convert("RGB"), (WIDTH, HEIGHT),
+                        canva_slide.convert("RGB"), (VIDEO_WIDTH, VIDEO_HEIGHT),
                         method=Image.Resampling.LANCZOS,
                     )
                     frame.save(slide_path, "PNG", optimize=True)
@@ -606,14 +608,23 @@ def _render_mp4(
                             "Use age-appropriate, diverse characters with natural poses and believable expressions. "
                             "Make the image look like a frame from a premium animated educational series."
                         )
-                        visual = generate_presentation_image(image_prompt)
+                        if visual_reference is not None:
+                            visual = generate_presentation_image(
+                                image_prompt, reference_image=visual_reference
+                            )
+                        else:
+                            visual = generate_presentation_image(image_prompt)
                     except Exception:
                         visual = None
-                _make_slide(
+                if visual is None:
+                    visual = _make_fallback_slide_visual(scene, i + 1)
+                if visual_reference is None:
+                    visual_reference = visual.copy()
+                frame = _make_slide(
                     scene["heading"], scene["caption"], i + 1, frame_count,
                     plan.get("title", "Aurelora AI"), visual=visual,
-
-                ).save(slide_path, "PNG", optimize=True)
+                ).resize((VIDEO_WIDTH, VIDEO_HEIGHT), Image.Resampling.LANCZOS)
+                frame.save(slide_path, "PNG", optimize=True)
             slides.append(slide_path)
 
         concat_file = work / "slides.txt"
@@ -630,7 +641,7 @@ def _render_mp4(
         video_command = [
             ffmpeg, "-y", "-hide_banner", "-loglevel", "error",
             "-f", "concat", "-safe", "0", "-i", str(concat_file),
-            "-vf", "fps=24,scale=1280:720,format=yuv420p",
+            "-vf", "fps=24,scale=1920:1080,format=yuv420p",
             "-t", str(actual_duration), "-an", "-c:v", "libx264",
             "-preset", "veryfast", "-crf", "24", "-movflags", "+faststart", str(silent_video),
         ]
@@ -730,6 +741,9 @@ def _build_canva_import_pptx(plan, generate_presentation_image=None):
             paragraph.font.color.rgb = white
             paragraph.space_after = Pt(7)
 
+    # Reuse the first illustration as a visual reference for later slides.
+    # This keeps character identity, materials, lighting and color grading coherent.
+    visual_reference = None
     for index, scene in enumerate(scenes, start=1):
         slide = deck.slides.add_slide(blank)
         slide.background.fill.solid()
@@ -771,42 +785,59 @@ def _build_canva_import_pptx(plan, generate_presentation_image=None):
         add_text(slide, str(plan.get("title") or "Aurelora AI")[:65], 0.86, 6.78, 5.9, 0.28, 10, muted, True)
         add_text(slide, f"{index:02d}  /  {len(scenes):02d}", 11.42, 6.82, 0.85, 0.25, 10, white, True)
 
-        # Generate a topic-specific picture. The fallback is a real embedded
-        # illustration, not an empty colored placeholder, so every imported slide
-        # retains visible artwork even when the image API is unavailable.
+        # Generate bespoke cinematic artwork, referencing the first slide to
+        # maintain recurring character and art-direction consistency.
         visual = None
-        image_generation_error = None
         if callable(generate_presentation_image):
             visual_context = "; ".join(str(point) for point in points[:3])
             prompt = (
-                "Create a premium, studio-quality 16:9 hero illustration for a professionally art-directed "
-                "educational film. Use exceptional image detail, refined 3D materials, realistic lighting, "
-                "beautiful depth, expressive age-appropriate characters, natural poses and cinematic composition. "
-                "Show one clear story moment with two supporting visual details that make the lesson instantly "
-                "understandable. Use tactile textures, subtle volumetric and rim lighting, nuanced shadows, "
-                "and elegant color grading with Aurelora navy, teal and violet accents. "
-                "Make every object and character specific to this slide; do not use generic stock-photo layouts, "
-                "flat clip-art, empty shapes or repeated compositions. No text, letters, numbers, logos or watermarks. "
+                "Create a gallery-quality, cinematic 16:9 frame from a premium animated feature film "
+                "produced by a world-class creative studio. This is bespoke production artwork, not a "
+                "template, stock photo, generic AI image, classroom clip-art or flat illustration. "
+                "Use meticulously crafted 3D characters, expressive believable faces, natural hands and "
+                "anatomy, detailed hair and fabric, tactile surfaces, realistic environments, cinematic "
+                "global illumination, physically plausible shadows, subtle volumetric light, polished "
+                "reflections, depth of field and professional film color grading. "
+                "Use intentional composition, a strong focal point, layered foreground and background, "
+                "and a visually clear story moment. Preserve the reference image's character designs, "
+                "rendering style, lighting language and palette, but create a completely new scene, action "
+                "and camera composition. Do not repeat its pose or copy the reference frame. "
+                "Use Aurelora navy, teal and violet as refined accents. No text, letters, logos, watermarks, "
+                "UI, generic stock layout, distorted anatomy, duplicated characters, floating objects or "
+                "muddy textures. "
                 + "Slide idea: " + str(scene.get("heading", ""))
                 + ". Caption: " + str(scene.get("caption", ""))
                 + ". Teaching points: " + visual_context
                 + ". Visual direction: " + str(scene.get("visual_direction", ""))
             )
             try:
-                visual = generate_presentation_image(prompt)
-            except Exception as exc:
-                image_generation_error = str(exc)[:180]
+                if visual_reference is not None:
+                    visual = generate_presentation_image(
+                        prompt, reference_image=visual_reference
+                    )
+                else:
+                    visual = generate_presentation_image(prompt)
+            except Exception:
+                visual = None
 
         if visual is None:
             visual = _make_fallback_slide_visual(scene, index)
 
+        visual = visual.convert("RGB")
+        # Keep the full 4K source image inside the editable deck whenever provided.
+        target_size = (
+            (3840, 2160)
+            if visual.width >= 3200 and visual.height >= 1800
+            else (1920, 1080)
+        )
+        fitted_visual = ImageOps.fit(
+            visual, target_size, method=Image.Resampling.LANCZOS
+        )
+        if visual_reference is None:
+            visual_reference = fitted_visual.copy()
+
         import io as _io
         visual_bytes = _io.BytesIO()
-        visual = visual.convert("RGB")
-        # Keep a true 16:9 image aspect ratio; do not stretch generated images.
-        fitted_visual = ImageOps.fit(
-            visual, (1280, 720), method=Image.Resampling.LANCZOS
-        )
         fitted_visual.save(visual_bytes, format="PNG", optimize=True)
         visual_bytes.seek(0)
         slide.shapes.add_picture(
