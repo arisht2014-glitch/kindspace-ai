@@ -15,7 +15,12 @@ from modules.dashboard import record_activity, record_session_start
 from modules.academy import render_academy, validate_generated_quiz
 from modules.video_maker import render_video_maker
 from modules.ui import aurelora_loader
-from modules.rewrite import REWRITE_WITH_KINDNESS_INSTRUCTIONS
+from modules.rewrite import (
+    REWRITE_WITH_KINDNESS_INSTRUCTIONS,
+    REWRITE_QUALITY_REVIEW_INSTRUCTIONS,
+    build_rewrite_review_input,
+    validate_rewrite_payload,
+)
 from modules.safespace import render_safespace_dashboard
 from modules.history import (
     add_message,
@@ -547,19 +552,33 @@ def build_ai_response(task, clean_text, image_file, conversation, kb_context):
         )
 
     if task == "Rewrite it kindly":
-        prompt = make_prompt(
+        # Pass 1: create a thoughtful, meaning-preserving rewrite.
+        draft_prompt = make_prompt(
             REWRITE_WITH_KINDNESS_INSTRUCTIONS,
             clean_text,
-            kb_context,
+            "Prioritise natural, kind, age-appropriate communication. Do not change the speaker's intent.",
         )
-        data = parse_json_response(call_gemini(prompt, json_mode=True))
-        kind_rewrite = str(data.get("kind_rewrite", "")).strip()
-        why_better = str(data.get("why_better", "")).strip()
-        if not kind_rewrite or not why_better:
-            raise ValueError("The rewrite response was incomplete. Please try again.")
+        draft_data = validate_rewrite_payload(
+            parse_json_response(call_gemini(draft_prompt, json_mode=True))
+        )
+
+        # Pass 2: independently review and polish the draft against the original.
+        review_input = build_rewrite_review_input(
+            clean_text,
+            draft_data["kind_rewrite"],
+        )
+        review_prompt = make_prompt(
+            REWRITE_QUALITY_REVIEW_INSTRUCTIONS,
+            review_input,
+            "Apply the rewrite quality checklist. The original message is authoritative; the draft may be improved.",
+        )
+        final_data = validate_rewrite_payload(
+            parse_json_response(call_gemini(review_prompt, json_mode=True))
+        )
+
         return (
-            f"### ✨ A kinder version\n\n{kind_rewrite}\n\n"
-            f"**Why this works better:** {why_better}",
+            f"### ✨ A kinder version\\n\\n{final_data['kind_rewrite']}\\n\\n"
+            f"**Why this works better:** {final_data['why_better']}",
             details,
         )
 
