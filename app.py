@@ -267,32 +267,45 @@ def _generate_content_with_retry(model, contents, config, attempts=3):
     raise last_error
 
 
-def generate_presentation_image(prompt):
-    """Generate premium 16:9 slide artwork, preferring the highest-quality available model."""
+def generate_presentation_image(prompt, reference_image=None):
+    """Generate premium 16:9 artwork in 4K, optionally guided by the deck's visual reference."""
     primary_model = os.getenv("AURELORA_IMAGE_MODEL", "gemini-nano-banana-3")
     model_chain = list(dict.fromkeys([
         primary_model,
         "gemini-3-pro-image",
         "gemini-nano-banana-2.1",
+        "gemini-3.1-flash-image",
         "gemini-2.5-flash-image",
     ]))
     failures = []
 
+    # A single deck reference image helps preserve the illustration language,
+    # recurring characters, material treatment and color grading from slide to slide.
+    contents = [prompt]
+    if reference_image is not None:
+        try:
+            reference = reference_image.convert("RGB")
+            contents.append(reference)
+        except Exception:
+            # A malformed style reference must not block image generation.
+            pass
+
     for model in model_chain:
-        # Nano Banana 3 and newer image models support explicit 2K output.
-        # The legacy 2.5 fallback receives the broadly compatible aspect-ratio config.
-        image_config = (
-            types.ImageConfig(aspect_ratio="16:9", image_size="2K")
-            if model != "gemini-2.5-flash-image"
-            else types.ImageConfig(aspect_ratio="16:9")
-        )
+        if model in {"gemini-nano-banana-3", "gemini-3-pro-image", "gemini-nano-banana-2.1"}:
+            image_config = types.ImageConfig(aspect_ratio="16:9", image_size="4K")
+        elif model == "gemini-3.1-flash-image":
+            image_config = types.ImageConfig(aspect_ratio="16:9", image_size="2K")
+        else:
+            image_config = types.ImageConfig(aspect_ratio="16:9")
+
         config = types.GenerateContentConfig(
             response_modalities=["TEXT", "IMAGE"],
+            thinking_config=types.ThinkingConfig(thinking_level="MEDIUM"),
             image_config=image_config,
         )
         try:
             response = _generate_content_with_retry(
-                model, [prompt], config, attempts=2
+                model, contents, config, attempts=2
             )
             for candidate in (response.candidates or []):
                 if not candidate.content:
@@ -306,6 +319,11 @@ def generate_presentation_image(prompt):
                         data = base64.b64decode(data)
                     image = Image.open(__import__("io").BytesIO(data)).convert("RGB")
                     image.load()
+                    if image.width < 1280 or image.height < 720:
+                        failures.append(
+                            f"{model}: returned an undersized image ({image.width}x{image.height})"
+                        )
+                        continue
                     return image
             finish_reasons = [
                 str(getattr(candidate, "finish_reason", "unknown"))
@@ -318,7 +336,7 @@ def generate_presentation_image(prompt):
             failures.append(f"{model}: {str(exc)[:180]}")
 
     raise RuntimeError(
-        "All Aurelora image models were unavailable. " + " | ".join(failures[-4:])
+        "All Aurelora image models were unavailable. " + " | ".join(failures[-5:])
     )
 
 
