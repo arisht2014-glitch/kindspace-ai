@@ -64,6 +64,21 @@ class StoryControlsTests(unittest.TestCase):
             ["First sentence.", "Second sentence.", "Third sentence.", "Fourth sentence."],
         )
 
+    def test_exact_count_is_enforced_even_when_model_returns_too_few_sentences(self):
+        source = "A student found a lost notebook and decided to return it."
+        result = normalise_story_paragraphs(source, 5)
+        paragraphs = result.split("\n\n")
+        self.assertEqual(len(paragraphs), 5)
+        self.assertTrue(all(paragraph.strip() for paragraph in paragraphs))
+        self.assertEqual(" ".join(result.split()), source)
+
+    def test_complete_story_flow_regenerates_from_the_beginning_after_a_choice(self):
+        source = APP_SOURCE.read_text(encoding="utf-8")
+        self.assertIn("write the entire story from its opening scene through its final conclusion", source)
+        self.assertIn("The story must contain EXACTLY", source)
+        self.assertIn("Return ONLY valid JSON with the single key story_text", source)
+        self.assertIn('conversation["pending_story"] = None', source)
+
 
 if __name__ == "__main__":
     unittest.main()
