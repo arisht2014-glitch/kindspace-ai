@@ -907,9 +907,17 @@ def render_video_maker(call_gemini, parse_json_response, generate_presentation_i
         st.caption("✨ Canva is connected securely. Aurelora will reconnect and refresh authorization automatically in the background.")
 
     # Reuse the exact same active conversation used by Aurelora's other tools.
+    # Strip legacy technical captions from already-saved assistant messages too.
     for message in conversation["messages"]:
+        display_content = message["content"]
+        if message["role"] == "assistant":
+            display_content = re.sub(
+                r"(?im)^.*(?:Slide design:|Canva slides embedded:|Canva slides embedded in this video:|Video visuals:).*(?:\n|$)",
+                "",
+                display_content,
+            ).strip()
         with st.chat_message(message["role"]):
-            st.markdown(message["content"])
+            st.markdown(display_content)
 
     st.markdown("### What would you like your video to be about?")
     duration = st.select_slider(
