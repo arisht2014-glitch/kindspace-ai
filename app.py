@@ -1176,14 +1176,29 @@ st.markdown('<div id="aurelora-chat-workspace-end"></div>', unsafe_allow_html=Tr
 
 cyber_context_key = f"ks_cyber_context_{active_conversation_id}"
 cyber_context_state = st.session_state.get(cyber_context_key)
+cyber_analyse_now_key = f"ks_cyber_analyse_now_{active_conversation_id}"
 chat_placeholder = "Message Aurelora…"
 if selected_mode == "Cyberbullying Detector":
     if cyber_context_state:
-        chat_placeholder = "Answer Aurelora's question (or type 'Not sure')…"
-        st.caption("Aurelora will ask five short context questions here, one at a time. Please do not include real names or other identifying details.")
+        chat_placeholder = "Answer Aurelora's question (or type 'Skip')…"
+        st.caption(
+            "These five context questions are **optional**. Answer what you can; type **Skip** or **Not sure** "
+            "to leave any answer blank. More context can help Aurelora give a more informed assessment. "
+            "Please do not include real names or identifying details."
+        )
+        if st.button(
+            "Analyse with the details provided so far",
+            key=f"ks_analyse_cyber_now_button_{active_conversation_id}",
+            type="secondary",
+        ):
+            st.session_state[cyber_analyse_now_key] = True
+            st.rerun()
     else:
         chat_placeholder = "Paste the message or describe what happened…"
-        st.caption("Paste the message or comment first. Aurelora will then ask five quick context questions in this chat.")
+        st.caption(
+            "Paste the message or comment first. Aurelora will offer five **optional** context questions. "
+            "Answering them is recommended for a more informed assessment, but you can skip any question."
+        )
 
 chat_submission = st.chat_input(
     chat_placeholder,
@@ -1248,10 +1263,32 @@ if chat_submission is not None:
 prompt_text = typed_prompt or st.session_state.get("ks_pending_prompt")
 st.session_state["ks_pending_prompt"] = None
 
-# Cyberbullying Detector: collect context conversationally in the same chatbox.
-# The first student message is the incident to review; Aurelora then asks one
-# question at a time about relationship, frequency, intention, impact and history.
+# Cyberbullying Detector: collect optional context conversationally in the chat.
+# The incident is assessed after five answers, or earlier when the student asks
+# for analysis. "Skip" and "Not sure" leave an individual context answer optional.
 cyber_intake_preadded_user_message = False
+
+def _build_cyber_context_report(intake_state):
+    context_lines = [
+        "MESSAGE OR COMMENT TO ASSESS:",
+        intake_state.get("incident_message", ""),
+        "",
+        "STUDENT-PROVIDED CONTEXT (reported information, not independently verified facts):",
+    ]
+    answers = intake_state.get("answers", {})
+    for context_field, _context_question in CYBERBULLYING_CONTEXT_QUESTIONS:
+        answer = answers.get(context_field)
+        context_lines.append(f"{context_field}: {answer if answer else 'Not provided (optional / skipped)'}")
+    return "\n".join(context_lines)
+
+# The student can request an assessment before answering all five optional questions.
+if st.session_state.pop(cyber_analyse_now_key, False):
+    intake_state = st.session_state.get(cyber_context_key)
+    if intake_state:
+        prompt_text = _build_cyber_context_report(intake_state)
+        st.session_state.pop(cyber_context_key, None)
+        cyber_intake_preadded_user_message = True
+
 if prompt_text and selected_mode == "Cyberbullying Detector" and not is_distress_alert(prompt_text):
     cyber_text, _cyber_redactions = scrub_pii(prompt_text)
     intake_state = st.session_state.get(cyber_context_key)
@@ -1266,7 +1303,11 @@ if prompt_text and selected_mode == "Cyberbullying Detector" and not is_distress
         first_label, first_question = CYBERBULLYING_CONTEXT_QUESTIONS[0]
         add_message(
             "assistant",
-            "I'd like to understand the situation before assessing it. There are no right or wrong answers, and you can type **“Not sure”** at any time.\n\n"
+            "I'd like to understand the situation before assessing it. These five questions are **optional**. "
+            "Answer what you can; type **“Skip”** or **“Not sure”** to leave an answer blank. "
+            "Adding context is recommended because it can help me give a more informed assessment. "
+            "You can also use the **Analyse with the details provided so far** button whenever you're ready. "
+            "Please don't include names.\n\n"
             f"**Question 1 of 5 — {first_label}**\n\n{first_question}",
         )
         st.rerun()
@@ -1274,7 +1315,16 @@ if prompt_text and selected_mode == "Cyberbullying Detector" and not is_distress
         step = int(intake_state.get("step", 0))
         if step < len(CYBERBULLYING_CONTEXT_QUESTIONS):
             field_name, _question = CYBERBULLYING_CONTEXT_QUESTIONS[step]
-            intake_state.setdefault("answers", {})[field_name] = cyber_text
+            skip_values = {
+                "skip", "skip this", "not sure", "not certain", "prefer not to say",
+                "i don't know", "dont know", "unknown", "n/a",
+            }
+            answer_value = (
+                "Not provided (optional / skipped)"
+                if cyber_text.strip().casefold() in skip_values
+                else cyber_text
+            )
+            intake_state.setdefault("answers", {})[field_name] = answer_value
             add_message("user", cyber_text)
             next_step = step + 1
             intake_state["step"] = next_step
@@ -1283,22 +1333,14 @@ if prompt_text and selected_mode == "Cyberbullying Detector" and not is_distress
                 next_label, next_question = CYBERBULLYING_CONTEXT_QUESTIONS[next_step]
                 add_message(
                     "assistant",
-                    f"**Question {next_step + 1} of 5 — {next_label}**\n\n{next_question}",
+                    f"**Question {next_step + 1} of 5 — {next_label}**\n\n"
+                    f"{next_question}\n\n"
+                    "_You can type Skip / Not sure, or use the Analyse button whenever you're ready._",
                 )
                 st.session_state[cyber_context_key] = intake_state
                 st.rerun()
             else:
-                context_lines = [
-                    "MESSAGE OR COMMENT TO ASSESS:",
-                    intake_state.get("incident_message", ""),
-                    "",
-                    "STUDENT-PROVIDED CONTEXT (treat as reported information, not independently verified facts):",
-                ]
-                for context_field, _context_question in CYBERBULLYING_CONTEXT_QUESTIONS:
-                    context_lines.append(
-                        f"{context_field}: {intake_state.get('answers', {}).get(context_field, 'Not provided')}"
-                    )
-                prompt_text = "\n".join(context_lines)
+                prompt_text = _build_cyber_context_report(intake_state)
                 st.session_state.pop(cyber_context_key, None)
                 cyber_intake_preadded_user_message = True
 
