@@ -564,8 +564,8 @@ def make_prompt(task_instructions, student_text, kb_context):
 
 def _story_section_targets(total_words, total_paragraphs):
     """Split the requested story into an opening decision section and its ending."""
-    total_words = max(50, min(1500, int(total_words)))
-    total_paragraphs = max(2, min(20, int(total_paragraphs)))
+    total_words = max(50, min(2500, int(total_words)))
+    total_paragraphs = max(2, min(15, int(total_paragraphs)))
     opening_paragraphs = (total_paragraphs + 1) // 2
     ending_paragraphs = total_paragraphs - opening_paragraphs
     opening_words = round(total_words * 0.62)
@@ -1370,7 +1370,7 @@ if selected_mode == "Interactive Story":
         story_word_count = st.slider(
             "Story length",
             min_value=50,
-            max_value=1500,
+            max_value=2500,
             value=500,
             step=50,
             format="%d words",
@@ -1381,7 +1381,7 @@ if selected_mode == "Interactive Story":
         story_paragraph_count = st.slider(
             "Number of paragraphs",
             min_value=2,
-            max_value=20,
+            max_value=15,
             value=6,
             step=1,
             format="%d paragraphs",
