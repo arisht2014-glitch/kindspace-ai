@@ -788,6 +788,20 @@ def _render_mp4(
         return output.read_bytes(), render_source, " | ".join(warnings) or None
 
 
+def _compact_cue_label(text, fallback):
+    """Create a short, readable cue label without cutting a word in half."""
+    cleaned = re.sub(r"[^A-Za-z0-9 ]+", " ", str(text or ""))
+    words = cleaned.split()
+    if not words:
+        return fallback
+    # The cue tiles are intentionally compact; keep two complete words rather
+    # than slicing a longer key point mid-word (which made labels look clipped).
+    label = " ".join(words[:2])
+    if len(label) > 18:
+        label = words[0][:18]
+    return label
+
+
 def _build_canva_import_pptx(plan, generate_presentation_image=None):
     """Build an editable, branded PowerPoint deck for Canva's non-AI import API."""
     try:
@@ -967,7 +981,7 @@ def _build_canva_import_pptx(plan, generate_presentation_image=None):
         cue_defaults = ["NOTICE", "THINK", "CHOOSE"]
         for cue_index in range(3):
             cue = str(cue_points[cue_index]) if cue_index < len(cue_points) else cue_defaults[cue_index]
-            cue = re.sub(r"[^A-Za-z0-9 ]+", "", cue).strip()[:18] or f"IDEA {cue_index + 1}"
+            cue = _compact_cue_label(cue, f"IDEA {cue_index + 1}")
             x = 7.48 + cue_index * 1.62
             tile_color = RGBColor(24, 70, 82) if cue_index != 1 else RGBColor(57, 48, 94)
             add_shape(slide, MSO_SHAPE.ROUNDED_RECTANGLE, x, 4.25, 1.48, 2.02, tile_color)
