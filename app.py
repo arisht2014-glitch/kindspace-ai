@@ -268,22 +268,38 @@ def _generate_content_with_retry(model, contents, config, attempts=3):
 
 
 def generate_presentation_image(prompt):
-    """Generate a topic-specific 16:9 visual for a presentation slide."""
-    response = client.models.generate_content(
-        model=os.getenv("AURELORA_IMAGE_MODEL", "gemini-2.5-flash-image"),
-        contents=prompt,
-        config=types.GenerateContentConfig(
-            response_modalities=["IMAGE"],
-            image_config=types.ImageConfig(aspect_ratio="16:9"),
-        ),
+    """Generate a topic-specific 16:9 visual and reject empty model responses."""
+    model = os.getenv("AURELORA_IMAGE_MODEL", "gemini-2.5-flash-image")
+    config = types.GenerateContentConfig(
+        # Request text plus image so the model returns a normal candidate with
+        # an image part; Aurelora extracts the picture and ignores helper text.
+        response_modalities=["TEXT", "IMAGE"],
+        image_config=types.ImageConfig(aspect_ratio="16:9"),
+    )
+    response = _generate_content_with_retry(
+        model, [prompt], config, attempts=3
     )
     for candidate in (response.candidates or []):
         if not candidate.content:
             continue
         for part in (candidate.content.parts or []):
-            if part.inline_data and part.inline_data.data:
-                return Image.open(__import__("io").BytesIO(part.inline_data.data)).convert("RGB")
-    return None
+            inline_data = getattr(part, "inline_data", None)
+            data = getattr(inline_data, "data", None) if inline_data else None
+            if not data:
+                continue
+            if isinstance(data, str):
+                data = base64.b64decode(data)
+            image = Image.open(__import__("io").BytesIO(data)).convert("RGB")
+            image.load()
+            return image
+    finish_reasons = [
+        str(getattr(candidate, "finish_reason", "unknown"))
+        for candidate in (response.candidates or [])
+    ]
+    raise RuntimeError(
+        "The image model returned no image data. "
+        f"Model: {model}; finish reason: {', '.join(finish_reasons) or 'no candidates'}."
+    )
 
 
 def call_gemini(prompt, image_file=None, json_mode=False):
