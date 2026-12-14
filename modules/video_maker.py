@@ -994,7 +994,6 @@ def render_video_maker(call_gemini, parse_json_response, generate_presentation_i
         video_state["_video_engine_version"] = VIDEO_ENGINE_VERSION
 
     st.markdown("# 🎬 Aurelora Video Creator")
-    st.write("Create a video with Canva-designed visuals and Aurelora voice narration.")
     if previous_version != VIDEO_ENGINE_VERSION and had_old_video:
         st.info("Aurelora's video creator has been updated. Create a new video to use the latest Canva and narration workflow.")
 
