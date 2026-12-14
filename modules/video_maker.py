@@ -25,7 +25,7 @@ from modules.canva_integration import (
 ALLOWED_DURATIONS = tuple(range(30, 61))
 WIDTH, HEIGHT = 1280, 720
 VIDEO_WIDTH, VIDEO_HEIGHT = 1920, 1080
-VIDEO_ENGINE_VERSION = "2026.12.14-canva-video-v23"
+VIDEO_ENGINE_VERSION = "2026.12.14-canva-video-v24"
 
 
 def _font(size, bold=False):
@@ -443,6 +443,82 @@ def _validate_plan(raw_data, duration):
     }
 
 
+def _target_video_duration(duration):
+    """Return the exact whole-second duration selected in the Video Creator slider."""
+    return float(max(min(int(duration), max(ALLOWED_DURATIONS)), min(ALLOWED_DURATIONS)))
+
+
+def _narration_word_budget(duration, scene_count, words_per_second=1.8):
+    """Calculate a safe narration word budget that fits the selected runtime."""
+    runtime = _target_video_duration(duration)
+    scene_count = max(1, int(scene_count))
+    return max(scene_count, int(runtime * words_per_second))
+
+
+def _limit_narration_words(text, max_words):
+    """Keep narration within its scene budget, preferring complete sentences."""
+    max_words = max(1, int(max_words))
+    raw = re.sub(r"\s+", " ", str(text or "")).strip()
+    words = raw.split()
+    if len(words) <= max_words:
+        return raw
+    sentences = [
+        sentence.strip()
+        for sentence in re.split(r"(?<=[.!?])\s+", raw)
+        if sentence.strip()
+    ]
+    kept = []
+    used = 0
+    for sentence in sentences:
+        count = len(sentence.split())
+        if used + count <= max_words:
+            kept.append(sentence)
+            used += count
+        else:
+            break
+    if kept:
+        return " ".join(kept)
+    return " ".join(words[:max_words]).rstrip(" ,;:-")
+
+
+def _audio_tempo_filter(audio_duration, target_duration):
+    """Return a pitch-preserving atempo chain plus padding to fit the exact runtime."""
+    try:
+        audio_duration = float(audio_duration)
+        target_duration = float(target_duration)
+    except (TypeError, ValueError):
+        return "apad"
+    if audio_duration <= 0 or target_duration <= 0:
+        return "apad"
+    tempo = audio_duration / target_duration
+    filters = []
+    while tempo > 2.0:
+        filters.append("atempo=2.0")
+        tempo /= 2.0
+    while tempo < 0.5:
+        filters.append("atempo=0.5")
+        tempo /= 0.5
+    if tempo > 1.005:
+        filters.append(f"atempo={tempo:.5f}")
+    filters.append("apad")
+    return ",".join(filters)
+
+
+def _probe_media_duration(ffmpeg, media_path):
+    """Read media duration from FFmpeg's diagnostic output."""
+    result = subprocess.run(
+        [ffmpeg, "-hide_banner", "-i", str(media_path)],
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    output = (result.stderr or "") + "\n" + (result.stdout or "")
+    match = re.search(r"Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)", output)
+    if not match:
+        return None
+    return int(match.group(1)) * 3600 + int(match.group(2)) * 60 + float(match.group(3))
+
+
 def _render_mp4(
     plan, duration, generate_presentation_image=None, slide_images=None,
     canva_video=None, generate_speech_audio=None
@@ -455,8 +531,8 @@ def _render_mp4(
 
     scenes = plan["scenes"]
     narration = " ".join(scene["narration"].strip() for scene in scenes)
-    spoken_seconds = max(1, len(narration.split())) / 2.35
-    actual_duration = max(float(duration), spoken_seconds + 2.0)
+    # The selected slider duration is the hard runtime limit, not a minimum.
+    target_duration = _target_video_duration(duration)
 
     with tempfile.TemporaryDirectory(prefix="aurelora_video_") as folder:
         work = Path(folder)
@@ -525,8 +601,12 @@ def _render_mp4(
                 )
                 if source_duration <= 0:
                     raise RuntimeError("Canva's exported MP4 has no playable duration.")
-                speed_ratio = actual_duration / source_duration
+                speed_ratio = target_duration / source_duration
                 if audio_path:
+                    measured_audio_duration = _probe_media_duration(ffmpeg, audio_path)
+                    audio_filter = _audio_tempo_filter(
+                        measured_audio_duration, target_duration
+                    )
                     mux_command = [
                         ffmpeg, "-y", "-hide_banner", "-loglevel", "error",
                         "-i", str(canva_video_path), "-i", str(audio_path),
@@ -536,8 +616,8 @@ def _render_mp4(
                         "scale=1920:1080:force_original_aspect_ratio=decrease,"
                         "pad=1920:1080:(ow-iw)/2:(oh-ih)/2,format=yuv420p",
                         "-c:v", "libx264", "-preset", "veryfast", "-crf", "22",
-                        "-c:a", "aac", "-b:a", "128k", "-af", "apad",
-                        "-t", str(actual_duration), "-movflags", "+faststart",
+                        "-c:a", "aac", "-b:a", "128k", "-af", audio_filter,
+                        "-t", str(target_duration), "-movflags", "+faststart",
                         str(output),
                     ]
                 else:
@@ -549,7 +629,7 @@ def _render_mp4(
                         "scale=1920:1080:force_original_aspect_ratio=decrease,"
                         "pad=1920:1080:(ow-iw)/2:(oh-ih)/2,format=yuv420p",
                         "-c:v", "libx264", "-preset", "veryfast", "-crf", "22",
-                        "-t", str(actual_duration), "-movflags", "+faststart",
+                        "-t", str(target_duration), "-movflags", "+faststart",
                         str(output),
                     ]
                 result = subprocess.run(
@@ -628,7 +708,7 @@ def _render_mp4(
             slides.append(slide_path)
 
         concat_file = work / "slides.txt"
-        each_duration = actual_duration / len(slides)
+        each_duration = target_duration / len(slides)
         entries = []
         for path in slides:
             escaped = path.as_posix()
@@ -642,7 +722,7 @@ def _render_mp4(
             ffmpeg, "-y", "-hide_banner", "-loglevel", "error",
             "-f", "concat", "-safe", "0", "-i", str(concat_file),
             "-vf", "fps=24,scale=1920:1080,format=yuv420p",
-            "-t", str(actual_duration), "-an", "-c:v", "libx264",
+            "-t", str(target_duration), "-an", "-c:v", "libx264",
             "-preset", "veryfast", "-crf", "24", "-movflags", "+faststart", str(silent_video),
         ]
         result = subprocess.run(video_command, capture_output=True, text=True, timeout=240)
@@ -651,12 +731,16 @@ def _render_mp4(
             raise RuntimeError(f"Slide rendering failed: {detail}")
 
         if audio_path:
+            measured_audio_duration = _probe_media_duration(ffmpeg, audio_path)
+            audio_filter = _audio_tempo_filter(
+                measured_audio_duration, target_duration
+            )
             audio_command = [
                 ffmpeg, "-y", "-hide_banner", "-loglevel", "error",
                 "-i", str(silent_video), "-i", str(audio_path),
                 "-map", "0:v:0", "-map", "1:a:0",
                 "-c:v", "copy", "-c:a", "aac", "-b:a", "128k",
-                "-af", "apad", "-t", str(actual_duration),
+                "-af", audio_filter, "-t", str(target_duration),
                 "-movflags", "+faststart", str(output),
             ]
             result = subprocess.run(audio_command, capture_output=True, text=True, timeout=240)
