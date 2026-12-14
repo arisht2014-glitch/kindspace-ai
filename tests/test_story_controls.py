@@ -43,8 +43,8 @@ class StoryControlsTests(unittest.TestCase):
         high = story_section_targets(5000, 50)
         self.assertEqual(low["total_words"], 50)
         self.assertEqual(low["total_paragraphs"], 2)
-        self.assertEqual(high["total_words"], 1500)
-        self.assertEqual(high["total_paragraphs"], 20)
+        self.assertEqual(high["total_words"], 2500)
+        self.assertEqual(high["total_paragraphs"], 15)
 
     def test_excess_paragraphs_are_combined_without_losing_text(self):
         source = "First paragraph.\n\nSecond paragraph.\n\nThird paragraph.\n\nFourth paragraph."
@@ -53,6 +53,17 @@ class StoryControlsTests(unittest.TestCase):
         self.assertEqual(len(paragraphs), 2)
         for sentence in ("First paragraph.", "Second paragraph.", "Third paragraph.", "Fourth paragraph."):
             self.assertIn(sentence, result)
+
+
+    def test_requested_maximum_paragraph_count_is_exact(self):
+        source = " ".join(
+            f"Paragraph {index} has a complete sentence."
+            for index in range(1, 31)
+        )
+        result = normalise_story_paragraphs(source, 15)
+        paragraphs = result.split("\n\n")
+        self.assertEqual(len(paragraphs), 15)
+        self.assertTrue(all(paragraph.strip() for paragraph in paragraphs))
 
     def test_short_paragraph_count_is_split_at_sentence_boundaries(self):
         source = "First sentence. Second sentence. Third sentence. Fourth sentence."
