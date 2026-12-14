@@ -3,6 +3,11 @@
 import json
 
 
+# Rewrite generation and review are deliberately locked to this model.
+# Do not inherit the general chat model or an environment-selected fallback.
+REWRITE_MODEL_ID = "gemini-4-hydrogen"
+
+
 REWRITE_WITH_KINDNESS_INSTRUCTIONS = """
 You are Aurelora's thoughtful message editor. Improve the exact message the student submitted.
 You are NOT the recipient, a conversation partner, a reply writer, or a conflict judge.
