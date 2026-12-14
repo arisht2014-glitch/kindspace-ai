@@ -552,11 +552,11 @@ def build_ai_response(task, clean_text, image_file, conversation, kb_context):
         return (
             f"### 🛡️ Cyberbullying assessment\n\n"
             f"**Assessment:** {data.get('assessment', 'There is not enough information for a clear assessment.')}\n\n"
-            f"**Risk indicator:** {risk}\n\n"
-            f"**What I noticed**\n{indicator_text}\n\n"
+            f"**🚦 Risk indicator:** {risk}\n\n"
+            f"**🔎 What I noticed**\n{indicator_text}\n\n"
             f"**What cannot be determined:** {data.get('uncertainty', 'Intent and full context cannot be established from this information alone.')}\n\n"
-            f"**Recommended next steps**\n{steps_text}\n\n"
-            f"**When to seek help:** {data.get('urgent_support', 'Seek support from a trusted adult if the behaviour is repeated, threatening or makes someone feel unsafe.')}\n\n"
+            f"**✅ Recommended next steps**\n{steps_text}\n\n"
+            f"**🤝 When to seek help:** {data.get('urgent_support', 'Seek support from a trusted adult if the behaviour is repeated, threatening or makes someone feel unsafe.')}\n\n"
             "_This is an AI-supported learning aid, not a verified finding or formal investigation._",
             details,
         )
@@ -596,16 +596,16 @@ def build_ai_response(task, clean_text, image_file, conversation, kb_context):
         actions_text = "\n".join(f"{index + 1}. {str(item)}" for index, item in enumerate(actions[:3])) if isinstance(actions, list) and actions else "Take a small moment for yourself and choose one thing that would help you feel supported."
         parts = [
             f"{data.get('opening_validation', 'Thank you for sharing this with me. Your feelings matter.')}",
-            f"**What you might be feeling:** {feelings_text}",
-            f"**What may be contributing:** {data.get('what_might_be_contributing', 'The situation you described may be affecting how you feel, and it is worth giving yourself a little care.')}",
+            f"**💛 What you might be feeling:** {feelings_text}",
+            f"**🌱 What may be contributing:** {data.get('what_might_be_contributing', 'The situation you described may be affecting how you feel, and it is worth giving yourself a little care.')}",
         ]
         reflection = str(data.get("reflection_question", "")).strip()
         if reflection:
-            parts.append(f"**A question to think about:** {reflection}")
-        parts.append(f"**A few things you could try:**\n{actions_text}")
+            parts.append(f"**💭 A question to think about:** {reflection}")
+        parts.append(f"**✅ A few things you could try:**\n{actions_text}")
         support = str(data.get("when_to_seek_support", "")).strip()
         if support:
-            parts.append(f"**Getting support:** {support}")
+            parts.append(f"**🤝 Getting support:** {support}")
         reassurance = str(data.get("reassurance", "")).strip()
         if reassurance:
             parts.append(reassurance)
@@ -629,12 +629,12 @@ def build_ai_response(task, clean_text, image_file, conversation, kb_context):
         details.update({"risk": risk, "score": score})
         return (
             f"### 🌱 Message check\n\n"
-            f"**Detected tone:** {data.get('tone', 'Not available')}\n\n"
-            f"**Risk level:** {risk}\n\n"
-            f"**Kindness score:** {score}%\n\n"
-            f"**What I noticed:** {data.get('what_i_noticed', '')}\n\n"
-            f"**Why it matters:** {data.get('why_it_matters', '')}\n\n"
-            f"**A kind and safe next step:** {data.get('safe_next_step', '')}",
+            f"**💬 Detected tone:** {data.get('tone', 'Not available')}\n\n"
+            f"**🛡️ Risk level:** {risk}\n\n"
+            f"**🌱 Kindness score:** {score}%\n\n"
+            f"**🔎 What I noticed:** {data.get('what_i_noticed', '')}\n\n"
+            f"**💡 Why it matters:** {data.get('why_it_matters', '')}\n\n"
+            f"**✅ A kind and safe next step:** {data.get('safe_next_step', '')}",
             details,
         )
 
@@ -663,7 +663,7 @@ def build_ai_response(task, clean_text, image_file, conversation, kb_context):
 
         return (
             f"### ✨ A kinder version\n\n{final_data['kind_rewrite']}\n\n"
-            f"**Why this works better:** {final_data['why_better']}",
+            f"**💡 Why this works better:** {final_data['why_better']}",
             details,
         )
 
