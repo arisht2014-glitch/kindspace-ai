@@ -693,7 +693,7 @@ def _export_mp4(design_id):
         "design_id": design_id,
         "format": {
             "type": "mp4",
-            "quality": "horizontal_720p",
+            "quality": "horizontal_1080p",
             "export_quality": "regular",
         },
     })
@@ -798,8 +798,8 @@ def _export_png_slides(design_id):
         "design_id": design_id,
         "format": {
             "type": "png",
-            "width": 1280,
-            "height": 720,
+            "width": 1920,
+            "height": 1080,
             "as_single_image": False,
         },
     })
