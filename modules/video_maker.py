@@ -509,14 +509,15 @@ def _audio_tempo_filter(audio_duration, target_duration):
         return "apad"
     if audio_duration <= 0 or target_duration <= 0:
         return "apad"
+    # Short narration should end naturally and leave the remaining slide time
+    # silent; never slow it down just to fill the video.
+    if audio_duration <= target_duration:
+        return "apad"
     tempo = audio_duration / target_duration
     filters = []
     while tempo > 2.0:
         filters.append("atempo=2.0")
         tempo /= 2.0
-    while tempo < 0.5:
-        filters.append("atempo=0.5")
-        tempo /= 0.5
     if tempo > 1.005:
         filters.append(f"atempo={tempo:.5f}")
     filters.append("apad")
