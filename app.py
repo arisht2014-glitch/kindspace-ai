@@ -338,6 +338,42 @@ def parse_json_response(raw):
 
 
 
+def call_gemini_rewrite_review(prompt):
+    """Use the configured review model for a second-pass edit, then fall back safely."""
+    review_model = os.getenv(
+        "AURELORA_REWRITE_REVIEW_MODEL",
+        TEXT_FALLBACK_MODEL_ID or MODEL_ID,
+    )
+    if not review_model or review_model == MODEL_ID:
+        return validate_rewrite_payload(
+            parse_json_response(call_gemini(prompt, json_mode=True))
+        )
+
+    review_config = types.GenerateContentConfig(
+        response_mime_type="application/json",
+        max_output_tokens=2048,
+        thinking_config=types.ThinkingConfig(thinking_level="LOW"),
+    )
+    try:
+        response = _generate_content_with_retry(
+            review_model,
+            [prompt],
+            review_config,
+            attempts=2,
+        )
+        raw = getattr(response, "text", None)
+        if not raw:
+            raise ValueError("The rewrite reviewer returned an empty response.")
+        return validate_rewrite_payload(parse_json_response(raw))
+    except Exception:
+        # Do not make the feature unavailable just because the review model is busy
+        # or its configured model ID is not enabled for this API key.
+        return validate_rewrite_payload(
+            parse_json_response(call_gemini(prompt, json_mode=True))
+        )
+
+
+
 def generate_narration_audio(text):
     """Create a narrated WAV with Gemini TTS, trying the low-cost voice model second."""
     narration = str(text or "").strip()
@@ -572,9 +608,7 @@ def build_ai_response(task, clean_text, image_file, conversation, kb_context):
             review_input,
             "Apply the rewrite quality checklist. The original message is authoritative; the draft may be improved.",
         )
-        final_data = validate_rewrite_payload(
-            parse_json_response(call_gemini(review_prompt, json_mode=True))
-        )
+        final_data = call_gemini_rewrite_review(review_prompt)
 
         return (
             f"### ✨ A kinder version\n\n{final_data['kind_rewrite']}\n\n"
