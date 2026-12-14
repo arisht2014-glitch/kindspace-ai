@@ -577,7 +577,7 @@ def build_ai_response(task, clean_text, image_file, conversation, kb_context):
         )
 
         return (
-            f"### ✨ A kinder version\\n\\n{final_data['kind_rewrite']}\\n\\n"
+            f"### ✨ A kinder version\n\n{final_data['kind_rewrite']}\n\n"
             f"**Why this works better:** {final_data['why_better']}",
             details,
         )
