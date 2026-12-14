@@ -69,6 +69,16 @@ DISTRESS_KEYWORDS = [
     "self harm", "end my life", "nobody cares if i live",
 ]
 
+# Guided context intake for the Cyberbullying Detector. The questions are shown
+# one at a time as chat bubbles so students can answer naturally in the chatbox.
+CYBERBULLYING_CONTEXT_QUESTIONS = [
+    ("Relationship", "Who sent the message, and what is your relationship with them? For example: friend, classmate, group member or someone you do not know. Please do not share names."),
+    ("Frequency", "Has this happened once or more than once? If it happened repeatedly, how often and over what period? You can answer “once” or “not sure”."),
+    ("Intention", "How did it seem to you: a friendly joke, an inside joke, sarcasm, meant to hurt, or not sure? What makes you think that?"),
+    ("Impact", "How did it affect the person who received it? For example: embarrassed, upset, scared, excluded, no effect or not sure."),
+    ("History", "Has this person done similar things before, or continued after being asked to stop? What happened?"),
+]
+
 # ---------------------------------------------------------------------
 # UI styling
 # ---------------------------------------------------------------------
@@ -514,14 +524,19 @@ def build_ai_response(task, clean_text, image_file, conversation, kb_context):
 
     if task == "Cyberbullying Detector":
         prompt = make_prompt(
-            "Act as a careful online-safety educator. Assess the submitted message or described pattern for "
-            "possible cyberbullying indicators. Distinguish a single disagreement or rude comment from a "
-            "repeated pattern of targeted behaviour. Consider repetition, targeting, power imbalance, "
-            "impact and context; do not infer intent without evidence. Treat threats, coercion, exploitation, "
-            "or immediate danger as serious even if reported once. Return ONLY JSON with keys: "
-            "assessment (cautious summary), risk_level (Low, Medium, or High), indicators (array of short "
-            "observations), uncertainty (what cannot be determined), recommended_steps (array of practical "
-            "safe actions), urgent_support (when to involve a trusted adult or local emergency support).",
+            "Act as a careful online-safety educator. Assess the submitted message and its structured context. "
+            "The report may include Relationship, Frequency, Intention, Impact and History. Use each supplied "
+            "detail explicitly; do not give the same generic 'not enough details' response when useful context "
+            "has been provided. Distinguish a one-time rude comment, friendly mutual teasing, an inside joke, "
+            "a misunderstanding and a repeated pattern of targeted behaviour. Treat the student's reported "
+            "impact as important even when the sender's intention is unclear. Do not claim to know intent. "
+            "Consider repetition, targeting, power imbalance, impact and history. Treat threats, coercion, "
+            "exploitation or immediate danger as serious even if reported once. If something is unknown, name "
+            "only that specific gap and still provide a cautious preliminary assessment from known facts. "
+            "Return ONLY JSON with keys: assessment (context-aware cautious summary), risk_level (Low, Medium, "
+            "or High), indicators (array of short observations grounded in supplied facts), uncertainty "
+            "(specific remaining unknowns), recommended_steps (array of practical safe actions), urgent_support "
+            "(when to involve a trusted adult or local emergency support).",
             clean_text,
             kb_context,
         )
@@ -1159,8 +1174,19 @@ if st.session_state.pop("ks_voice_prefill_notice", False):
 
 st.markdown('<div id="aurelora-chat-workspace-end"></div>', unsafe_allow_html=True)
 
+cyber_context_key = f"ks_cyber_context_{active_conversation_id}"
+cyber_context_state = st.session_state.get(cyber_context_key)
+chat_placeholder = "Message Aurelora…"
+if selected_mode == "Cyberbullying Detector":
+    if cyber_context_state:
+        chat_placeholder = "Answer Aurelora's question (or type 'Not sure')…"
+        st.caption("Aurelora will ask five short context questions here, one at a time. Please do not include real names or other identifying details.")
+    else:
+        chat_placeholder = "Paste the message or describe what happened…"
+        st.caption("Paste the message or comment first. Aurelora will then ask five quick context questions in this chat.")
+
 chat_submission = st.chat_input(
-    "Message Aurelora…",
+    chat_placeholder,
     max_chars=2500,
     key=chat_input_key,
     accept_audio=True,
@@ -1222,6 +1248,60 @@ if chat_submission is not None:
 prompt_text = typed_prompt or st.session_state.get("ks_pending_prompt")
 st.session_state["ks_pending_prompt"] = None
 
+# Cyberbullying Detector: collect context conversationally in the same chatbox.
+# The first student message is the incident to review; Aurelora then asks one
+# question at a time about relationship, frequency, intention, impact and history.
+cyber_intake_preadded_user_message = False
+if prompt_text and selected_mode == "Cyberbullying Detector" and not is_distress_alert(prompt_text):
+    cyber_text, _cyber_redactions = scrub_pii(prompt_text)
+    intake_state = st.session_state.get(cyber_context_key)
+
+    if not intake_state:
+        st.session_state[cyber_context_key] = {
+            "incident_message": cyber_text,
+            "answers": {},
+            "step": 0,
+        }
+        add_message("user", cyber_text)
+        first_label, first_question = CYBERBULLYING_CONTEXT_QUESTIONS[0]
+        add_message(
+            "assistant",
+            "I'd like to understand the situation before assessing it. There are no right or wrong answers, and you can type **“Not sure”** at any time.\n\n"
+            f"**Question 1 of 5 — {first_label}**\n\n{first_question}",
+        )
+        st.rerun()
+    else:
+        step = int(intake_state.get("step", 0))
+        if step < len(CYBERBULLYING_CONTEXT_QUESTIONS):
+            field_name, _question = CYBERBULLYING_CONTEXT_QUESTIONS[step]
+            intake_state.setdefault("answers", {})[field_name] = cyber_text
+            add_message("user", cyber_text)
+            next_step = step + 1
+            intake_state["step"] = next_step
+
+            if next_step < len(CYBERBULLYING_CONTEXT_QUESTIONS):
+                next_label, next_question = CYBERBULLYING_CONTEXT_QUESTIONS[next_step]
+                add_message(
+                    "assistant",
+                    f"**Question {next_step + 1} of 5 — {next_label}**\n\n{next_question}",
+                )
+                st.session_state[cyber_context_key] = intake_state
+                st.rerun()
+            else:
+                context_lines = [
+                    "MESSAGE OR COMMENT TO ASSESS:",
+                    intake_state.get("incident_message", ""),
+                    "",
+                    "STUDENT-PROVIDED CONTEXT (treat as reported information, not independently verified facts):",
+                ]
+                for context_field, _context_question in CYBERBULLYING_CONTEXT_QUESTIONS:
+                    context_lines.append(
+                        f"{context_field}: {intake_state.get('answers', {}).get(context_field, 'Not provided')}"
+                    )
+                prompt_text = "\n".join(context_lines)
+                st.session_state.pop(cyber_context_key, None)
+                cyber_intake_preadded_user_message = True
+
 # An uploaded screenshot is context only; it must never trigger a response by itself.
 # Wait until the user explicitly submits a message with the Send button.
 if prompt_text:
@@ -1244,11 +1324,12 @@ if prompt_text:
         record_activity("Safety support alert", risk="High")
         st.rerun()
 
-    add_message(
-        "user",
-        clean_text if clean_text else "Please review the attached screenshot or meme.",
-        image_attached=uploaded_image is not None,
-    )
+    if not cyber_intake_preadded_user_message:
+        add_message(
+            "user",
+            clean_text if clean_text else "Please review the attached screenshot or meme.",
+            image_attached=uploaded_image is not None,
+        )
 
     if redacted_items:
         privacy_note = "🛡️ Privacy Shield redacted: " + ", ".join(redacted_items) + ".\n\n"
