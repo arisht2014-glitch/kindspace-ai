@@ -1289,7 +1289,7 @@ if st.session_state.pop(cyber_analyse_now_key, False):
         st.session_state.pop(cyber_context_key, None)
         cyber_intake_preadded_user_message = True
 
-if prompt_text and selected_mode == "Cyberbullying Detector" and not is_distress_alert(prompt_text):
+if prompt_text and selected_mode == "Cyberbullying Detector" and not cyber_intake_preadded_user_message and not is_distress_alert(prompt_text):
     cyber_text, _cyber_redactions = scrub_pii(prompt_text)
     intake_state = st.session_state.get(cyber_context_key)
 
