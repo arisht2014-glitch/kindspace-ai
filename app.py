@@ -1228,7 +1228,9 @@ if prompt_text:
             "Check a screenshot or meme (Image AI)": "Aurelora is analysing the image…",
         }.get(selected_mode, "Aurelora is working on your request…")
         loader_detail = (
-            "Understanding the context · Applying Aurelora's guidance · Preparing your response"
+            "Drafting a kinder version · Reviewing tone and meaning · Polishing the final message"
+            if selected_mode == "Rewrite it kindly"
+            else "Understanding the context · Applying Aurelora's guidance · Preparing your response"
         )
         with aurelora_loader(loader_title, loader_detail):
             assistant_response, details = build_ai_response(
