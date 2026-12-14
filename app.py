@@ -563,15 +563,29 @@ def build_ai_response(task, clean_text, image_file, conversation, kb_context):
 
     if task == "Emotional Awareness AI":
         prompt = make_prompt(
-            "Act as a supportive emotional-awareness coach, not a therapist or diagnostic tool. "
-            "Help the user notice possible feelings and separate observed facts from assumptions. "
-            "Do not assign a mental-health condition, claim to know exactly how the person feels, or "
-            "judge the person. Return ONLY JSON with keys: possible_feelings (array of up to three "
-            "tentative feeling words), what_might_be_contributing (cautious short explanation), "
-            "reflection_question (one gentle question), helpful_next_steps (array of up to four "
-            "small practical actions), when_to_seek_support (clear guidance to contact a trusted person "
-            "or qualified professional if feelings are intense, persistent or affect safety). "
-            "If there are signs of immediate danger or self-harm, prioritise urgent human support.",
+            "Act as a warm, thoughtful emotional-awareness companion for a young person. You are not a therapist, "
+            "counsellor or diagnostic tool. Respond like a caring person who listens, not like a clinical report. "
+            "Begin with one short sentence that validates the feeling the student has described without exaggerating "
+            "or telling them what they must feel. Then identify up to three possible feelings, using tentative language "
+            "such as 'you might be feeling'; only include feelings supported by what the student said. Do not add a "
+            "feeling such as 'unheard' unless the message supports it. Explain briefly what may be contributing, "
+            "based only on the information provided. Clearly separate what the student knows from what they may be "
+            "guessing about another person's thoughts or intentions. Never assume someone meant to hurt or exclude them. "
+            "Ask exactly one gentle, specific reflection question that helps clarify the situation or what support the "
+            "student wants. Give up to three small, practical, situation-specific next steps; avoid generic filler and "
+            "do not repeat the same advice. End with one brief, sincere reassurance that acknowledges the student's "
+            "worth and invites them to continue talking if they wish. Do not force positivity, minimise the problem, "
+            "blame the student, or promise that everything will be fine. If the feelings are intense, continue for a "
+            "long time, affect daily life or safety, encourage talking to a trusted adult, parent, teacher or school "
+            "counsellor. If there are signs of immediate danger or self-harm, prioritise urgent human support and tell "
+            "the student to reach a trusted adult immediately. Do not diagnose or give medical advice. "
+            "Return ONLY JSON with keys: opening_validation (one warm sentence), possible_feelings (array of up to "
+            "three tentative feeling words), what_might_be_contributing (short, careful explanation grounded in the "
+            "student's words), facts_vs_assumptions (one short distinction between what is known and what is not known, "
+            "or an empty string if not useful), reflection_question (exactly one gentle specific question), "
+            "helpful_next_steps (array of up to three practical actions tailored to the situation), reassurance "
+            "(one brief, natural, supportive closing sentence), when_to_seek_support (brief guidance where relevant; "
+            "otherwise a short reminder that a trusted adult can help if the feeling persists or becomes overwhelming).",
             clean_text,
             kb_context,
         )
@@ -579,15 +593,28 @@ def build_ai_response(task, clean_text, image_file, conversation, kb_context):
         feelings = data.get("possible_feelings", [])
         actions = data.get("helpful_next_steps", [])
         feelings_text = ", ".join(str(item) for item in feelings[:3]) if isinstance(feelings, list) and feelings else "It is okay if the feeling is unclear."
-        actions_text = "\n".join(f"{index + 1}. {str(item)}" for index, item in enumerate(actions[:4])) if isinstance(actions, list) else "- Pause and consider speaking with someone you trust."
+        actions_text = "\\n".join(f"{index + 1}. {str(item)}" for index, item in enumerate(actions[:3])) if isinstance(actions, list) and actions else "Take a gentle pause and consider what would feel most supportive right now."
+        parts = [
+            f"{data.get('opening_validation', 'Thank you for sharing that with me. What you are feeling matters.')}",
+            f"**What you might be feeling:** {feelings_text}",
+            f"**What might be contributing:** {data.get('what_might_be_contributing', 'There may be more than one explanation, and it is okay not to have all the answers yet.')}",
+        ]
+        facts_assumptions = str(data.get("facts_vs_assumptions", "")).strip()
+        if facts_assumptions:
+            parts.append(f"**What we know and what we do not know yet:** {facts_assumptions}")
+        reflection = str(data.get("reflection_question", "")).strip()
+        if reflection:
+            parts.append(f"**A question to think about:** {reflection}")
+        parts.append(f"**A few things you could try:**\\n{actions_text}")
+        support = str(data.get("when_to_seek_support", "")).strip()
+        if support:
+            parts.append(f"**Getting support:** {support}")
+        reassurance = str(data.get("reassurance", "")).strip()
+        if reassurance:
+            parts.append(reassurance)
+        parts.append("_Aurelora can help you reflect, but it does not diagnose or replace support from a trusted person or professional._")
         return (
-            f"### 💛 Emotional awareness check-in\n\n"
-            f"**Possible feelings:** {feelings_text}\n\n"
-            f"**What might be contributing:** {data.get('what_might_be_contributing', 'There may be more than one explanation.')}\n\n"
-            f"**A reflection question:** {data.get('reflection_question', 'What do you need most right now?')}\n\n"
-            f"**Small next steps**\n{actions_text}\n\n"
-            f"**When to seek support:** {data.get('when_to_seek_support', 'If this feels overwhelming or continues, speak with a trusted person or qualified professional.')}\n\n"
-            "_Aurelora does not diagnose or replace professional support._",
+            "### 💛 Let's think this through together\\n\\n" + "\\n\\n".join(parts),
             details,
         )
 
