@@ -69,7 +69,7 @@ class VideoTimingTests(unittest.TestCase):
 
     def test_long_audio_is_sped_up_without_changing_pitch_then_padded(self):
         self.assertEqual(audio_tempo_filter(40, 30), "atempo=1.33333,apad")
-        self.assertEqual(audio_tempo_filter(125, 30), "atempo=2.0,atempo=2.08333,apad")
+        self.assertEqual(audio_tempo_filter(125, 30), "atempo=2.0,atempo=2.0,atempo=1.04167,apad")
 
     def test_short_audio_is_padded_without_slowing_speech(self):
         self.assertEqual(audio_tempo_filter(25, 30), "apad")
