@@ -6,7 +6,7 @@ KindSpace AI is the GitHub project and repository name. The app interface is bra
 
 - **Cyberbullying Detector:** assess possible targeting patterns, distinguish a single disagreement from repeated behaviour, and suggest safer next steps.
 - **Emotional Awareness AI:** identify possible feeling words, reflect on what may be contributing, and consider practical coping and support options. It does not diagnose.
-- **Digital Citizenship Academy:** five short lessons with knowledge checks and AI-generated five-question practice quizzes.
+- **Digital Citizenship Quiz:** five short lessons with knowledge checks and AI-generated five-question practice quizzes.
 - **SafeSpace Dashboard:** show privacy-preserving session totals, safety-check trends, lesson completion and quiz progress.
 - **Check a message:** consider possible bullying, exclusion, hurtful language, threats, distress signals and claims that may need checking.
 - **Rewrite it kindly:** express a reasonable point more respectfully.
