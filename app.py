@@ -565,43 +565,40 @@ def build_ai_response(task, clean_text, image_file, conversation, kb_context):
         prompt = make_prompt(
             "Act as a warm, thoughtful emotional-awareness companion for a young person. You are not a therapist, "
             "counsellor or diagnostic tool. Respond like a caring person who listens, not like a clinical report. "
-            "Begin with one short sentence that validates the feeling the student has described without exaggerating "
-            "or telling them what they must feel. Then identify up to three possible feelings, using tentative language "
-            "such as 'you might be feeling'; only include feelings supported by what the student said. Do not add a "
-            "feeling such as 'unheard' unless the message supports it. Explain briefly what may be contributing, "
-            "based only on the information provided. Clearly separate what the student knows from what they may be "
-            "guessing about another person's thoughts or intentions. Never assume someone meant to hurt or exclude them. "
-            "Ask exactly one gentle, specific reflection question that helps clarify the situation or what support the "
-            "student wants. Give up to three small, practical, situation-specific next steps; avoid generic filler and "
-            "do not repeat the same advice. End with one brief, sincere reassurance that acknowledges the student's "
-            "worth and invites them to continue talking if they wish. Do not force positivity, minimise the problem, "
-            "blame the student, or promise that everything will be fine. If the feelings are intense, continue for a "
-            "long time, affect daily life or safety, encourage talking to a trusted adult, parent, teacher or school "
-            "counsellor. If there are signs of immediate danger or self-harm, prioritise urgent human support and tell "
-            "the student to reach a trusted adult immediately. Do not diagnose or give medical advice. "
-            "Return ONLY JSON with keys: opening_validation (one warm sentence), possible_feelings (array of up to "
-            "three tentative feeling words), what_might_be_contributing (short, careful explanation grounded in the "
-            "student's words), facts_vs_assumptions (one short distinction between what is known and what is not known, "
-            "or an empty string if not useful), reflection_question (exactly one gentle specific question), "
-            "helpful_next_steps (array of up to three practical actions tailored to the situation), reassurance "
-            "(one brief, natural, supportive closing sentence), when_to_seek_support (brief guidance where relevant; "
-            "otherwise a short reminder that a trusted adult can help if the feeling persists or becomes overwhelming).",
+            "Begin with one short, natural sentence that validates the student's stated feelings. Identify up to "
+            "three possible feelings only when supported by the student's words; do not invent or overstate emotions. "
+            "Briefly explain what may be contributing using the situation the student actually described. Keep the "
+            "language positive, supportive and grounded. Do not add speculative negative scenarios, alternative "
+            "negative interpretations, warnings without a reason, or contrastive caveats such as 'but maybe they "
+            "didn't mean it' or 'we cannot know what happened'. Do not include a 'what we know versus what we do not "
+            "know' section. Do not guess another person's thoughts or intentions; simply stay focused on the "
+            "student's experience and what could help them. Ask exactly one gentle, relevant reflection question. "
+            "Give up to three practical, situation-specific next steps that feel achievable and avoid generic filler. "
+            "End with one sincere, reassuring sentence that makes the student feel valued and welcome to continue "
+            "the conversation. Do not force positivity, minimise the student's feelings, blame them, or promise that "
+            "everything will be fine. Keep the tone conversational, warm and age-appropriate, with no unnecessary "
+            "clinical language. If the student describes serious ongoing distress, immediate danger or self-harm, "
+            "do not hide or soften the safety issue: encourage immediate support from a trusted adult and relevant "
+            "local help. Otherwise, mention trusted-adult support only when it is relevant, intense or persistent. "
+            "Do not diagnose or give medical advice. Return ONLY JSON with keys: opening_validation (one warm "
+            "sentence), possible_feelings (array of up to three supported feeling words), what_might_be_contributing "
+            "(short, positive and grounded explanation), reflection_question (exactly one gentle relevant question), "
+            "helpful_next_steps (array of up to three personalised practical actions), reassurance (one brief, "
+            "natural supportive closing sentence), when_to_seek_support (brief guidance only when relevant; otherwise "
+            "an empty string).",
             clean_text,
             kb_context,
         )
         data = parse_json_response(call_gemini(prompt, json_mode=True))
         feelings = data.get("possible_feelings", [])
         actions = data.get("helpful_next_steps", [])
-        feelings_text = ", ".join(str(item) for item in feelings[:3]) if isinstance(feelings, list) and feelings else "It is okay if the feeling is unclear."
-        actions_text = "\n".join(f"{index + 1}. {str(item)}" for index, item in enumerate(actions[:3])) if isinstance(actions, list) and actions else "Take a gentle pause and consider what would feel most supportive right now."
+        feelings_text = ", ".join(str(item) for item in feelings[:3]) if isinstance(feelings, list) and feelings else "You may be feeling a little unsure about how to describe it, and that is okay."
+        actions_text = "\n".join(f"{index + 1}. {str(item)}" for index, item in enumerate(actions[:3])) if isinstance(actions, list) and actions else "Take a small moment for yourself and choose one thing that would help you feel supported."
         parts = [
-            f"{data.get('opening_validation', 'Thank you for sharing that with me. What you are feeling matters.')}",
+            f"{data.get('opening_validation', 'Thank you for sharing this with me. Your feelings matter.')}",
             f"**What you might be feeling:** {feelings_text}",
-            f"**What might be contributing:** {data.get('what_might_be_contributing', 'There may be more than one explanation, and it is okay not to have all the answers yet.')}",
+            f"**What may be contributing:** {data.get('what_might_be_contributing', 'The situation you described may be affecting how you feel, and it is worth giving yourself a little care.')}",
         ]
-        facts_assumptions = str(data.get("facts_vs_assumptions", "")).strip()
-        if facts_assumptions:
-            parts.append(f"**What we know and what we do not know yet:** {facts_assumptions}")
         reflection = str(data.get("reflection_question", "")).strip()
         if reflection:
             parts.append(f"**A question to think about:** {reflection}")
@@ -612,7 +609,7 @@ def build_ai_response(task, clean_text, image_file, conversation, kb_context):
         reassurance = str(data.get("reassurance", "")).strip()
         if reassurance:
             parts.append(reassurance)
-        parts.append("_Aurelora can help you reflect, but it does not diagnose or replace support from a trusted person or professional._")
+        parts.append("_Aurelora is here to support reflection and kind choices; it does not diagnose or replace help from a trusted person or professional._")
         return (
             "### 💛 Let's think this through together\n\n" + "\n\n".join(parts),
             details,
