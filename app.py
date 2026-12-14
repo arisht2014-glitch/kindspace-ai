@@ -60,7 +60,7 @@ TASKS = [
     "Check a message (Tone & Safety)",
     "Rewrite it kindly",
     "Help me reply safely",
-    "Create an interactive kindness story",
+    "Interactive Story",
     "Check a screenshot or meme (Image AI)",
     "Video Creator",
 ]
@@ -713,7 +713,7 @@ def build_ai_response(task, clean_text, image_file, conversation, kb_context):
         )
         return call_gemini(prompt), details
 
-    if task == "Create an interactive kindness story":
+    if task == "Interactive Story":
         pending_story = conversation.get("pending_story")
         if pending_story:
             choices = [
@@ -751,7 +751,7 @@ def build_ai_response(task, clean_text, image_file, conversation, kb_context):
         story = parse_json_response(call_gemini(prompt, json_mode=True))
         conversation["pending_story"] = story
         return (
-            f"### 📖 A kindness story\n\n{story.get('story_part_1', '')}\n\n"
+            f"### 📖 Interactive Story\n\n{story.get('story_part_1', '')}\n\n"
             "**What would you do next? Reply with Option A, B, or C.**\n\n"
             f"- **Option A:** {story.get('choice_1', '')}\n"
             f"- **Option B:** {story.get('choice_2', '')}\n"
@@ -1453,7 +1453,7 @@ if prompt_text:
             "Check a message (Tone & Safety)": "Aurelora is checking the message…",
             "Rewrite it kindly": "Aurelora is creating a kinder version…",
             "Help me reply safely": "Aurelora is preparing a safe reply…",
-            "Create an interactive kindness story": "Aurelora is creating your story…",
+            "Interactive Story": "Aurelora is creating your story…",
             "Check a screenshot or meme (Image AI)": "Aurelora is analysing the image…",
         }.get(selected_mode, "Aurelora is working on your request…")
         loader_detail = (
