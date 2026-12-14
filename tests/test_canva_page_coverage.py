@@ -153,6 +153,42 @@ class CanvaPageCoverageTests(unittest.TestCase):
             canva._format_supports_all_pages({"page_numbers": ["one", 2]}, 2)
         )
 
+    def test_rich_video_scene_preserves_teaching_points_example_and_interaction(self):
+        section = canva._build_canva_slide_section({
+            "heading": "Think before you share",
+            "caption": "Check a post before forwarding it to friends.",
+            "key_points": [
+                "Look for the original source.",
+                "Check the date and context.",
+                "Compare with a trusted source.",
+                "This fourth point should be trimmed.",
+            ],
+            "example": "A dramatic screenshot may be old or edited.",
+            "interaction": "What would you check first?",
+            "choices": ["Original source", "Number of likes", "Who shared it"],
+            "visual_direction": "A student comparing a post with a trusted article.",
+        })
+
+        self.assertEqual(section["title"], "Think before you share")
+        self.assertIn("Look for the original source.", section["points"])
+        self.assertIn("Compare with a trusted source.", section["points"])
+        self.assertTrue(any(point.startswith("Real-life example:") for point in section["points"]))
+        interaction = next(point for point in section["points"] if point.startswith("Pause and participate:"))
+        self.assertIn("What would you check first?", interaction)
+        self.assertIn("A. Original source", interaction)
+        self.assertIn("C. Who shared it", interaction)
+        self.assertIn("Visual direction:", section["description"])
+
+    def test_rich_video_scene_has_a_caption_fallback_when_points_are_missing(self):
+        section = canva._build_canva_slide_section({
+            "heading": "A useful reminder",
+            "caption": "Pause, think and choose a helpful next step.",
+        })
+        self.assertEqual(
+            section["points"],
+            ["Pause, think and choose a helpful next step."],
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
