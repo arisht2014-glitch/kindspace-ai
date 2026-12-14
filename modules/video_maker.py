@@ -292,13 +292,13 @@ def _validate_plan(raw_data, duration):
         if not isinstance(item, dict):
             continue
         heading = str(item.get("heading", "")).strip()[:90]
-        caption = str(item.get("caption", "")).strip()[:260]
-        narration = str(item.get("narration", "")).strip()[:600]
-        key_points = clean_list(item.get("key_points"), 3, 125)
-        example = str(item.get("example", "")).strip()[:190]
-        interaction = str(item.get("interaction", "")).strip()[:170]
-        choices = clean_list(item.get("choices"), 3, 65)
-        visual_direction = str(item.get("visual_direction", "")).strip()[:260]
+        caption = str(item.get("caption", "")).strip()[:170]
+        narration = str(item.get("narration", "")).strip()[:480]
+        key_points = clean_list(item.get("key_points"), 3, 92)
+        example = str(item.get("example", "")).strip()[:130]
+        interaction = str(item.get("interaction", "")).strip()[:120]
+        choices = clean_list(item.get("choices"), 3, 36)
+        visual_direction = str(item.get("visual_direction", "")).strip()[:220]
 
         # Keep a useful slide even when a model omits one optional field.
         if not key_points and caption:
@@ -837,17 +837,17 @@ def render_video_maker(call_gemini, parse_json_response, generate_presentation_i
             "Return only valid JSON with keys title and scenes. Each scene must contain: heading, caption, "
             "key_points, example, interaction, choices, visual_direction and narration. "
             "Make the actual slide content noticeably more informative than a title and one short caption. "
-            "For every slide, write 2–3 meaningful key_points (each a short, specific teaching point), "
-            "one relatable mini-example, and one viewer interaction such as a quick question, prediction, "
-            "choose-an-option moment, or 10-second mini-challenge. Add 2–3 short choices when they genuinely "
-            "fit the interaction; otherwise return an empty choices array. Keep captions to 1–2 useful sentences. "
+            "For every slide, write 2–3 meaningful key_points (each under about 12 words), "
+            "one relatable mini-example (under 20 words), and one short viewer interaction (under 16 words), "
+            "choose-an-option moment, or 10-second mini-challenge. Add 2–3 short choices (under 5 words each) when they genuinely "
+            "fit the interaction; otherwise return an empty choices array. Keep captions to 1–2 useful sentences and about 25 words. "
             "Use a natural learning progression: introduce the idea, explain how it works, show a real-life "
             "example, invite the viewer to participate, and finish with a memorable takeaway or recap. "
             "Do not repeat the same question or generic example across slides. Make key points concrete, "
             "accurate and useful, not filler. Write visual_direction as a specific art brief for that slide, "
-            "describing people, objects, setting, action, comparison or process to illustrate. "
+            "describing people, objects, setting, action, comparison or process to illustrate in one sentence. "
             "Ask for rich, topic-specific images and diagrams, not generic decorative backgrounds. "
-            "Keep narration concise at about 20–30 spoken words per slide so the richer on-screen content "
+            "Keep narration concise at about 20–25 spoken words per slide so the richer on-screen content "
             "does not make the selected video duration excessively long. "
             "Keep the tone warm, factual, practical and age-appropriate. Finish with one memorable takeaway. "
             "Do not include dangerous instructions, graphic content, shaming, diagnoses, unsupported claims, "
