@@ -24,7 +24,7 @@ from modules.canva_integration import (
 
 ALLOWED_DURATIONS = tuple(range(30, 61))
 WIDTH, HEIGHT = 1280, 720
-VIDEO_ENGINE_VERSION = "2026.12.13-canva-video-v19"
+VIDEO_ENGINE_VERSION = "2026.12.14-canva-video-v20"
 
 
 def _font(size, bold=False):
@@ -277,15 +277,43 @@ def _validate_plan(raw_data, duration):
     scenes = raw_data.get("scenes")
     if not isinstance(scenes, list) or len(scenes) < 3:
         raise ValueError("The script needs at least three scenes. Please generate it again.")
+
+    def clean_list(value, limit, char_limit):
+        if not isinstance(value, list):
+            return []
+        return [
+            str(entry).strip()[:char_limit]
+            for entry in value
+            if str(entry).strip()
+        ][:limit]
+
     clean = []
     for item in scenes[:expected]:
         if not isinstance(item, dict):
             continue
         heading = str(item.get("heading", "")).strip()[:90]
-        caption = str(item.get("caption", "")).strip()[:220]
+        caption = str(item.get("caption", "")).strip()[:260]
         narration = str(item.get("narration", "")).strip()[:600]
+        key_points = clean_list(item.get("key_points"), 3, 125)
+        example = str(item.get("example", "")).strip()[:190]
+        interaction = str(item.get("interaction", "")).strip()[:170]
+        choices = clean_list(item.get("choices"), 3, 65)
+        visual_direction = str(item.get("visual_direction", "")).strip()[:260]
+
+        # Keep a useful slide even when a model omits one optional field.
+        if not key_points and caption:
+            key_points = [caption]
         if heading and caption and narration:
-            clean.append({"heading": heading, "caption": caption, "narration": narration})
+            clean.append({
+                "heading": heading,
+                "caption": caption,
+                "key_points": key_points,
+                "example": example,
+                "interaction": interaction,
+                "choices": choices,
+                "visual_direction": visual_direction,
+                "narration": narration,
+            })
     if len(clean) < 3:
         raise ValueError("The script was incomplete. Please generate it again.")
     return {
@@ -441,14 +469,17 @@ def _render_mp4(
                 if generate_presentation_image is not None:
                     try:
                         image_prompt = (
-                            "Create a polished, premium educational presentation illustration. "
-                            "No text, no letters, no watermarks, no logos. "
-                            "Use a cohesive modern editorial 3D/2.5D illustration style, "
-                            "cinematic soft lighting, refined depth, tasteful colors, clean composition. "
-                            f"Overall presentation topic: {plan.get('title', 'Aurelora AI')}. "
-                            f"This slide's idea: {scene['heading']}. Supporting context: {scene['caption']}. "
-                            "Show one clear visual metaphor that explains this exact slide idea. "
-                            "Keep the main subject centered and leave breathing room around it."
+                            "Create a rich, polished 16:9 educational slide illustration with a clear visual hierarchy. "
+                            "No text, letters, numbers, watermarks or logos. Use a cohesive premium 3D/2.5D editorial "
+                            "style, cinematic soft lighting, dimensional depth and the Aurelora navy, teal and violet palette. "
+                            "Build one strong hero scene plus two smaller supporting visual moments or mini-vignettes "
+                            "that clarify the idea (for example a sequence, comparison, objects or character reactions). "
+                            "Keep each visual element distinct and readable; do not make a busy collage. "
+                            f"Overall topic: {plan.get('title', 'Aurelora AI')}. Slide idea: {scene['heading']}. "
+                            f"Context: {scene['caption']}. "
+                            f"Visual direction: {scene.get('visual_direction', '')}. "
+                            f"Supporting teaching points: {'; '.join(scene.get('key_points', [])[:3])}. "
+                            "Use inclusive, age-appropriate characters and realistic details. Avoid generic stock-photo styling."
                         )
                         visual = generate_presentation_image(image_prompt)
                     except Exception:
@@ -557,36 +588,80 @@ def _build_canva_import_pptx(plan, generate_presentation_image=None):
     if not scenes:
         raise RuntimeError("Aurelora did not create any slide scenes to import into Canva.")
 
+    def add_bullet_list(slide, items, x, y, w, h, size=14):
+        shape = slide.shapes.add_textbox(Inches(x), Inches(y), Inches(w), Inches(h))
+        frame = shape.text_frame
+        frame.clear()
+        frame.word_wrap = True
+        frame.margin_left = Inches(0.03)
+        frame.margin_right = Inches(0.03)
+        frame.margin_top = Inches(0.02)
+        frame.margin_bottom = Inches(0.02)
+        for item_index, item in enumerate(items[:3]):
+            paragraph = frame.paragraphs[0] if item_index == 0 else frame.add_paragraph()
+            paragraph.text = "•  " + str(item)
+            paragraph.font.name = "Aptos"
+            paragraph.font.size = Pt(size)
+            paragraph.font.color.rgb = white
+            paragraph.space_after = Pt(7)
+
     for index, scene in enumerate(scenes, start=1):
         slide = deck.slides.add_slide(blank)
         slide.background.fill.solid()
         slide.background.fill.fore_color.rgb = navy
 
-        # Branded editorial frame, built from editable Canva-importable elements.
+        # A content-rich editorial layout: teaching points and an example on the
+        # left, a substantial topic illustration and visual cue strip on the right.
         add_shape(slide, MSO_SHAPE.RECTANGLE, 0, 0, 0.09, 7.5, teal)
-        add_shape(slide, MSO_SHAPE.OVAL, 9.1, 0.0, 4.1, 4.1, panel)
-        add_shape(slide, MSO_SHAPE.OVAL, 10.25, 4.75, 3.0, 3.0, violet)
-        add_shape(slide, MSO_SHAPE.ROUNDED_RECTANGLE, 7.35, 1.1, 5.15, 5.45, panel)
+        add_shape(slide, MSO_SHAPE.ROUNDED_RECTANGLE, 7.25, 1.08, 5.25, 5.55, panel)
         add_shape(slide, MSO_SHAPE.ROUNDED_RECTANGLE, 0.72, 1.08, 2.1, 0.38, RGBColor(18, 67, 78))
 
         add_text(slide, "AURELORA  •  LEARNING STUDIO", 0.86, 0.42, 4.8, 0.35, 12, teal, True)
         add_text(slide, f"KEY IDEA  {index:02d}", 0.88, 1.16, 1.8, 0.2, 9, teal, True)
-        add_text(slide, scene.get("heading", "Key idea"), 0.82, 1.82, 6.05, 1.75, 30, white, True, "Aptos Display")
-        add_text(slide, scene.get("caption", ""), 0.86, 4.05, 5.95, 1.35, 19, muted, False)
+        add_text(slide, scene.get("heading", "Key idea"), 0.82, 1.68, 6.1, 0.92, 27, white, True, "Aptos Display")
+        add_text(slide, scene.get("caption", ""), 0.86, 2.63, 5.98, 0.72, 15, muted, False)
+
+        points = scene.get("key_points") or []
+        if not points:
+            points = [scene.get("caption", "Remember the key idea.")]
+        add_bullet_list(slide, points, 0.90, 3.38, 5.98, 1.35, size=14)
+
+        example = str(scene.get("example", "")).strip()
+        if example:
+            add_shape(slide, MSO_SHAPE.ROUNDED_RECTANGLE, 0.82, 4.82, 6.08, 0.62, RGBColor(19, 56, 74))
+            add_text(slide, "REAL-LIFE EXAMPLE  ·  " + example, 0.98, 4.94, 5.78, 0.39, 11, white, False)
+
+        interaction = str(scene.get("interaction", "")).strip()
+        choices = scene.get("choices") or []
+        if interaction:
+            interaction_text = "PAUSE & PARTICIPATE  ·  " + interaction
+            if choices:
+                interaction_text += "   " + "  |  ".join(
+                    f"{chr(65 + choice_index)}. {choice}"
+                    for choice_index, choice in enumerate(choices[:3])
+                )
+            add_shape(slide, MSO_SHAPE.ROUNDED_RECTANGLE, 0.82, 5.57, 6.08, 0.88, RGBColor(26, 48, 82))
+            add_text(slide, interaction_text, 0.98, 5.69, 5.78, 0.65, 11, teal, True)
+
         add_text(slide, str(plan.get("title") or "Aurelora AI")[:65], 0.86, 6.78, 5.9, 0.28, 10, muted, True)
         add_text(slide, f"{index:02d}  /  {len(scenes):02d}", 11.42, 6.82, 0.85, 0.25, 10, white, True)
 
-        # Use Aurelora's available image model for a topic-specific visual;
-        # retain the designed geometric panel if image generation is unavailable.
+        # Generate one rich topic image per slide. The illustration includes a
+        # hero scene and smaller supporting moments rather than a lone icon.
         if callable(generate_presentation_image):
+            visual_context = "; ".join(str(point) for point in points[:3])
             prompt = (
-                "Create a polished 16:9 educational presentation illustration, no text, no lettering, "
-                "no logos. Visualize this single lesson idea clearly and age-appropriately: "
-                + str(scene.get("heading", ""))
-                + ". Supporting context: "
-                + str(scene.get("caption", ""))
-                + ". Premium editorial illustration, elegant lighting, clean composition, "
-                  "deep blue, teal and violet visual palette."
+                "Create a polished 16:9 educational presentation illustration, with no text, "
+                "letters, numbers, logos or watermarks. Make a visually rich but uncluttered "
+                "editorial 3D/2.5D composition: one large hero scene plus two smaller supporting "
+                "visual vignettes or mini-panels that explain the same idea. Use dimensional "
+                "objects, characters, visual sequences and meaningful details rather than abstract "
+                "decoration. Use an elegant navy, teal and violet palette with cinematic lighting. "
+                "Keep all content age-appropriate and legible at presentation size. "
+                + "Slide idea: " + str(scene.get("heading", ""))
+                + ". Caption: " + str(scene.get("caption", ""))
+                + ". Teaching points: " + visual_context
+                + ". Visual direction: " + str(scene.get("visual_direction", ""))
             )
             try:
                 visual = generate_presentation_image(prompt)
@@ -596,12 +671,22 @@ def _build_canva_import_pptx(plan, generate_presentation_image=None):
                     visual.convert("RGB").save(visual_bytes, format="PNG", optimize=True)
                     visual_bytes.seek(0)
                     slide.shapes.add_picture(
-                        visual_bytes, Inches(7.62), Inches(1.36),
-                        width=Inches(4.6), height=Inches(4.9)
+                        visual_bytes, Inches(7.48), Inches(1.32),
+                        width=Inches(4.78), height=Inches(4.48)
                     )
             except Exception:
-                # The designed vector composition is the deliberate fallback.
+                # The designed vector composition remains the deliberate fallback.
                 pass
+
+        # Three editable visual cue tiles add a second layer of visual storytelling.
+        cue_points = points[:3]
+        for cue_index in range(3):
+            cue = str(cue_points[cue_index]) if cue_index < len(cue_points) else ["NOTICE", "THINK", "CHOOSE"][cue_index]
+            cue = re.sub(r"[^A-Za-z0-9 ]+", "", cue).strip().upper()[:18] or f"IDEA {cue_index + 1}"
+            x = 7.48 + cue_index * 1.62
+            add_shape(slide, MSO_SHAPE.ROUNDED_RECTANGLE, x, 5.94, 1.48, 0.43,
+                      RGBColor(24, 70, 82) if cue_index != 1 else RGBColor(57, 48, 94))
+            add_text(slide, cue, x + 0.07, 6.05, 1.34, 0.20, 8, teal, True)
 
     output = io.BytesIO()
     deck.save(output)
@@ -746,13 +831,27 @@ def render_video_maker(call_gemini, parse_json_response, generate_presentation_i
         add_message("user", topic.strip())
         scene_count = 4 + (int(duration) - 30) // 15
         prompt = (
-            "You are Aurelora AI's student-friendly educational video script writer. "
+            "You are Aurelora AI's student-friendly educational presentation writer and learning-experience designer. "
             f"Topic: {json.dumps(topic.strip(), ensure_ascii=False)}. "
             f"Create a script for a {duration}-second presentation-style video with exactly {scene_count} scenes. "
-            "Return only JSON with keys title and scenes. Each scene must contain heading, caption, narration. "
-            "Keep each on-screen caption to 12 words or fewer. Make every slide communicate one clear idea with a short, visually strong heading and concise caption. Vary the ideas across scenes and avoid repeating points. Make narration warm, factual, practical and age-appropriate. "
-            "Finish with one helpful takeaway. Do not include dangerous instructions, graphic content, shaming, "
-            "diagnoses, unsupported claims, or personal data."
+            "Return only valid JSON with keys title and scenes. Each scene must contain: heading, caption, "
+            "key_points, example, interaction, choices, visual_direction and narration. "
+            "Make the actual slide content noticeably more informative than a title and one short caption. "
+            "For every slide, write 2–3 meaningful key_points (each a short, specific teaching point), "
+            "one relatable mini-example, and one viewer interaction such as a quick question, prediction, "
+            "choose-an-option moment, or 10-second mini-challenge. Add 2–3 short choices when they genuinely "
+            "fit the interaction; otherwise return an empty choices array. Keep captions to 1–2 useful sentences. "
+            "Use a natural learning progression: introduce the idea, explain how it works, show a real-life "
+            "example, invite the viewer to participate, and finish with a memorable takeaway or recap. "
+            "Do not repeat the same question or generic example across slides. Make key points concrete, "
+            "accurate and useful, not filler. Write visual_direction as a specific art brief for that slide, "
+            "describing people, objects, setting, action, comparison or process to illustrate. "
+            "Ask for rich, topic-specific images and diagrams, not generic decorative backgrounds. "
+            "Keep narration concise at about 20–30 spoken words per slide so the richer on-screen content "
+            "does not make the selected video duration excessively long. "
+            "Keep the tone warm, factual, practical and age-appropriate. Finish with one memorable takeaway. "
+            "Do not include dangerous instructions, graphic content, shaming, diagnoses, unsupported claims, "
+            "invented statistics, or personal data."
         )
 
         # Automatically use curated GitHub teaching material in the background.
