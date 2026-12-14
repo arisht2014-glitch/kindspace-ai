@@ -15,6 +15,7 @@ from modules.dashboard import record_activity, record_session_start
 from modules.academy import render_academy, validate_generated_quiz
 from modules.video_maker import render_video_maker
 from modules.ui import aurelora_loader
+from modules.rewrite import REWRITE_WITH_KINDNESS_INSTRUCTIONS
 from modules.safespace import render_safespace_dashboard
 from modules.history import (
     add_message,
@@ -547,35 +548,18 @@ def build_ai_response(task, clean_text, image_file, conversation, kb_context):
 
     if task == "Rewrite it kindly":
         prompt = make_prompt(
-            "IMPORTANT: This is a rewriting/editing task, NOT a conversation or reply task. Treat the "
-            "student-submitted text as a draft written by the student. Rewrite THAT SAME MESSAGE so it is "
-            "kinder, calmer, and respectful, while keeping the original speaker, recipient, point of view, "
-            "and communicative intent. Preserve what the original speaker is trying to say (for example, "
-            "a request stays a request, a boundary stays a boundary, an opinion stays the same opinion, "
-            "and an instruction stays the same instruction). Change only the wording needed to remove "
-            "rudeness, shouting, insults, or unnecessarily harsh phrasing. Do NOT answer the message, "
-            "write a comeback, speak as the recipient, or invent a different request or reason. "
-            "Do not turn a command to stop into a request for a turn to speak.\n"
-            "Examples:\n"
-            "Input: SHUT UP!!!!!!!!!!!!\n"
-            "Correct kinder rewrite: Please stop talking.\n"
-            "Incorrect (this is a reply from the other person's perspective): "
-            "Could you please give me a turn to share my thoughts, too?\n"
-            "Input: GIVE ME MY PEN BACK NOW!!!\n"
-            "Correct kinder rewrite: Please give me my pen back now.\n"
-            "The kind_rewrite field must contain ONLY the rewritten message itself, with no introduction, "
-            "quotation marks, or explanation. The why_better field must briefly explain how the wording "
-            "became more respectful without changing the message's meaning. If the original text expresses "
-            "a harmful threat or abusive intent, replace that harmful intent with a safe, respectful boundary "
-            "rather than making the threat sound polite. Return ONLY JSON with exactly these keys: "
-            "kind_rewrite and why_better.",
+            REWRITE_WITH_KINDNESS_INSTRUCTIONS,
             clean_text,
             kb_context,
         )
         data = parse_json_response(call_gemini(prompt, json_mode=True))
+        kind_rewrite = str(data.get("kind_rewrite", "")).strip()
+        why_better = str(data.get("why_better", "")).strip()
+        if not kind_rewrite or not why_better:
+            raise ValueError("The rewrite response was incomplete. Please try again.")
         return (
-            f"### ✨ A kinder version\n\n{data.get('kind_rewrite', '')}\n\n"
-            f"**Why this works better:** {data.get('why_better', '')}",
+            f"### ✨ A kinder version\n\n{kind_rewrite}\n\n"
+            f"**Why this works better:** {why_better}",
             details,
         )
 
