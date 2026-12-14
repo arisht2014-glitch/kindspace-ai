@@ -14,6 +14,7 @@ PURE_HELPERS = {
     "_distribute_word_budget",
     "_limit_narration_words",
     "_audio_tempo_filter",
+    "_compact_cue_label",
 }
 
 tree = ast.parse(SOURCE)
@@ -35,6 +36,7 @@ narration_word_budget = namespace["_narration_word_budget"]
 distribute_word_budget = namespace["_distribute_word_budget"]
 limit_narration_words = namespace["_limit_narration_words"]
 audio_tempo_filter = namespace["_audio_tempo_filter"]
+compact_cue_label = namespace["_compact_cue_label"]
 
 
 class VideoTimingTests(unittest.TestCase):
@@ -90,6 +92,14 @@ class VideoTimingTests(unittest.TestCase):
     def test_script_prompt_is_duration_aware(self):
         self.assertIn("The complete voice-over must fit a hard runtime of exactly", SOURCE)
         self.assertIn("Use no more than {narration_word_budget} spoken words", SOURCE)
+
+    def test_cue_labels_keep_complete_words_instead_of_midword_clipping(self):
+        self.assertEqual(compact_cue_label("Causes serious emotional harm", "IDEA 1"), "Causes serious")
+        self.assertEqual(compact_cue_label("Differs from factual information", "IDEA 2"), "Differs from")
+        self.assertEqual(compact_cue_label("Involves repeated behaviour", "IDEA 3"), "Involves repeated")
+
+    def test_empty_cue_labels_use_the_numbered_fallback(self):
+        self.assertEqual(compact_cue_label("!!!", "IDEA 3"), "IDEA 3")
 
 
 if __name__ == "__main__":
