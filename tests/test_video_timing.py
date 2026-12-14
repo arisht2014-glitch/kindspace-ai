@@ -73,6 +73,7 @@ class VideoTimingTests(unittest.TestCase):
 
     def test_short_audio_is_padded_without_slowing_speech(self):
         self.assertEqual(audio_tempo_filter(25, 30), "apad")
+        self.assertEqual(audio_tempo_filter(10, 30), "apad")
 
     def test_rendering_no_longer_extends_duration_to_fit_narration(self):
         self.assertNotIn("actual_duration", SOURCE)
