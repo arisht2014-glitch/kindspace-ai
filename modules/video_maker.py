@@ -24,7 +24,7 @@ from modules.canva_integration import (
 
 ALLOWED_DURATIONS = tuple(range(30, 61))
 WIDTH, HEIGHT = 1280, 720
-VIDEO_ENGINE_VERSION = "2026.12.14-canva-video-v21"
+VIDEO_ENGINE_VERSION = "2026.12.14-canva-video-v22"
 
 
 def _font(size, bold=False):
@@ -589,17 +589,22 @@ def _render_mp4(
                 if generate_presentation_image is not None:
                     try:
                         image_prompt = (
-                            "Create a rich, polished 16:9 educational slide illustration with a clear visual hierarchy. "
-                            "No text, letters, numbers, watermarks or logos. Use a cohesive premium 3D/2.5D editorial "
-                            "style, cinematic soft lighting, dimensional depth and the Aurelora navy, teal and violet palette. "
-                            "Build one strong hero scene plus two smaller supporting visual moments or mini-vignettes "
-                            "that clarify the idea (for example a sequence, comparison, objects or character reactions). "
-                            "Keep each visual element distinct and readable; do not make a busy collage. "
-                            f"Overall topic: {plan.get('title', 'Aurelora AI')}. Slide idea: {scene['heading']}. "
-                            f"Context: {scene['caption']}. "
-                            f"Visual direction: {scene.get('visual_direction', '')}. "
-                            f"Supporting teaching points: {'; '.join(scene.get('key_points', [])[:3])}. "
-                            "Use inclusive, age-appropriate characters and realistic details. Avoid generic stock-photo styling."
+                            "Create a premium, studio-quality 16:9 key visual for a professionally art-directed educational film. "
+                            "Render with exceptional detail, refined materials, realistic light transport, cinematic depth, "
+                            "beautiful composition, expressive faces and carefully designed foreground/midground/background. "
+                            "Use a sophisticated high-end 3D animated editorial look with tactile surfaces, nuanced textures, "
+                            "soft volumetric lighting, subtle rim light, natural shadows and rich but controlled color grading. "
+                            "Use the Aurelora navy, teal and violet palette as accents, not as a flat color wash. "
+                            "Create one unmistakable hero moment plus two small, visually integrated supporting moments. "
+                            "Every object and character must directly explain this slide's lesson; avoid generic stock imagery, "
+                            "flat icons, empty panels, repetitive compositions and random decorative objects. "
+                            "No text, letters, numbers, watermarks, logos or UI. "
+                            f"Overall lesson: {plan.get('title', 'Aurelora AI')}. Scene: {scene['heading']}. "
+                            f"Meaning and context: {scene['caption']}. "
+                            f"Art direction: {scene.get('visual_direction', '')}. "
+                            f"Teaching details to depict: {'; '.join(scene.get('key_points', [])[:3])}. "
+                            "Use age-appropriate, diverse characters with natural poses and believable expressions. "
+                            "Make the image look like a frame from a premium animated educational series."
                         )
                         visual = generate_presentation_image(image_prompt)
                     except Exception:
@@ -774,12 +779,14 @@ def _build_canva_import_pptx(plan, generate_presentation_image=None):
         if callable(generate_presentation_image):
             visual_context = "; ".join(str(point) for point in points[:3])
             prompt = (
-                "Create a polished 16:9 educational illustration for a student learning presentation. "
-                "Show a clear central story scene and two smaller supporting visual moments that help "
-                "explain the topic. Use friendly, expressive, age-appropriate characters and meaningful "
-                "objects; make the visual specific to the slide rather than a generic decorative image. "
-                "Use a premium 3D/2.5D editorial style, cinematic soft lighting, crisp details and a "
-                "navy, teal and violet palette. No text, letters, numbers, logos or watermarks. "
+                "Create a premium, studio-quality 16:9 hero illustration for a professionally art-directed "
+                "educational film. Use exceptional image detail, refined 3D materials, realistic lighting, "
+                "beautiful depth, expressive age-appropriate characters, natural poses and cinematic composition. "
+                "Show one clear story moment with two supporting visual details that make the lesson instantly "
+                "understandable. Use tactile textures, subtle volumetric and rim lighting, nuanced shadows, "
+                "and elegant color grading with Aurelora navy, teal and violet accents. "
+                "Make every object and character specific to this slide; do not use generic stock-photo layouts, "
+                "flat clip-art, empty shapes or repeated compositions. No text, letters, numbers, logos or watermarks. "
                 + "Slide idea: " + str(scene.get("heading", ""))
                 + ". Caption: " + str(scene.get("caption", ""))
                 + ". Teaching points: " + visual_context
@@ -841,7 +848,6 @@ def render_video_maker(call_gemini, parse_json_response, generate_presentation_i
 
     st.markdown("# 🎬 Aurelora Video Creator")
     st.write("Create a video with Canva-designed visuals and Aurelora voice narration.")
-    st.caption(f"Video engine build: {VIDEO_ENGINE_VERSION} · Canva design · AI voice narration")
     if previous_version != VIDEO_ENGINE_VERSION and had_old_video:
         st.info("Aurelora's video creator has been updated. Create a new video to use the latest Canva and narration workflow.")
 
@@ -904,7 +910,6 @@ def render_video_maker(call_gemini, parse_json_response, generate_presentation_i
             language="toml",
         )
     elif canva_is_connected():
-        st.caption("✨ Canva is connected securely. Aurelora will reconnect and refresh authorization automatically in the background.")
 
     # Reuse the exact same active conversation used by Aurelora's other tools.
     # Strip legacy technical captions from already-saved assistant messages too.
