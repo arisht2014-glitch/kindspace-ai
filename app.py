@@ -593,7 +593,7 @@ def build_ai_response(task, clean_text, image_file, conversation, kb_context):
         feelings = data.get("possible_feelings", [])
         actions = data.get("helpful_next_steps", [])
         feelings_text = ", ".join(str(item) for item in feelings[:3]) if isinstance(feelings, list) and feelings else "It is okay if the feeling is unclear."
-        actions_text = "\\n".join(f"{index + 1}. {str(item)}" for index, item in enumerate(actions[:3])) if isinstance(actions, list) and actions else "Take a gentle pause and consider what would feel most supportive right now."
+        actions_text = "\n".join(f"{index + 1}. {str(item)}" for index, item in enumerate(actions[:3])) if isinstance(actions, list) and actions else "Take a gentle pause and consider what would feel most supportive right now."
         parts = [
             f"{data.get('opening_validation', 'Thank you for sharing that with me. What you are feeling matters.')}",
             f"**What you might be feeling:** {feelings_text}",
@@ -605,7 +605,7 @@ def build_ai_response(task, clean_text, image_file, conversation, kb_context):
         reflection = str(data.get("reflection_question", "")).strip()
         if reflection:
             parts.append(f"**A question to think about:** {reflection}")
-        parts.append(f"**A few things you could try:**\\n{actions_text}")
+        parts.append(f"**A few things you could try:**\n{actions_text}")
         support = str(data.get("when_to_seek_support", "")).strip()
         if support:
             parts.append(f"**Getting support:** {support}")
@@ -614,7 +614,7 @@ def build_ai_response(task, clean_text, image_file, conversation, kb_context):
             parts.append(reassurance)
         parts.append("_Aurelora can help you reflect, but it does not diagnose or replace support from a trusted person or professional._")
         return (
-            "### 💛 Let's think this through together\\n\\n" + "\\n\\n".join(parts),
+            "### 💛 Let's think this through together\n\n" + "\n\n".join(parts),
             details,
         )
 
