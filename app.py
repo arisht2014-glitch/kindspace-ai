@@ -18,6 +18,8 @@ from modules.ui import aurelora_loader
 from modules.rewrite import (
     REWRITE_WITH_KINDNESS_INSTRUCTIONS,
     REWRITE_QUALITY_REVIEW_INSTRUCTIONS,
+    REWRITE_MODEL_ID,
+    REWRITE_BACKUP_MODEL_ID,
     build_rewrite_review_input,
     validate_rewrite_payload,
 )
@@ -338,40 +340,50 @@ def parse_json_response(raw):
 
 
 
-def call_gemini_rewrite_review(prompt):
-    """Use the configured review model for a second-pass edit, then fall back safely."""
-    review_model = os.getenv(
-        "AURELORA_REWRITE_REVIEW_MODEL",
-        TEXT_FALLBACK_MODEL_ID or MODEL_ID,
-    )
-    if not review_model or review_model == MODEL_ID:
-        return validate_rewrite_payload(
-            parse_json_response(call_gemini(prompt, json_mode=True))
-        )
-
-    review_config = types.GenerateContentConfig(
+def call_gemini_rewrite_model(prompt):
+    """Use Gemini 4 Hydrogen first and exactly one configured backup if needed."""
+    hydrogen_config = types.GenerateContentConfig(
         response_mime_type="application/json",
         max_output_tokens=2048,
         thinking_config=types.ThinkingConfig(thinking_level="LOW"),
     )
     try:
         response = _generate_content_with_retry(
-            review_model,
+            REWRITE_MODEL_ID,
             [prompt],
-            review_config,
+            hydrogen_config,
             attempts=2,
         )
         raw = getattr(response, "text", None)
         if not raw:
-            raise ValueError("The rewrite reviewer returned an empty response.")
+            raise ValueError("Gemini 4 Hydrogen returned an empty rewrite response.")
         return validate_rewrite_payload(parse_json_response(raw))
-    except Exception:
-        # Do not make the feature unavailable just because the review model is busy
-        # or its configured model ID is not enabled for this API key.
-        return validate_rewrite_payload(
-            parse_json_response(call_gemini(prompt, json_mode=True))
+    except Exception as hydrogen_error:
+        backup_config = types.GenerateContentConfig(
+            temperature=0.5,
+            response_mime_type="application/json",
+            max_output_tokens=2048,
         )
-
+        try:
+            response = _generate_content_with_retry(
+                REWRITE_BACKUP_MODEL_ID,
+                [prompt],
+                backup_config,
+                attempts=2,
+            )
+            raw = getattr(response, "text", None)
+            if not raw:
+                raise ValueError("The backup model returned an empty rewrite response.")
+            st.info(
+                f"Hydrogen is temporarily unavailable. Aurelora used its configured "
+                f"backup model ({REWRITE_BACKUP_MODEL_ID}) for this rewrite."
+            )
+            return validate_rewrite_payload(parse_json_response(raw))
+        except Exception as backup_error:
+            raise RuntimeError(
+                "Aurelora could not complete the rewrite with Gemini 4 Hydrogen or "
+                "its configured backup model. Please try again."
+            ) from backup_error
 
 
 def generate_narration_audio(text):
@@ -595,7 +607,7 @@ def build_ai_response(task, clean_text, image_file, conversation, kb_context):
             "Prioritise natural, kind, age-appropriate communication. Do not change the speaker's intent.",
         )
         draft_data = validate_rewrite_payload(
-            parse_json_response(call_gemini(draft_prompt, json_mode=True))
+            call_gemini_rewrite_model(draft_prompt)
         )
 
         # Pass 2: independently review and polish the draft against the original.
@@ -608,7 +620,7 @@ def build_ai_response(task, clean_text, image_file, conversation, kb_context):
             review_input,
             "Apply the rewrite quality checklist. The original message is authoritative; the draft may be improved.",
         )
-        final_data = call_gemini_rewrite_review(review_prompt)
+        final_data = call_gemini_rewrite_model(review_prompt)
 
         return (
             f"### ✨ A kinder version\n\n{final_data['kind_rewrite']}\n\n"
