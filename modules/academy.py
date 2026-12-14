@@ -1,4 +1,4 @@
-"""Digital Citizenship Academy: curated micro-lessons and interactive quizzes.
+"""Digital Citizenship Quiz: curated micro-lessons and interactive quizzes.
 
 Progress is session-local and stores only lesson IDs, attempts, and scores.
 """
@@ -260,7 +260,7 @@ def _record_progress(lesson_id, title, result, progress_key):
         "updated_at": datetime.now().astimezone().isoformat(timespec="seconds"),
     }
     record_activity(
-        feature=f"Digital Citizenship Academy: {title}",
+        feature=f"Digital Citizenship Quiz: {title}",
         score=result["score"],
     )
     events = st.session_state.setdefault("ks_learning_events", [])
@@ -311,7 +311,7 @@ def _render_quiz(lesson_id, title, questions, key_prefix, progress_key="ks_quiz_
 
 
 def render_academy(generate_quiz_callback=None):
-    st.title("🎓 Digital Citizenship Academy")
+    st.title("🎓 Digital Citizenship Quiz")
     st.caption("Short lessons and practical quizzes to help build safer, kinder and more responsible digital habits.")
     progress = st.session_state.setdefault("ks_quiz_progress", {})
 
