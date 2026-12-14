@@ -104,7 +104,7 @@ def render_safespace_dashboard():
     m5.metric("High-priority flags", high_flags)
 
     st.divider()
-    st.subheader("📚 Digital Citizenship Academy progress")
+    st.subheader("📚 Digital Citizenship Quiz progress")
     p1, p2, p3 = st.columns(3)
     p1.metric("Lessons completed", f"{completed_lessons}/{total_lessons}")
     p2.metric("Quiz attempts", quiz_attempts + generated_attempts)
