@@ -909,8 +909,6 @@ def render_video_maker(call_gemini, parse_json_response, generate_presentation_i
             'CANVA_CLIENT_SECRET = "your-matching-canva-client-secret"',
             language="toml",
         )
-    elif canva_is_connected():
-
     # Reuse the exact same active conversation used by Aurelora's other tools.
     # Strip legacy technical captions from already-saved assistant messages too.
     for message in conversation["messages"]:
