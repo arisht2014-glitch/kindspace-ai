@@ -6,6 +6,7 @@ import json
 # Rewrite generation and review are deliberately locked to this model.
 # Do not inherit the general chat model or an environment-selected fallback.
 REWRITE_MODEL_ID = "gemini-4-hydrogen"
+REWRITE_BACKUP_MODEL_ID = "gemini-3.5-flash-lite"
 
 
 REWRITE_WITH_KINDNESS_INSTRUCTIONS = """
