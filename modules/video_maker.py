@@ -657,6 +657,12 @@ def _render_mp4(
                 if result.returncode or not output.exists() or output.stat().st_size < 5000:
                     detail = (result.stderr or result.stdout or "FFmpeg could not combine the Canva video and narration.")[-900:]
                     raise RuntimeError(detail)
+                rendered_duration = _probe_media_duration(ffmpeg, output)
+                if rendered_duration is not None and abs(rendered_duration - target_duration) > 0.20:
+                    raise RuntimeError(
+                        f"The exported video is {rendered_duration:.2f} seconds; "
+                        f"the selected duration is {target_duration:.0f} seconds."
+                    )
                 if audio_path:
                     return output.read_bytes(), "Canva presentation MP4", None
                 warning = "Narration could not be generated, so this MP4 has no voice-over. " + " | ".join(audio_errors)
@@ -771,6 +777,12 @@ def _render_mp4(
         else:
             output.write_bytes(silent_video.read_bytes())
             render_source = "Canva slide exports (silent)" if slide_images else "Aurelora slide renderer (silent)"
+        rendered_duration = _probe_media_duration(ffmpeg, output)
+        if rendered_duration is not None and abs(rendered_duration - target_duration) > 0.20:
+            raise RuntimeError(
+                f"The rendered video is {rendered_duration:.2f} seconds; "
+                f"the selected duration is {target_duration:.0f} seconds."
+            )
         warnings = [item for item in [canva_error, "Narration unavailable: " + " | ".join(audio_errors) if not audio_path and audio_errors else None] if item]
         return output.read_bytes(), render_source, " | ".join(warnings) or None
 
