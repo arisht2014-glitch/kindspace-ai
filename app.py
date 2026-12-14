@@ -864,7 +864,6 @@ def build_ai_response(
                 target_paragraphs,
             )
             conversation["pending_story"] = None
-            actual_paragraphs = len(whole_story.split("\n\n"))
             return (
                 f"### 📖 Your complete story\n\n"
                 f"{whole_story}",
@@ -1389,8 +1388,9 @@ if selected_mode == "Interactive Story":
             help="Choose how many narrative paragraphs the complete story should contain.",
         )
     st.caption(
-        "These are separate controls. The word target applies to the complete story; "
-        "the paragraph target is shared between the opening and the ending. Choices are not counted."
+        "After you choose A, B or C, Aurelora rewrites the complete story from the beginning. "
+        "The final story will contain exactly the paragraph count you selected, with a maximum "
+        "of 2,500 words. Choice labels are not counted as story paragraphs."
     )
 
 # ---------------------------------------------------------------------
