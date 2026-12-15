@@ -1,7 +1,5 @@
 """Checkbox-based, optional context preferences for Aurelora's AI tools."""
 
-import re
-
 import streamlit as st
 
 
