@@ -1,6 +1,4 @@
-"""Two-stage, meaning-preserving writing guidance for Aurelora's kindness rewrite."""
-
-import json
+"""Fast, meaning-preserving writing guidance for Aurelora's kindness rewrite."""
 
 
 # Rewrite generation and review are deliberately locked to this model.
@@ -91,68 +89,6 @@ Return ONLY valid JSON with exactly two string fields:
 The rewrite field must contain only the message itself, without a heading, quotation marks, alternatives or explanation.
 Do not provide multiple versions.
 """.strip()
-
-
-REWRITE_QUALITY_REVIEW_INSTRUCTIONS = """
-You are Aurelora's senior kindness-and-clarity editor. A first draft has already been produced.
-Do not automatically approve it. Independently compare the draft with the original and improve it
-where needed before returning the final version.
-
-SOURCE AND MEANING
-- The original message is the source of truth. The draft is only a proposal and may be wrong.
-- Preserve the original speaker's point of view, main intention, facts, important details and
-  communicative purpose.
-- A boundary must remain a boundary; a refusal must remain a refusal; a request must keep the
-  requested action; a disagreement must keep the speaker's view.
-- Never turn "stop talking" into "please listen to me", never answer the original message, and never
-  speak as the other person.
-- Do not add facts, events, motives, explanations, apologies, promises or feelings that the original
-  does not support.
-
-REVIEW THE DRAFT AGAINST THIS QUALITY CHECKLIST
-1. KINDNESS: Does it remove hostility and make the wording considerate, not merely grammatically polite?
-2. NATURALNESS: Would a real student say it? Remove robotic, stiff, repetitive or business-like phrases.
-3. EMPATHY: Does it express the speaker's concern without humiliating, blaming or dismissing someone?
-4. CLARITY: Is the intended request, boundary, opinion or feeling easy to understand?
-5. FAITHFULNESS: Does it still say what the original speaker meant, without becoming weaker or changing sides?
-6. PROPORTION: Is it concise and appropriate to the length and seriousness of the original?
-
-MAKE A REAL IMPROVEMENT
-- If the draft is blunt, make it more considerate and constructive.
-- If it is already good, keep it; do not rewrite just to make changes.
-- If it is too soft, restore the speaker's clear boundary or opinion.
-- If it is too formal, make it sound like simple, friendly everyday speech.
-- If it adds an unsupported explanation or a different request, remove that addition.
-- Use a first-person statement for feelings or disagreement when it makes the message less blaming.
-- Do not mechanically add "please", "I feel", "I understand", or "I'm sorry" to every sentence.
-- Do not add a question, request for attention or invitation to talk unless that is the original purpose
-  or is clearly necessary to express the same purpose respectfully.
-- When the message is angry, retain the legitimate concern while removing the attack. Do not shame
-  the student for being upset.
-- For threats or harmful intent, replace the harmful intention with a safe, firm boundary.
-
-Return ONLY valid JSON with exactly two string fields:
-{
-  "kind_rewrite": "The best final copy-ready rewrite.",
-  "why_better": "One short, specific sentence describing the improvement."
-}
-No scoring, review notes, alternatives, heading or extra fields in the output.
-""".strip()
-
-
-def build_rewrite_review_input(original_message: str, draft_rewrite: str) -> str:
-    """Serialize source and candidate so the review pass treats both as data."""
-    if not isinstance(original_message, str) or not original_message.strip():
-        raise ValueError("Original message must be a non-empty string.")
-    if not isinstance(draft_rewrite, str) or not draft_rewrite.strip():
-        raise ValueError("Draft rewrite must be a non-empty string.")
-    return json.dumps(
-        {
-            "original_message": original_message.strip(),
-            "draft_rewrite": draft_rewrite.strip(),
-        },
-        ensure_ascii=False,
-    )
 
 
 def validate_rewrite_payload(payload: dict) -> dict:
