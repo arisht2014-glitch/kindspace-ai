@@ -628,17 +628,19 @@ def apply_aurelora_workspace_theme(theme_key):
             color: #f2f8ff !important;
           }}
 
-          /* Softer option/action buttons: about half the shine, with the same readable contrast. */
+          /* Matte option/action buttons: near-zero shine, no gradient, glow or shadow. */
           [data-testid="stButton"] button,
           [data-testid="stFormSubmitButton"] button,
           [data-testid="stDownloadButton"] button,
           [data-testid="stLinkButton"] a {{
-            color: #f0f5fc !important;
-            background: linear-gradient(135deg, #17263e 0%, #1c2944 58%, #222d4a 100%) !important;
-            border: 1px solid rgba(115, 202, 201, .24) !important;
-            border-radius: 14px !important;
-            box-shadow: 0 4px 11px rgba(0, 0, 0, .18), inset 0 1px 0 rgba(255,255,255,.035);
-            text-shadow: none;
+            color: #edf3fb !important;
+            background: #182438 !important;
+            border: 1px solid #2b3a52 !important;
+            border-radius: 12px !important;
+            box-shadow: none !important;
+            text-shadow: none !important;
+            filter: none !important;
+            transition: background-color .12s ease, border-color .12s ease !important;
           }}
           [data-testid="stButton"] button *,
           [data-testid="stFormSubmitButton"] button *,
@@ -646,26 +648,46 @@ def apply_aurelora_workspace_theme(theme_key):
           [data-testid="stLinkButton"] a * {{
             color: inherit !important;
             fill: currentColor !important;
+            text-shadow: none !important;
           }}
           [data-testid="stButton"] button:hover,
           [data-testid="stFormSubmitButton"] button:hover,
           [data-testid="stDownloadButton"] button:hover,
           [data-testid="stLinkButton"] a:hover {{
             color: #ffffff !important;
-            background: linear-gradient(135deg, #203b50 0%, #2a3654 58%, #373450 100%) !important;
-            border-color: rgba(137, 224, 210, .44) !important;
-            box-shadow: 0 6px 14px rgba(38, 171, 164, .09);
+            background: #22334b !important;
+            border-color: #40516a !important;
+            box-shadow: none !important;
+            filter: none !important;
+            transform: none !important;
+          }}
+          [data-testid="stButton"] button:focus,
+          [data-testid="stButton"] button:focus-visible,
+          [data-testid="stFormSubmitButton"] button:focus-visible,
+          [data-testid="stDownloadButton"] button:focus-visible,
+          [data-testid="stLinkButton"] a:focus-visible {{
+            outline: 2px solid #70cbbd !important;
+            outline-offset: 2px !important;
+            box-shadow: none !important;
           }}
           [data-testid="stButton"] button[kind="primary"],
           [data-testid="stFormSubmitButton"] button[kind="primary"] {{
             color: #ffffff !important;
-            background: linear-gradient(135deg, #ae3452, #813b6b) !important;
-            border-color: rgba(255, 183, 213, .25) !important;
+            background: #963c57 !important;
+            border-color: #a64d69 !important;
+            box-shadow: none !important;
+          }}
+          [data-testid="stButton"] button[kind="primary"]:hover,
+          [data-testid="stFormSubmitButton"] button[kind="primary"]:hover {{
+            background: #aa4864 !important;
+            border-color: #bd607b !important;
+            box-shadow: none !important;
           }}
           [data-testid="stButton"] button:disabled,
           [data-testid="stFormSubmitButton"] button:disabled {{
             color: #9aacc2 !important;
             opacity: .58 !important;
+            box-shadow: none !important;
           }}
 
           /* Checkbox and radio copy: force readable white text at every nesting level. */
