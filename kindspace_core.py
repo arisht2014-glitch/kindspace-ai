@@ -91,10 +91,10 @@ def prepare_generation_prompt(prompt: str) -> str:
         raise ValueError("Aurelora generation prompt must be a non-empty string.")
 
     prepared = prompt.strip()
-    if SYSTEM_INSTRUCTION not in prepared:
-        prepared = f"{SYSTEM_INSTRUCTION}\\n\\n{prepared}"
+    if not prepared.startswith(SYSTEM_INSTRUCTION):
+        prepared = f"{SYSTEM_INSTRUCTION}\n\n{prepared}"
 
-    if RESPONSE_EXCELLENCE_STANDARD not in prepared:
+    if not prepared.endswith(RESPONSE_EXCELLENCE_STANDARD):
         prepared = f"{prepared}\\n\\n{RESPONSE_EXCELLENCE_STANDARD}"
 
     return prepared
