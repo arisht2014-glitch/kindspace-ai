@@ -142,6 +142,69 @@ st.markdown(
         transform: none !important;
       }
 
+      /* Global accessible controls: keep labels and icons visible on dark aurora surfaces. */
+      [data-testid="stButton"] button:not([kind="primary"]),
+      [data-testid="stFormSubmitButton"] button:not([kind="primary"]),
+      [data-testid="stDownloadButton"] button:not([kind="primary"]),
+      [data-testid="stLinkButton"] a {
+        color: #f3f8ff !important;
+        background: linear-gradient(135deg, #172844 0%, #202b4c 58%, #26335c 100%) !important;
+        border: 1px solid rgba(128, 229, 221, .42) !important;
+        box-shadow: 0 7px 20px rgba(0, 0, 0, .24), inset 0 1px 0 rgba(255,255,255,.08);
+        text-shadow: 0 1px 2px rgba(0,0,0,.35);
+      }
+      [data-testid="stButton"] button:not([kind="primary"]):hover,
+      [data-testid="stFormSubmitButton"] button:not([kind="primary"]):hover,
+      [data-testid="stDownloadButton"] button:not([kind="primary"]):hover,
+      [data-testid="stLinkButton"] a:hover {
+        color: #ffffff !important;
+        background: linear-gradient(135deg, #24506a 0%, #34406f 58%, #493b79 100%) !important;
+        border-color: rgba(129, 247, 221, .82) !important;
+        box-shadow: 0 9px 26px rgba(41, 213, 195, .17);
+      }
+      [data-testid="stButton"] button:not([kind="primary"]) *,
+      [data-testid="stFormSubmitButton"] button *,
+      [data-testid="stDownloadButton"] button *,
+      [data-testid="stLinkButton"] a * {
+        color: inherit !important;
+        fill: currentColor !important;
+      }
+      /* Streamlit's top-right toolbar, app menu and GitHub/deploy controls. */
+      header, [data-testid="stHeader"] {
+        color: #eef7ff !important;
+        background: rgba(3, 10, 25, .70) !important;
+        border-bottom: 1px solid rgba(117, 206, 222, .18) !important;
+        backdrop-filter: blur(14px);
+      }
+      header button, header a, header [role="button"],
+      [data-testid="stToolbar"] button,
+      [data-testid="stToolbar"] a,
+      [data-testid="stStatusWidget"] button,
+      [data-testid="stAppDeployButton"] {
+        color: #f2f8ff !important;
+        background-color: rgba(18, 34, 59, .82) !important;
+        border-color: rgba(140, 211, 225, .32) !important;
+      }
+      header svg, header svg *,
+      [data-testid="stToolbar"] svg,
+      [data-testid="stToolbar"] svg *,
+      [data-testid="stStatusWidget"] svg,
+      [data-testid="stStatusWidget"] svg *,
+      [data-testid="stAppDeployButton"] svg,
+      [data-testid="stAppDeployButton"] svg * {
+        color: #f4fbff !important;
+        fill: currentColor !important;
+        stroke: currentColor !important;
+        opacity: 1 !important;
+      }
+      header button:hover, header a:hover,
+      [data-testid="stToolbar"] button:hover,
+      [data-testid="stToolbar"] a:hover,
+      [data-testid="stStatusWidget"] button:hover {
+        color: #9ff5e4 !important;
+        background-color: rgba(49, 85, 111, .92) !important;
+      }
+
       /* Selected feature actions use Aurelora red for a clear active state. */
       [data-testid="stButton"] button[kind="primary"] {
         background: #c9344a !important;
@@ -412,43 +475,43 @@ st.markdown(
 
 
 def apply_aurelora_workspace_theme(theme_key):
-    """Paint a calm, feature-specific aurora backdrop behind each Aurelora workspace."""
+    """Paint a dark, feature-specific night-sky aurora workspace with accessible controls."""
     themes = {
         "Ask Aurelora anything": (
-            "rgba(66, 220, 202, .34)", "rgba(144, 126, 255, .28)", "rgba(126, 201, 246, .20)"
+            "rgba(30, 220, 195, .34)", "rgba(112, 100, 236, .32)", "rgba(54, 151, 218, .20)"
         ),
         "Cyberbullying Detector": (
-            "rgba(83, 208, 209, .30)", "rgba(231, 132, 170, .25)", "rgba(126, 137, 239, .20)"
+            "rgba(31, 192, 193, .30)", "rgba(188, 78, 126, .24)", "rgba(87, 104, 210, .22)"
         ),
         "Emotional Awareness AI": (
-            "rgba(171, 139, 255, .30)", "rgba(255, 174, 195, .25)", "rgba(111, 198, 224, .18)"
+            "rgba(127, 93, 221, .32)", "rgba(202, 105, 154, .24)", "rgba(48, 132, 190, .20)"
         ),
         "Check a message (Tone & Safety)": (
-            "rgba(99, 166, 255, .29)", "rgba(88, 217, 199, .25)", "rgba(170, 145, 255, .18)"
+            "rgba(56, 133, 225, .30)", "rgba(39, 181, 169, .25)", "rgba(125, 91, 206, .22)"
         ),
         "Rewrite it kindly": (
-            "rgba(77, 218, 177, .30)", "rgba(158, 143, 255, .25)", "rgba(119, 205, 239, .18)"
+            "rgba(27, 181, 144, .31)", "rgba(112, 91, 208, .28)", "rgba(42, 135, 191, .20)"
         ),
         "Help me reply safely": (
-            "rgba(80, 198, 236, .30)", "rgba(130, 145, 255, .25)", "rgba(85, 220, 199, .18)"
+            "rgba(33, 154, 207, .31)", "rgba(105, 97, 212, .28)", "rgba(34, 174, 157, .20)"
         ),
         "Interactive Story": (
-            "rgba(157, 125, 255, .31)", "rgba(246, 149, 208, .25)", "rgba(91, 191, 230, .18)"
+            "rgba(122, 82, 214, .34)", "rgba(198, 78, 153, .26)", "rgba(35, 130, 196, .21)"
         ),
         "Check a screenshot or meme (Image AI)": (
-            "rgba(104, 157, 255, .30)", "rgba(99, 219, 218, .25)", "rgba(184, 143, 255, .19)"
+            "rgba(43, 113, 218, .32)", "rgba(26, 174, 184, .25)", "rgba(136, 86, 205, .22)"
         ),
         "Video Creator": (
-            "rgba(70, 217, 193, .30)", "rgba(143, 126, 255, .27)", "rgba(106, 170, 240, .20)"
+            "rgba(25, 182, 163, .32)", "rgba(111, 82, 209, .30)", "rgba(43, 123, 204, .22)"
         ),
         "Digital Citizenship Quiz": (
-            "rgba(71, 207, 210, .30)", "rgba(255, 197, 126, .22)", "rgba(137, 149, 255, .20)"
+            "rgba(29, 171, 188, .32)", "rgba(202, 133, 57, .21)", "rgba(99, 99, 211, .23)"
         ),
         "SafeSpace Dashboard": (
-            "rgba(67, 190, 218, .30)", "rgba(100, 224, 183, .24)", "rgba(127, 141, 255, .21)"
+            "rgba(26, 145, 189, .32)", "rgba(31, 181, 137, .24)", "rgba(91, 91, 207, .24)"
         ),
         "About Us": (
-            "rgba(82, 213, 197, .27)", "rgba(144, 139, 255, .24)", "rgba(255, 190, 212, .18)"
+            "rgba(27, 172, 158, .29)", "rgba(104, 91, 207, .26)", "rgba(181, 88, 143, .19)"
         ),
     }
     glow_one, glow_two, glow_three = themes.get(
@@ -458,17 +521,18 @@ def apply_aurelora_workspace_theme(theme_key):
         f"""
         <style>
           @keyframes aurelora-workspace-glow {{
-            0%, 100% {{ opacity: .72; transform: translate3d(-1%, 0, 0) scale(1); }}
-            50% {{ opacity: 1; transform: translate3d(1%, -1%, 0) scale(1.035); }}
+            0%, 100% {{ opacity: .66; transform: translate3d(-1%, 0, 0) scale(1); }}
+            50% {{ opacity: .96; transform: translate3d(1%, -1%, 0) scale(1.04); }}
           }}
-          /* Streamlit theme tokens keep every panel readable in Light and Dark modes. */
+          /* Midnight canvas with deep, coloured aurora curtains. No pale/white page surface. */
           [data-testid="stAppViewContainer"] {{
-            color: var(--text-color, #26344a) !important;
+            color-scheme: dark;
+            color: #edf6ff !important;
             background:
-              radial-gradient(ellipse at 8% 7%, {glow_one}, transparent 39%),
-              radial-gradient(ellipse at 92% 14%, {glow_two}, transparent 37%),
-              radial-gradient(ellipse at 58% 100%, {glow_three}, transparent 43%),
-              var(--background-color, #f7fbff) !important;
+              radial-gradient(ellipse at 8% 7%, {glow_one}, transparent 42%),
+              radial-gradient(ellipse at 92% 14%, {glow_two}, transparent 40%),
+              radial-gradient(ellipse at 58% 100%, {glow_three}, transparent 46%),
+              linear-gradient(145deg, #030813 0%, #071629 42%, #10112a 76%, #080e20 100%) !important;
             background-attachment: fixed !important;
           }}
           [data-testid="stAppViewContainer"]::before {{
@@ -478,133 +542,257 @@ def apply_aurelora_workspace_theme(theme_key):
             z-index: 0;
             pointer-events: none;
             background:
-              radial-gradient(ellipse at 22% 40%, {glow_three}, transparent 34%),
-              radial-gradient(ellipse at 82% 76%, {glow_one}, transparent 32%);
-            filter: blur(34px);
-            opacity: .48;
+              radial-gradient(ellipse at 22% 40%, {glow_three}, transparent 35%),
+              radial-gradient(ellipse at 82% 76%, {glow_one}, transparent 34%);
+            filter: blur(38px);
+            opacity: .62;
             animation: aurelora-workspace-glow 18s ease-in-out infinite;
           }}
           [data-testid="stMain"] {{
             position: relative;
             z-index: 1;
-            color: var(--text-color, #26344a) !important;
+            color: #edf6ff !important;
             background: transparent !important;
           }}
           [data-testid="stMain"] .block-container {{
             position: relative;
             isolation: isolate;
-            color: var(--text-color, #26344a) !important;
-            border: 1px solid var(--border-color, rgba(142, 169, 214, .24));
+            color: #edf6ff !important;
+            border: 1px solid rgba(135, 192, 222, .19);
             border-radius: 29px;
-            background: color-mix(in srgb, var(--secondary-background-color, #ffffff) 76%, transparent) !important;
-            box-shadow: 0 24px 72px rgba(34, 55, 99, .085);
-            backdrop-filter: blur(18px);
+            background: linear-gradient(138deg, rgba(5, 15, 32, .84), rgba(12, 18, 42, .78)) !important;
+            box-shadow: 0 24px 72px rgba(0, 0, 0, .36), inset 0 1px 0 rgba(255,255,255,.035);
+            backdrop-filter: blur(20px);
           }}
           [data-testid="stSidebar"] {{
-            color: var(--text-color, #26344a) !important;
-            background: color-mix(in srgb, var(--secondary-background-color, #f4f6fb) 88%, transparent) !important;
-            border-right: 1px solid var(--border-color, rgba(128, 159, 207, .20));
+            color: #edf6ff !important;
+            background: linear-gradient(180deg, rgba(4, 13, 29, .96), rgba(10, 17, 39, .94)) !important;
+            border-right: 1px solid rgba(104, 181, 208, .22);
             backdrop-filter: blur(18px);
           }}
-          [data-testid="stVerticalBlockBorderWrapper"] {{
-            color: var(--text-color, #26344a) !important;
-            background: color-mix(in srgb, var(--secondary-background-color, #ffffff) 82%, transparent) !important;
-            border: 1px solid var(--border-color, rgba(142, 169, 214, .22)) !important;
-            border-radius: 22px !important;
-            box-shadow: 0 10px 28px rgba(29, 51, 91, .055);
-          }}
-          [data-testid="stExpander"] details {{
-            color: var(--text-color, #26344a) !important;
-            border: 1px solid var(--border-color, rgba(142, 169, 214, .24)) !important;
-            border-radius: 19px !important;
-            background: color-mix(in srgb, var(--secondary-background-color, #ffffff) 82%, transparent) !important;
-            box-shadow: 0 8px 24px rgba(29, 51, 91, .045);
-          }}
-          [data-testid="stFileUploaderDropzone"] {{
-            color: var(--text-color, #26344a) !important;
-            border: 1px dashed var(--border-color, rgba(103, 151, 208, .50)) !important;
-            border-radius: 18px !important;
-            background: color-mix(in srgb, var(--secondary-background-color, #ffffff) 86%, transparent) !important;
-          }}
-          [data-testid="stSelectbox"] [data-baseweb="select"] > div {{
-            color: var(--text-color, #26344a) !important;
-            border: 1px solid var(--border-color, rgba(117, 157, 205, .30)) !important;
-            border-radius: 14px !important;
-            background: var(--secondary-background-color, rgba(255,255,255,.80)) !important;
-          }}
-          [data-testid="stHeader"] {{ background: transparent !important; }}
-
-          /* Checkbox labels and question headings: preserve strong contrast. */
-          .st-key-aurelora_feature_context,
-          .st-key-aurelora_feature_context [data-testid="stMarkdownContainer"],
-          .st-key-aurelora_feature_context [data-testid="stCaptionContainer"],
-          .st-key-aurelora_feature_context [data-testid="stCheckbox"],
-          .st-key-aurelora_feature_context [data-testid="stCheckbox"] label,
-          .st-key-aurelora_feature_context [data-testid="stCheckbox"] label p,
-          .st-key-aurelora_feature_context [data-testid="stCheckbox"] label span,
-          .st-key-aurelora_feature_context [data-testid="stWidgetLabel"],
-          .st-key-aurelora_feature_context [data-testid="stWidgetLabel"] * {{
-            color: var(--text-color, #26344a) !important;
+          [data-testid="stSidebar"] *,
+          [data-testid="stMain"] [data-testid="stMarkdownContainer"],
+          [data-testid="stMain"] [data-testid="stMarkdownContainer"] *,
+          [data-testid="stMain"] [data-testid="stCaptionContainer"],
+          [data-testid="stMain"] [data-testid="stCaptionContainer"] *,
+          [data-testid="stMain"] [data-testid="stWidgetLabel"],
+          [data-testid="stMain"] [data-testid="stWidgetLabel"] *,
+          [data-testid="stMain"] label,
+          [data-testid="stMain"] label p,
+          [data-testid="stMain"] label span {{
+            color: #edf6ff !important;
             opacity: 1 !important;
           }}
-          .st-key-aurelora_feature_context [data-testid="stCheckbox"] label {{
-            font-weight: 560 !important;
-            line-height: 1.45 !important;
+          [data-testid="stMain"] [data-testid="stCaptionContainer"],
+          [data-testid="stSidebar"] [data-testid="stCaptionContainer"] {{
+            color: #a9c1da !important;
           }}
-          .st-key-aurelora_feature_context [data-testid="stCheckbox"] label p {{
-            margin-bottom: 0 !important;
+          [data-testid="stVerticalBlockBorderWrapper"] {{
+            color: #edf6ff !important;
+            background: linear-gradient(135deg, rgba(12, 29, 52, .91), rgba(19, 25, 55, .86)) !important;
+            border: 1px solid rgba(116, 186, 213, .22) !important;
+            border-radius: 22px !important;
+            box-shadow: 0 12px 34px rgba(0, 0, 0, .20), inset 0 1px 0 rgba(255,255,255,.035);
           }}
-          .st-key-aurelora_feature_context [data-testid="stCheckbox"] {{
-            padding: .22rem .1rem;
+          [data-testid="stExpander"] details {{
+            color: #edf6ff !important;
+            border: 1px solid rgba(116, 186, 213, .23) !important;
+            border-radius: 19px !important;
+            background: rgba(9, 22, 43, .88) !important;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, .18);
+          }}
+          [data-testid="stFileUploaderDropzone"] {{
+            color: #edf6ff !important;
+            border: 1px dashed rgba(105, 202, 211, .52) !important;
+            border-radius: 18px !important;
+            background: rgba(9, 23, 44, .85) !important;
+          }}
+          [data-testid="stSelectbox"] [data-baseweb="select"] > div,
+          [data-testid="stTextInput"] input,
+          [data-testid="stTextArea"] textarea,
+          [data-testid="stDateInput"] input,
+          [data-testid="stNumberInput"] input {{
+            color: #f2f8ff !important;
+            border: 1px solid rgba(121, 190, 219, .30) !important;
+            border-radius: 14px !important;
+            background: #0b1b34 !important;
+          }}
+          [data-baseweb="popover"] [role="listbox"],
+          [data-baseweb="menu"] {{
+            color: #f2f8ff !important;
+            background: #0b1b34 !important;
+            border: 1px solid rgba(121, 190, 219, .30) !important;
+          }}
+          [data-baseweb="popover"] [role="option"],
+          [data-baseweb="menu"] * {{
+            color: #f2f8ff !important;
           }}
 
-          /* Replies and chat history adapt their text and surfaces to the chosen theme. */
+          /* All option/action buttons: distinct slate fill and high-contrast light lettering. */
+          [data-testid="stButton"] button,
+          [data-testid="stFormSubmitButton"] button,
+          [data-testid="stDownloadButton"] button,
+          [data-testid="stLinkButton"] a {{
+            color: #f5f9ff !important;
+            background: linear-gradient(135deg, #172944 0%, #202d4f 58%, #29375e 100%) !important;
+            border: 1px solid rgba(115, 222, 215, .48) !important;
+            border-radius: 14px !important;
+            box-shadow: 0 8px 22px rgba(0, 0, 0, .26), inset 0 1px 0 rgba(255,255,255,.07);
+            text-shadow: 0 1px 2px rgba(0,0,0,.42);
+          }}
+          [data-testid="stButton"] button *,
+          [data-testid="stFormSubmitButton"] button *,
+          [data-testid="stDownloadButton"] button *,
+          [data-testid="stLinkButton"] a * {{
+            color: inherit !important;
+            fill: currentColor !important;
+          }}
+          [data-testid="stButton"] button:hover,
+          [data-testid="stFormSubmitButton"] button:hover,
+          [data-testid="stDownloadButton"] button:hover,
+          [data-testid="stLinkButton"] a:hover {{
+            color: #ffffff !important;
+            background: linear-gradient(135deg, #24516a 0%, #344574 58%, #4a3e7b 100%) !important;
+            border-color: rgba(137, 248, 225, .88) !important;
+            box-shadow: 0 10px 28px rgba(38, 211, 195, .18);
+          }}
+          [data-testid="stButton"] button[kind="primary"],
+          [data-testid="stFormSubmitButton"] button[kind="primary"] {{
+            color: #ffffff !important;
+            background: linear-gradient(135deg, #c93458, #993c78) !important;
+            border-color: rgba(255, 183, 213, .48) !important;
+          }}
+          [data-testid="stButton"] button:disabled,
+          [data-testid="stFormSubmitButton"] button:disabled {{
+            color: #9aacc2 !important;
+            opacity: .58 !important;
+          }}
+
+          /* Checkbox and radio copy: force readable white text at every nesting level. */
+          [data-testid="stCheckbox"] label,
+          [data-testid="stCheckbox"] label *,
+          [data-testid="stRadio"] label,
+          [data-testid="stRadio"] label *,
+          [data-testid="stWidgetLabel"],
+          [data-testid="stWidgetLabel"] * {{
+            color: #edf6ff !important;
+            opacity: 1 !important;
+            font-weight: 560;
+          }}
+          .st-key-aurelora_feature_context [data-testid="stMarkdownContainer"],
+          .st-key-aurelora_feature_context [data-testid="stMarkdownContainer"] *,
+          .st-key-aurelora_feature_context [data-testid="stCaptionContainer"],
+          .st-key-aurelora_feature_context [data-testid="stCaptionContainer"] * {{
+            color: #d4e5f7 !important;
+            opacity: 1 !important;
+          }}
+          [data-testid="stCheckbox"] input,
+          [data-testid="stRadio"] input {{
+            accent-color: #66e6ce;
+          }}
+
+          /* Chat replies use translucent midnight cards, with distinct user/assistant glows. */
           [data-testid="stChatMessage"] {{
-            color: var(--text-color, #26344a) !important;
-            background: color-mix(in srgb, var(--secondary-background-color, #ffffff) 88%, {glow_three}) !important;
-            border-color: var(--border-color, rgba(142, 169, 214, .28)) !important;
+            color: #edf6ff !important;
+            border: 1px solid rgba(110, 190, 214, .24) !important;
+            border-radius: 19px !important;
+            background: linear-gradient(128deg, rgba(10, 27, 48, .94), rgba(23, 27, 58, .91)) !important;
+            box-shadow: 0 10px 28px rgba(0, 0, 0, .22);
+            backdrop-filter: blur(12px);
           }}
           [data-testid="stChatMessage"] [data-testid="stMarkdownContainer"],
           [data-testid="stChatMessage"] [data-testid="stMarkdownContainer"] * {{
-            color: var(--text-color, #26344a);
+            color: #edf6ff !important;
           }}
           [data-testid="stChatMessage"]:has([data-testid="chatAvatarIcon-user"]) {{
-            background: color-mix(in srgb, var(--secondary-background-color, #ffffff) 84%, {glow_two}) !important;
+            border-color: rgba(157, 133, 246, .36) !important;
+            background: linear-gradient(120deg, rgba(32, 36, 78, .94), rgba(14, 28, 52, .93)) !important;
           }}
           [data-testid="stChatMessage"]:has([data-testid="chatAvatarIcon-assistant"]) {{
-            background: color-mix(in srgb, var(--secondary-background-color, #ffffff) 84%, {glow_one}) !important;
+            border-color: rgba(80, 222, 194, .34) !important;
+            background:
+              radial-gradient(ellipse at 0% 0%, rgba(44, 206, 182, .12), transparent 55%),
+              linear-gradient(120deg, rgba(8, 35, 48, .95), rgba(22, 29, 60, .93)) !important;
           }}
           [data-testid="stChatInput"] [data-testid="stChatInputContainer"],
           [data-testid="stChatInput"] > div {{
-            background: var(--secondary-background-color, #132039) !important;
-            border-color: var(--border-color, rgba(205, 231, 255, .20)) !important;
+            background: #08172d !important;
+            border-color: rgba(129, 224, 215, .30) !important;
           }}
           [data-testid="stChatInput"] textarea {{
-            color: var(--text-color, #f4f8ff) !important;
+            color: #f3f8ff !important;
           }}
           [data-testid="stChatInput"] textarea::placeholder {{
-            color: var(--text-color, #b9cde7) !important;
-            opacity: .68 !important;
+            color: #a9bfd8 !important;
+            opacity: 1 !important;
           }}
 
-          /* Dashboard metrics, tables, chart labels and quiz controls inherit the theme palette. */
+          /* Dashboard cards, metrics, tables and charts stay readable on the night palette. */
           [data-testid="stMetric"],
           [data-testid="stDataFrame"],
           [data-testid="stTable"],
-          [data-testid="stRadio"] label,
-          [data-testid="stRadio"] label p,
-          [data-testid="stWidgetLabel"],
-          [data-testid="stWidgetLabel"] * {{
-            color: var(--text-color, #26344a) !important;
+          [data-testid="stMetric"] label,
+          [data-testid="stMetric"] [data-testid="stMetricValue"],
+          [data-testid="stDataFrame"] *,
+          [data-testid="stTable"] *,
+          [data-testid="stVegaLiteChart"] svg text,
+          [data-testid="stArrowVegaLiteChart"] svg text {{
+            color: #edf6ff !important;
+            fill: #edf6ff !important;
           }}
-          .st-key-aurelora_dashboard_workspace,
-          .st-key-aurelora_quiz_workspace {{
-            color: var(--text-color, #26344a) !important;
+          [data-testid="stMetric"] {{
+            padding: 14px 16px;
+            border: 1px solid rgba(115, 185, 213, .23);
+            border-radius: 17px;
+            background: linear-gradient(135deg, rgba(13, 34, 58, .92), rgba(25, 29, 62, .89));
           }}
-          .st-key-aurelora_dashboard_workspace [data-testid="stMetric"],
-          .st-key-aurelora_dashboard_workspace [data-testid="stDataFrame"],
-          .st-key-aurelora_quiz_workspace [data-testid="stRadio"] label {{
-            color: var(--text-color, #26344a) !important;
+          [data-testid="stDataFrame"],
+          [data-testid="stTable"],
+          [data-testid="stVegaLiteChart"],
+          [data-testid="stArrowVegaLiteChart"],
+          [data-testid="stPlotlyChart"] {{
+            background: rgba(7, 18, 36, .78) !important;
+            border: 1px solid rgba(111, 183, 207, .18);
+            border-radius: 16px;
+          }}
+          [data-testid="stHeader"] {{
+            color: #f4faff !important;
+            background: rgba(3, 10, 25, .78) !important;
+          }}
+          [data-testid="stToolbar"],
+          [data-testid="stStatusWidget"],
+          [data-testid="stToolbarActions"] {{
+            color: #f4faff !important;
+            background: rgba(4, 13, 29, .72) !important;
+            opacity: 1 !important;
+          }}
+          [data-testid="stToolbar"] button,
+          [data-testid="stToolbar"] a,
+          [data-testid="stStatusWidget"] button,
+          [data-testid="stAppDeployButton"] {{
+            color: #f4faff !important;
+            background: rgba(23, 42, 69, .92) !important;
+            border: 1px solid rgba(117, 209, 217, .32) !important;
+          }}
+          [data-testid="stHeader"] svg,
+          [data-testid="stHeader"] svg *,
+          [data-testid="stToolbar"] svg,
+          [data-testid="stToolbar"] svg *,
+          [data-testid="stStatusWidget"] svg,
+          [data-testid="stStatusWidget"] svg *,
+          [data-testid="stAppDeployButton"] svg,
+          [data-testid="stAppDeployButton"] svg * {{
+            color: #f4faff !important;
+            fill: currentColor !important;
+            stroke: currentColor !important;
+            opacity: 1 !important;
+          }}
+          @media (max-width: 640px) {{
+            [data-testid="stMain"] .block-container {{
+              border-radius: 20px;
+              padding-left: 1rem;
+              padding-right: 1rem;
+            }}
           }}
           @media (prefers-reduced-motion: reduce) {{
             [data-testid="stAppViewContainer"]::before {{ animation: none; }}
