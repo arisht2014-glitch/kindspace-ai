@@ -385,66 +385,6 @@ st.markdown(
           linear-gradient(120deg, rgba(12, 35, 56, .70), rgba(25, 31, 66, .54)) !important;
       }
 
-      /* Muted satin night-aurora finishes for the nine feature cards. */
-      .st-key-aurelora_feature_card_0, .st-key-aurelora_feature_card_0 [data-testid="stVerticalBlockBorderWrapper"] {
-        background: linear-gradient(145deg, rgba(237, 190, 207, .055), rgba(255,255,255,.012) 44%, rgba(0,0,0,.10)), linear-gradient(135deg, #302a3d, #20293d 58%, #29283f) !important;
-        border: 1px solid rgba(205, 150, 177, .22) !important;
-      }
-      .st-key-aurelora_feature_card_1, .st-key-aurelora_feature_card_1 [data-testid="stVerticalBlockBorderWrapper"] {
-        background: linear-gradient(145deg, rgba(207, 194, 255, .055), rgba(255,255,255,.012) 44%, rgba(0,0,0,.10)), linear-gradient(135deg, #2e2a43, #20283e 58%, #30283f) !important;
-        border: 1px solid rgba(165, 148, 220, .23) !important;
-      }
-      .st-key-aurelora_feature_card_2, .st-key-aurelora_feature_card_2 [data-testid="stVerticalBlockBorderWrapper"] {
-        background: linear-gradient(145deg, rgba(178, 232, 242, .055), rgba(255,255,255,.012) 44%, rgba(0,0,0,.10)), linear-gradient(135deg, #203744, #1d2a3d 58%, #203a3d) !important;
-        border: 1px solid rgba(104, 187, 204, .23) !important;
-      }
-      .st-key-aurelora_feature_card_3, .st-key-aurelora_feature_card_3 [data-testid="stVerticalBlockBorderWrapper"] {
-        background: linear-gradient(145deg, rgba(169, 234, 215, .055), rgba(255,255,255,.012) 44%, rgba(0,0,0,.10)), linear-gradient(135deg, #203b39, #1e2d3d 58%, #223447) !important;
-        border: 1px solid rgba(102, 187, 166, .23) !important;
-      }
-      .st-key-aurelora_feature_card_4, .st-key-aurelora_feature_card_4 [data-testid="stVerticalBlockBorderWrapper"] {
-        background: linear-gradient(145deg, rgba(191, 210, 255, .055), rgba(255,255,255,.012) 44%, rgba(0,0,0,.10)), linear-gradient(135deg, #24344a, #20283f 58%, #302b48) !important;
-        border: 1px solid rgba(127, 157, 221, .23) !important;
-      }
-      .st-key-aurelora_feature_card_5, .st-key-aurelora_feature_card_5 [data-testid="stVerticalBlockBorderWrapper"] {
-        background: linear-gradient(145deg, rgba(178, 245, 221, .055), rgba(255,255,255,.012) 44%, rgba(0,0,0,.10)), linear-gradient(135deg, #203b3a, #1e2e3e 58%, #2a2d47) !important;
-        border: 1px solid rgba(105, 194, 166, .23) !important;
-      }
-      .st-key-aurelora_feature_card_6, .st-key-aurelora_feature_card_6 [data-testid="stVerticalBlockBorderWrapper"] {
-        background: linear-gradient(145deg, rgba(187, 225, 255, .055), rgba(255,255,255,.012) 44%, rgba(0,0,0,.10)), linear-gradient(135deg, #203749, #1e2d42 58%, #28304a) !important;
-        border: 1px solid rgba(108, 176, 221, .23) !important;
-      }
-      .st-key-aurelora_feature_card_7, .st-key-aurelora_feature_card_7 [data-testid="stVerticalBlockBorderWrapper"] {
-        background: linear-gradient(145deg, rgba(197, 204, 255, .055), rgba(255,255,255,.012) 44%, rgba(0,0,0,.10)), linear-gradient(135deg, #293148, #20293f 58%, #203b48) !important;
-        border: 1px solid rgba(136, 147, 222, .23) !important;
-      }
-      .st-key-aurelora_feature_card_8, .st-key-aurelora_feature_card_8 [data-testid="stVerticalBlockBorderWrapper"] {
-        background: linear-gradient(145deg, rgba(177, 244, 231, .055), rgba(255,255,255,.012) 44%, rgba(0,0,0,.10)), linear-gradient(135deg, #203a42, #202b40 58%, #2a2b47) !important;
-        border: 1px solid rgba(106, 193, 187, .23) !important;
-      }
-      [class*="st-key-aurelora_feature_card_"] {
-        border-radius: 23px !important;
-        box-shadow: 0 6px 16px rgba(0, 0, 0, .20) !important;
-        backdrop-filter: blur(4px);
-        transition: transform .18s ease, box-shadow .18s ease;
-      }
-      [class*="st-key-aurelora_feature_card_"]:hover {
-        transform: translateY(-1px);
-        box-shadow: 0 8px 19px rgba(0, 0, 0, .24) !important;
-      }
-      [class*="st-key-aurelora_feature_card_"] [data-testid="stMarkdownContainer"] h4 {
-        letter-spacing: -.02em;
-        color: #f0f5fc !important;
-      }
-      [class*="st-key-aurelora_feature_card_"] [data-testid="stCaptionContainer"],
-      [class*="st-key-aurelora_feature_card_"] [data-testid="stCaptionContainer"] * {
-        color: #c0cede !important;
-      }
-      @media (prefers-reduced-motion: reduce) {
-        [class*="st-key-aurelora_feature_card_"] { transition: none; }
-        [class*="st-key-aurelora_feature_card_"]:hover { transform: none; }
-      }
-
       @media (max-width: 640px) {
         [data-testid="stChatInput"] { border-radius: 21px; }
         [data-testid="stChatInput"] [data-testid="stChatInputContainer"],
@@ -2034,7 +1974,7 @@ if not conversation["messages"]:
     feature_columns = st.columns(2, gap="medium")
     for index, card in enumerate(feature_cards):
         with feature_columns[index % 2]:
-            with st.container(border=True, key=f"aurelora_feature_card_{index}"):
+            with st.container(border=True):
                 st.markdown(f"#### {card['title']}")
                 st.caption(card["description"])
                 action_label = "Open workspace" if "section" in card else "Use this tool"
