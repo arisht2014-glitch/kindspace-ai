@@ -37,7 +37,7 @@ from modules.history import (
     new_conversation,
     select_conversation,
 )
-from kindspace_core import SYSTEM_INSTRUCTION
+from kindspace_core import SYSTEM_INSTRUCTION, prepare_generation_prompt
 
 # ---------------------------------------------------------------------
 # Page and AI setup
@@ -335,7 +335,9 @@ def generate_presentation_image(prompt, reference_image=None):
 
 def call_gemini(prompt, image_file=None, json_mode=False):
     """Generate text with retries and an automatic Gemini 4 Hydrogen failover."""
-    contents = [prompt]
+    # Apply the same signature quality bar to chat, analysis, story, quiz and video-script generation.
+    prepared_prompt = prepare_generation_prompt(prompt)
+    contents = [prepared_prompt]
     if image_file is not None:
         image_file.seek(0)
         contents.append(Image.open(image_file).convert("RGB"))
@@ -432,6 +434,7 @@ def _friendly_rewrite_error(error):
 
 def call_gemini_rewrite_model(prompt):
     """Generate one concise rewrite, using Hydrogen first and one backup if needed."""
+    prompt = prepare_generation_prompt(prompt)
     hydrogen_config = types.GenerateContentConfig(
         response_mime_type="application/json",
         max_output_tokens=512,
