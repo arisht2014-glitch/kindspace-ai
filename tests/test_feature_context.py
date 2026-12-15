@@ -1,4 +1,4 @@
-"""Tests for optional checkbox context across Aurelora's AI features."""
+"""Tests for the minimal optional checkbox context across Aurelora's AI features."""
 
 import json
 import unittest
@@ -10,19 +10,19 @@ from modules.feature_context import (
 
 
 class FeatureCheckboxContextTests(unittest.TestCase):
-    def test_only_requested_features_have_custom_checkbox_options(self):
+    def test_only_features_that_benefit_from_extra_context_have_checkboxes(self):
         expected = {
-            "Ask Aurelora anything",
             "Cyberbullying Detector",
             "Emotional Awareness AI",
-            "Check a message (Tone & Safety)",
             "Rewrite it kindly",
             "Help me reply safely",
         }
         self.assertEqual(set(FEATURE_CHECKBOX_OPTIONS), expected)
 
-    def test_requested_features_do_not_have_custom_checkbox_options(self):
+    def test_open_ended_and_self_describing_features_have_no_extra_questions(self):
         excluded = {
+            "Ask Aurelora anything",
+            "Check a message (Tone & Safety)",
             "Video Creator",
             "Interactive Story",
             "Check a screenshot or meme (Image AI)",
@@ -31,19 +31,54 @@ class FeatureCheckboxContextTests(unittest.TestCase):
         for feature in excluded:
             with self.subTest(feature=feature):
                 self.assertNotIn(feature, FEATURE_CHECKBOX_OPTIONS)
-    def test_each_feature_has_non_empty_groups_and_options(self):
+
+    def test_each_group_is_short_and_has_valid_options(self):
+        expected_group_counts = {
+            "Cyberbullying Detector": 3,
+            "Emotional Awareness AI": 2,
+            "Rewrite it kindly": 2,
+            "Help me reply safely": 2,
+        }
         for feature, groups in FEATURE_CHECKBOX_OPTIONS.items():
             with self.subTest(feature=feature):
-                self.assertTrue(groups)
+                self.assertEqual(len(groups), expected_group_counts[feature])
+                self.assertLessEqual(len(groups), 3)
                 for group, options in groups:
                     self.assertTrue(group.strip())
                     self.assertTrue(options)
+                    self.assertLessEqual(len(options), 8)
                     self.assertTrue(all(option.strip() for option in options))
+
+    def test_cyberbullying_context_focuses_on_frequency_impact_and_pattern(self):
+        labels = [label for label, _ in FEATURE_CHECKBOX_OPTIONS["Cyberbullying Detector"]]
+        self.assertEqual(
+            labels,
+            [
+                "How often has this happened?",
+                "How did it affect the recipient?",
+                "Has there been a repeated pattern?",
+            ],
+        )
+        flattened = " ".join(
+            option
+            for _, options in FEATURE_CHECKBOX_OPTIONS["Cyberbullying Detector"]
+            for option in options
+        ).lower()
+        self.assertNotIn("it seemed meant to hurt", flattened)
+        self.assertNotIn("i cannot tell the intention", flattened)
+
+    def test_rewrite_preferences_remove_redundant_writing_instructions(self):
+        groups = FEATURE_CHECKBOX_OPTIONS["Rewrite it kindly"]
+        labels = [label for label, _ in groups]
+        self.assertEqual(labels, ["Who is the message for?", "What tone would you prefer?"])
+        flattened = " ".join(option for _, options in groups for option in options).lower()
+        self.assertNotIn("keep it close to the original length", flattened)
+        self.assertNotIn("avoid adding an apology", flattened)
 
     def test_selected_checkboxes_are_included_as_context(self):
         selected = {
-            "Preferred tone": ["Warm and friendly", "Firm but kind"],
-            "Who it is for": ["A friend or classmate"],
+            "What tone would you prefer?": ["Warm and friendly", "Firm but kind"],
+            "Who is the message for?": ["A friend or classmate"],
         }
         prompt_block = build_checkbox_context_block(selected)
         self.assertIn("OPTIONAL CHECKBOX CONTEXT SELECTED BY THE STUDENT", prompt_block)
