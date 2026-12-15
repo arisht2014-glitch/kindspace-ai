@@ -628,17 +628,17 @@ def apply_aurelora_workspace_theme(theme_key):
             color: #f2f8ff !important;
           }}
 
-          /* All option/action buttons: distinct slate fill and high-contrast light lettering. */
+          /* Softer option/action buttons: about half the shine, with the same readable contrast. */
           [data-testid="stButton"] button,
           [data-testid="stFormSubmitButton"] button,
           [data-testid="stDownloadButton"] button,
           [data-testid="stLinkButton"] a {{
-            color: #f5f9ff !important;
-            background: linear-gradient(135deg, #172944 0%, #202d4f 58%, #29375e 100%) !important;
-            border: 1px solid rgba(115, 222, 215, .48) !important;
+            color: #f0f5fc !important;
+            background: linear-gradient(135deg, #17263e 0%, #1c2944 58%, #222d4a 100%) !important;
+            border: 1px solid rgba(115, 202, 201, .24) !important;
             border-radius: 14px !important;
-            box-shadow: 0 8px 22px rgba(0, 0, 0, .26), inset 0 1px 0 rgba(255,255,255,.07);
-            text-shadow: 0 1px 2px rgba(0,0,0,.42);
+            box-shadow: 0 4px 11px rgba(0, 0, 0, .18), inset 0 1px 0 rgba(255,255,255,.035);
+            text-shadow: none;
           }}
           [data-testid="stButton"] button *,
           [data-testid="stFormSubmitButton"] button *,
@@ -652,15 +652,15 @@ def apply_aurelora_workspace_theme(theme_key):
           [data-testid="stDownloadButton"] button:hover,
           [data-testid="stLinkButton"] a:hover {{
             color: #ffffff !important;
-            background: linear-gradient(135deg, #24516a 0%, #344574 58%, #4a3e7b 100%) !important;
-            border-color: rgba(137, 248, 225, .88) !important;
-            box-shadow: 0 10px 28px rgba(38, 211, 195, .18);
+            background: linear-gradient(135deg, #203b50 0%, #2a3654 58%, #373450 100%) !important;
+            border-color: rgba(137, 224, 210, .44) !important;
+            box-shadow: 0 6px 14px rgba(38, 171, 164, .09);
           }}
           [data-testid="stButton"] button[kind="primary"],
           [data-testid="stFormSubmitButton"] button[kind="primary"] {{
             color: #ffffff !important;
-            background: linear-gradient(135deg, #c93458, #993c78) !important;
-            border-color: rgba(255, 183, 213, .48) !important;
+            background: linear-gradient(135deg, #ae3452, #813b6b) !important;
+            border-color: rgba(255, 183, 213, .25) !important;
           }}
           [data-testid="stButton"] button:disabled,
           [data-testid="stFormSubmitButton"] button:disabled {{
