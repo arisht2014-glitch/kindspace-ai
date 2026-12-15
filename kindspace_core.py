@@ -56,9 +56,10 @@ Match the selected task's requested format. Use simple language and short paragr
 
 
 _SIMPLE_ACKNOWLEDGEMENTS = {
-    "ty", "thx", "tnx", "tysm",
-    "thanks", "thank you", "thank u",
+    "ty", "thx", "thnx", "tnx", "tysm", "tyvm", "tq",
+    "thanks", "thank you", "thank u", "thankyou",
     "thanks a lot", "thanks so much", "thank you so much",
+    "thank you very much",
     "many thanks", "much appreciated", "appreciate it", "appreciate you",
     "cheers", "ok thanks", "okay thanks", "got it thanks",
     "perfect thanks", "great thanks", "thanks again",
@@ -69,7 +70,7 @@ def is_simple_acknowledgement(text: str) -> bool:
     """Recognise a standalone thank-you so Aurelora can reply naturally and briefly."""
     if not isinstance(text, str):
         return False
-    normalised = re.sub(r"[^\\w\\s]", " ", text.casefold(), flags=re.UNICODE)
+    normalised = re.sub(r"[^\w\s]", " ", text.casefold(), flags=re.UNICODE)
     normalised = " ".join(normalised.split())
     return normalised in _SIMPLE_ACKNOWLEDGEMENTS
 
@@ -116,7 +117,7 @@ def prepare_generation_prompt(prompt: str) -> str:
         prepared = f"{SYSTEM_INSTRUCTION}\n\n{prepared}"
 
     if not prepared.endswith(RESPONSE_EXCELLENCE_STANDARD):
-        prepared = f"{prepared}\\n\\n{RESPONSE_EXCELLENCE_STANDARD}"
+        prepared = f"{prepared}\n\n{RESPONSE_EXCELLENCE_STANDARD}"
 
     return prepared
 
