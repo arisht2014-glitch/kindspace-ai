@@ -153,33 +153,32 @@ FEATURE_CHECKBOX_OPTIONS = {
 }
 
 
-def render_feature_checkboxes(feature: str, key_prefix: str, expanded: bool = False) -> dict:
-    """Render relevant multi-select checkboxes for one feature and return selections."""
+def render_feature_checkboxes(feature: str, key_prefix: str) -> dict:
+    """Show relevant optional checkbox questions immediately below the selected feature."""
     groups = FEATURE_CHECKBOX_OPTIONS.get(feature, [])
     if not groups:
         return {}
 
     selected = {}
-    st.markdown("#### Optional custom context")
-    with st.expander("Tick all details that apply", expanded=expanded):
-        st.caption(
-            "Optional — select any details that may help Aurelora. You can leave every box unchecked "
-            "and send your message or request normally; Aurelora will use its default settings."
-        )
-        for group_index, (group_label, options) in enumerate(groups):
-            st.markdown(f"**{group_label}**")
-            group_selected = []
-            columns = st.columns(2)
-            for option_index, option in enumerate(options):
-                with columns[option_index % 2]:
-                    checked = st.checkbox(
-                        option,
-                        key=f"{key_prefix}_{group_index}_{option_index}",
-                    )
-                if checked:
-                    group_selected.append(option)
-            if group_selected:
-                selected[group_label] = group_selected
+    st.markdown("#### Optional questions")
+    st.caption(
+        "These questions are optional. Tick any details that apply, or leave every box unchecked "
+        "and send your message normally. Aurelora will use its default settings when none are selected."
+    )
+    for group_index, (group_label, options) in enumerate(groups):
+        st.markdown(f"**{group_label}**")
+        group_selected = []
+        columns = st.columns(2)
+        for option_index, option in enumerate(options):
+            with columns[option_index % 2]:
+                checked = st.checkbox(
+                    option,
+                    key=f"{key_prefix}_{group_index}_{option_index}",
+                )
+            if checked:
+                group_selected.append(option)
+        if group_selected:
+            selected[group_label] = group_selected
     return selected
 
 
