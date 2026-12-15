@@ -1,5 +1,6 @@
 """Prompt and response helpers for Aurelora AI; independent of Streamlit."""
 import json
+import re
 
 MAX_INPUT_CHARS = 3000
 
@@ -54,6 +55,25 @@ Match the selected task's requested format. Use simple language and short paragr
 """.strip()
 
 
+_SIMPLE_ACKNOWLEDGEMENTS = {
+    "ty", "thx", "tnx", "tysm",
+    "thanks", "thank you", "thank u",
+    "thanks a lot", "thanks so much", "thank you so much",
+    "many thanks", "much appreciated", "appreciate it", "appreciate you",
+    "cheers", "ok thanks", "okay thanks", "got it thanks",
+    "perfect thanks", "great thanks", "thanks again",
+}
+
+
+def is_simple_acknowledgement(text: str) -> bool:
+    """Recognise a standalone thank-you so Aurelora can reply naturally and briefly."""
+    if not isinstance(text, str):
+        return False
+    normalised = re.sub(r"[^\\w\\s]", " ", text.casefold(), flags=re.UNICODE)
+    normalised = " ".join(normalised.split())
+    return normalised in _SIMPLE_ACKNOWLEDGEMENTS
+
+
 RESPONSE_EXCELLENCE_STANDARD = """
 AURELORA SIGNATURE RESPONSE STANDARD — APPLY TO EVERY GENERATED TEXT RESPONSE
 
@@ -71,6 +91,7 @@ THE AURELORA DIFFERENCE
 8. Be trustworthy: never invent facts, citations, sources, capabilities, motives or certainty. Separate facts from interpretations. Where evidence is limited, give the best useful answer and weave any important qualification naturally into the relevant sentence.
 9. Be emotionally intelligent: respect the student's voice and dignity. Do not patronise, shame, minimise feelings, force positivity or overstate empathy. Keep all safeguarding and privacy rules.
 10. Be original, not imitative: do not copy another model's style, claim to outperform competitors, or announce that an answer is outstanding. Demonstrate quality through the answer itself.
+11. Match conversational intent: when a user sends only a simple thank-you or acknowledgement, answer naturally and briefly (for example, 'You're very welcome! 💛'). Do not turn gratitude into advice, a list of solutions, a follow-up question, or an invitation to do more.
 
 NEVER produce a separate section titled "What cannot be determined", "Unknowns" or generic limitations. Never use the phrase "what cannot be determined". When a qualification matters, integrate it naturally into the relevant explanation.
 
