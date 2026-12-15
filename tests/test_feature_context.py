@@ -1,4 +1,4 @@
-"""Tests for the minimal optional checkbox context across Aurelora's AI features."""
+"""Tests for Aurelora's feature-specific optional context and quality choices."""
 
 import json
 import unittest
@@ -10,70 +10,62 @@ from modules.feature_context import (
 
 
 class FeatureCheckboxContextTests(unittest.TestCase):
-    def test_only_features_that_benefit_from_extra_context_have_checkboxes(self):
+    def test_context_is_available_for_features_that_benefit_from_it(self):
         expected = {
+            "Ask Aurelora anything",
             "Cyberbullying Detector",
             "Emotional Awareness AI",
+            "Check a message (Tone & Safety)",
             "Rewrite it kindly",
             "Help me reply safely",
+            "Check a screenshot or meme (Image AI)",
         }
         self.assertEqual(set(FEATURE_CHECKBOX_OPTIONS), expected)
 
-    def test_open_ended_and_self_describing_features_have_no_extra_questions(self):
-        excluded = {
-            "Ask Aurelora anything",
-            "Check a message (Tone & Safety)",
-            "Video Creator",
-            "Interactive Story",
-            "Check a screenshot or meme (Image AI)",
-            "Digital Citizenship Quiz",
-        }
+    def test_video_story_and_quiz_keep_their_dedicated_controls(self):
+        excluded = {"Video Creator", "Interactive Story", "Digital Citizenship Quiz"}
         for feature in excluded:
             with self.subTest(feature=feature):
                 self.assertNotIn(feature, FEATURE_CHECKBOX_OPTIONS)
 
-    def test_each_group_is_short_and_has_valid_options(self):
+    def test_each_feature_has_useful_non_empty_checkbox_groups(self):
         expected_group_counts = {
-            "Cyberbullying Detector": 3,
-            "Emotional Awareness AI": 2,
-            "Rewrite it kindly": 2,
-            "Help me reply safely": 2,
+            "Ask Aurelora anything": 2,
+            "Cyberbullying Detector": 5,
+            "Emotional Awareness AI": 4,
+            "Check a message (Tone & Safety)": 2,
+            "Rewrite it kindly": 4,
+            "Help me reply safely": 4,
+            "Check a screenshot or meme (Image AI)": 2,
         }
         for feature, groups in FEATURE_CHECKBOX_OPTIONS.items():
             with self.subTest(feature=feature):
                 self.assertEqual(len(groups), expected_group_counts[feature])
-                self.assertLessEqual(len(groups), 3)
-                for group, options in groups:
-                    self.assertTrue(group.strip())
+                for label, options in groups:
+                    self.assertTrue(label.strip())
                     self.assertTrue(options)
                     self.assertLessEqual(len(options), 8)
                     self.assertTrue(all(option.strip() for option in options))
 
-    def test_cyberbullying_context_focuses_on_frequency_impact_and_pattern(self):
+    def test_cyberbullying_has_behaviour_frequency_impact_and_boundary_context(self):
         labels = [label for label, _ in FEATURE_CHECKBOX_OPTIONS["Cyberbullying Detector"]]
+        self.assertEqual(len(labels), 5)
+        self.assertTrue(any("behaviour" in label.lower() for label in labels))
+        self.assertTrue(any("often" in label.lower() for label in labels))
+        self.assertTrue(any("affected" in label.lower() for label in labels))
+        self.assertTrue(any("boundary" in label.lower() for label in labels))
+
+    def test_rewrite_checkboxes_capture_intent_audience_tone_and_constraints(self):
+        labels = [label for label, _ in FEATURE_CHECKBOX_OPTIONS["Rewrite it kindly"]]
         self.assertEqual(
             labels,
             [
-                "How often has this happened?",
-                "How did it affect the recipient?",
-                "Has there been a repeated pattern?",
+                "Who is the message for?",
+                "What is the message trying to do?",
+                "What tone would you prefer?",
+                "What matters most in the rewrite?",
             ],
         )
-        flattened = " ".join(
-            option
-            for _, options in FEATURE_CHECKBOX_OPTIONS["Cyberbullying Detector"]
-            for option in options
-        ).lower()
-        self.assertNotIn("it seemed meant to hurt", flattened)
-        self.assertNotIn("i cannot tell the intention", flattened)
-
-    def test_rewrite_preferences_remove_redundant_writing_instructions(self):
-        groups = FEATURE_CHECKBOX_OPTIONS["Rewrite it kindly"]
-        labels = [label for label, _ in groups]
-        self.assertEqual(labels, ["Who is the message for?", "What tone would you prefer?"])
-        flattened = " ".join(option for _, options in groups for option in options).lower()
-        self.assertNotIn("keep it close to the original length", flattened)
-        self.assertNotIn("avoid adding an apology", flattened)
 
     def test_selected_checkboxes_are_included_as_context(self):
         selected = {
@@ -83,7 +75,7 @@ class FeatureCheckboxContextTests(unittest.TestCase):
         prompt_block = build_checkbox_context_block(selected)
         self.assertIn("OPTIONAL CHECKBOX CONTEXT SELECTED BY THE STUDENT", prompt_block)
         self.assertIn("not independently verified facts", prompt_block)
-        encoded = prompt_block.split("\n", 1)[1].split("\nTreat these", 1)[0]
+        encoded = prompt_block.split("\n", 1)[1].split("\nThese are", 1)[0]
         self.assertEqual(json.loads(encoded), selected)
 
     def test_empty_selection_does_not_add_prompt_context(self):
