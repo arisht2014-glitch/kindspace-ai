@@ -37,7 +37,7 @@ from modules.history import (
     new_conversation,
     select_conversation,
 )
-from kindspace_core import SYSTEM_INSTRUCTION, prepare_generation_prompt
+from kindspace_core import SYSTEM_INSTRUCTION, prepare_generation_prompt, is_simple_acknowledgement
 
 # ---------------------------------------------------------------------
 # Page and AI setup
@@ -686,6 +686,12 @@ def build_ai_response(
 ):
     """Return (assistant_markdown, analytics_details)."""
     details = {"risk": None, "score": None}
+
+    # A standalone thank-you is a social acknowledgement, not a request for advice.
+    # Keep this fast path within Ask Aurelora; specialised analysis tools still analyse submitted text.
+    if task == "Ask Aurelora anything" and is_simple_acknowledgement(clean_text):
+        return "You're very welcome! 💛", details
+
     checkbox_context = build_checkbox_context_block(custom_context or {})
     if checkbox_context:
         kb_context = f"{kb_context}\n\n{checkbox_context}"
