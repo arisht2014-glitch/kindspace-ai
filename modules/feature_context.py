@@ -1,66 +1,37 @@
-"""Checkbox-based, optional context preferences for Aurelora's AI tools."""
+"""Minimal, feature-specific optional context for Aurelora's AI tools."""
 
 import json
 
 import streamlit as st
 
 
+# Keep only choices that materially change the advice or wording.
+# General question and message-analysis tools rely on the user's submitted text.
 FEATURE_CHECKBOX_OPTIONS = {
-    "Ask Aurelora anything": [
-        ("Answer style", [
-            "Explain in simple words",
-            "Give a step-by-step explanation",
-            "Use a practical example",
-            "Keep the answer short",
-            "Give a detailed answer",
-        ]),
-        ("What to focus on", [
-            "Online safety",
-            "Friendships and communication",
-            "Privacy and personal information",
-            "Misinformation and fact-checking",
-            "Responsible AI and technology",
-            "Digital citizenship",
-        ]),
-    ],
     "Cyberbullying Detector": [
-        ("Relationship to the person", [
-            "Friend or classmate",
-            "Group member or teammate",
-            "Someone I do not know",
-            "Online-only contact",
-            "Adult or authority figure",
-        ]),
-        ("How often it happened", [
+        ("How often has this happened?", [
             "It happened once",
             "It happened more than once",
-            "It happens often or is ongoing",
+            "It is ongoing",
             "I am not sure",
         ]),
-        ("How the message seemed", [
-            "Possibly friendly joking",
-            "An inside joke",
-            "Sarcastic or difficult to interpret",
-            "It seemed meant to hurt",
-            "I cannot tell the intention",
-        ]),
-        ("How the recipient was affected", [
-            "Embarrassed or upset",
+        ("How did it affect the recipient?", [
+            "Upset or embarrassed",
             "Scared or unsafe",
-            "Left out or targeted",
+            "Excluded or targeted",
             "No clear impact noticed",
             "I am not sure",
         ]),
-        ("Previous behaviour or pattern", [
+        ("Has there been a repeated pattern?", [
             "This is the first time",
-            "Similar things happened before",
+            "Similar behaviour happened before",
             "It continued after someone asked them to stop",
             "Several people were involved",
             "There may be a power imbalance",
         ]),
     ],
     "Emotional Awareness AI": [
-        ("Feelings you identify with (optional)", [
+        ("How might you be feeling?", [
             "Sad or disappointed",
             "Worried or nervous",
             "Angry or frustrated",
@@ -70,91 +41,48 @@ FEATURE_CHECKBOX_OPTIONS = {
             "Happy or excited",
             "I am not sure how I feel",
         ]),
-        ("What would help right now", [
-            "Help me name or understand my feelings",
-            "Help me understand what may have triggered them",
+        ("What would help right now?", [
+            "Help me understand my feelings",
+            "Help me work out what may have triggered them",
             "Suggest a calming activity",
             "Help me decide what to do next",
             "Help me talk to someone I trust",
             "Just listen and respond supportively",
         ]),
-        ("Situation context", [
-            "Something happened with a friend",
-            "Something happened at school",
-            "Something happened in a group chat or online",
-            "Family or home situation",
-            "A change, mistake or disappointment",
-        ]),
-    ],
-    "Check a message (Tone & Safety)": [
-        ("What should be checked", [
-            "Tone (friendly, rude, angry, sarcastic, etc.)",
-            "Kindness and respect",
-            "Possible bullying or exclusion",
-            "Threatening or unsafe language",
-            "Privacy or personal information",
-            "Possible misinformation or misleading claims",
-        ]),
-        ("How to explain the result", [
-            "Explain why the wording may affect someone",
-            "Suggest a safer alternative",
-            "Point out phrases that need attention",
-            "Keep the explanation brief",
-            "Give a detailed breakdown",
-        ]),
     ],
     "Rewrite it kindly": [
-        ("Preferred tone", [
-            "Warm and friendly",
-            "Calm and respectful",
-            "Firm but kind",
-            "Gentle and reassuring",
-            "Apologetic and sincere",
-            "Confident and assertive",
-        ]),
-        ("Who it is for", [
+        ("Who is the message for?", [
             "A friend or classmate",
             "A group chat",
-            "A teacher or adult",
+            "A teacher or another adult",
             "A family member",
             "A public post or comment",
         ]),
-        ("Writing preferences", [
-            "Keep it close to the original length",
-            "Make it clearer and easier to understand",
-            "Keep the boundary or request strong",
-            "Use natural everyday language",
-            "Avoid adding an apology",
+        ("What tone would you prefer?", [
+            "Warm and friendly",
+            "Calm and respectful",
+            "Firm but kind",
         ]),
     ],
     "Help me reply safely": [
-        ("Your goal", [
-            "Set a clear boundary",
-            "Calm down a misunderstanding",
-            "Disagree respectfully",
-            "Ask someone to stop",
+        ("What would you like your reply to do?", [
+            "Set a boundary or ask them to stop",
+            "Clear up a misunderstanding or disagree",
             "End the conversation safely",
-            "Ask for help from a trusted adult",
+            "Ask a trusted adult for help",
         ]),
-        ("Relationship", [
-            "Friend or classmate",
-            "Group chat or online acquaintance",
+        ("Who are you replying to?", [
+            "A friend or classmate",
+            "A group chat or online acquaintance",
             "Someone I do not know",
-            "Teacher or another adult",
-        ]),
-        ("Reply style", [
-            "Short and simple",
-            "Friendly and calm",
-            "Firm and confident",
-            "Respectful but not apologetic",
-            "Avoid continuing the conversation",
+            "A teacher or another adult",
         ]),
     ],
 }
 
 
 def render_feature_checkboxes(feature: str, key_prefix: str) -> dict:
-    """Show relevant optional checkbox questions immediately below the selected feature."""
+    """Show only high-value optional questions for the selected feature."""
     groups = FEATURE_CHECKBOX_OPTIONS.get(feature, [])
     if not groups:
         return {}
@@ -162,8 +90,8 @@ def render_feature_checkboxes(feature: str, key_prefix: str) -> dict:
     selected = {}
     st.markdown("#### Optional questions")
     st.caption(
-        "These questions are optional. Tick any details that apply, or leave every box unchecked "
-        "and send your message normally. Aurelora will use its default settings when none are selected."
+        "Optional: select any details that help Aurelora understand your situation. "
+        "You can leave every box unchecked and send your message normally."
     )
     for group_index, (group_label, options) in enumerate(groups):
         st.markdown(f"**{group_label}**")
