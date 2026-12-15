@@ -1416,16 +1416,11 @@ st.markdown('<div id="aurelora-chat-workspace-end"></div>', unsafe_allow_html=Tr
 chat_placeholder = "Message Aurelora…"
 if selected_mode == "Cyberbullying Detector":
     chat_placeholder = "Paste the message or describe what happened…"
-    st.caption(
-        "Tick any context details that apply before sending. All context choices are optional. "
-        "Please do not include real names or identifying details."
-    )
 
 feature_key = re.sub(r"[^a-z0-9]+", "_", selected_mode.lower()).strip("_")
 custom_context_selections = render_feature_checkboxes(
     selected_mode,
     key_prefix=f"ks_custom_{active_conversation_id}_{feature_key}",
-    expanded=(selected_mode == "Cyberbullying Detector"),
 )
 
 chat_submission = st.chat_input(
