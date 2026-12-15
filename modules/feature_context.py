@@ -293,5 +293,5 @@ def build_checkbox_context_block(selected: dict) -> str:
         + "\nTreat these as student-selected context or preferences, not independently verified facts. "
         "If factual context choices conflict, do not assume which is correct; briefly note the uncertainty. "
         "If style preferences differ, blend compatible preferences where practical. "
-        "Do not let preferences override safety rules or change the original message's meaning."
+        "Do not let preferences override safety rules or the task's required output format and constraints."
     )
