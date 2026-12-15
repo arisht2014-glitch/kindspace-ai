@@ -6,6 +6,7 @@ from kindspace_core import (
     RESPONSE_EXCELLENCE_STANDARD,
     SYSTEM_INSTRUCTION,
     prepare_generation_prompt,
+    is_simple_acknowledgement,
 )
 
 
@@ -31,6 +32,30 @@ class ResponseExcellenceTests(unittest.TestCase):
         self.assertIn("Keep all safeguarding and privacy rules", prepared)
         self.assertIn("Return ONLY valid JSON with exactly two keys.", prepared)
 
+    def test_simple_acknowledgements_are_recognised(self):
+        examples = (
+            "ty", "TY!", "thx", "thnx", "tysm", "tyvm", "tq",
+            "thanks", "Thank you", "thank u 😊", "thanks a lot!",
+            "thanks so much 💛", "many thanks", "much appreciated",
+            "appreciate it", "cheers", "got it thanks",
+        )
+        for message in examples:
+            with self.subTest(message=message):
+                self.assertTrue(is_simple_acknowledgement(message))
+
+    def test_real_questions_and_messages_are_not_acknowledgements(self):
+        examples = (
+            "thanks, can you explain this?",
+            "ty what should I do next",
+            "thank you but I still need help",
+            "this message says thanks",
+            "please rewrite: thanks",
+            "",
+            None,
+        )
+        for message in examples:
+            with self.subTest(message=message):
+                self.assertFalse(is_simple_acknowledgement(message))
     def test_invalid_prompts_are_rejected(self):
         with self.assertRaises(ValueError):
             prepare_generation_prompt("")
