@@ -262,6 +262,62 @@ st.markdown(
           radial-gradient(ellipse at 0% 0%, rgba(66, 213, 188, .075), transparent 55%),
           linear-gradient(120deg, rgba(12, 35, 56, .70), rgba(25, 31, 66, .54)) !important;
       }
+
+      /* Distinct glass-aurora finishes for every feature tile on the chat welcome screen. */
+      .st-key-aurelora_feature_card_0, .st-key-aurelora_feature_card_0 [data-testid="stVerticalBlockBorderWrapper"] {
+        background: linear-gradient(140deg, rgba(240, 151, 184, .22), rgba(255,255,255,.92) 58%, rgba(159,151,255,.16)) !important;
+        border: 1px solid rgba(205, 130, 174, .34) !important;
+      }
+      .st-key-aurelora_feature_card_1, .st-key-aurelora_feature_card_1 [data-testid="stVerticalBlockBorderWrapper"] {
+        background: linear-gradient(140deg, rgba(173, 143, 255, .22), rgba(255,255,255,.92) 58%, rgba(255,171,205,.18)) !important;
+        border: 1px solid rgba(163, 143, 225, .34) !important;
+      }
+      .st-key-aurelora_feature_card_2, .st-key-aurelora_feature_card_2 [data-testid="stVerticalBlockBorderWrapper"] {
+        background: linear-gradient(140deg, rgba(89, 204, 226, .22), rgba(255,255,255,.92) 58%, rgba(95,220,190,.16)) !important;
+        border: 1px solid rgba(91, 183, 207, .34) !important;
+      }
+      .st-key-aurelora_feature_card_3, .st-key-aurelora_feature_card_3 [data-testid="stVerticalBlockBorderWrapper"] {
+        background: linear-gradient(140deg, rgba(75, 188, 171, .22), rgba(255,255,255,.92) 58%, rgba(104,153,234,.17)) !important;
+        border: 1px solid rgba(91, 183, 171, .34) !important;
+      }
+      .st-key-aurelora_feature_card_4, .st-key-aurelora_feature_card_4 [data-testid="stVerticalBlockBorderWrapper"] {
+        background: linear-gradient(140deg, rgba(103, 153, 255, .22), rgba(255,255,255,.92) 58%, rgba(171,134,255,.19)) !important;
+        border: 1px solid rgba(126, 151, 226, .34) !important;
+      }
+      .st-key-aurelora_feature_card_5, .st-key-aurelora_feature_card_5 [data-testid="stVerticalBlockBorderWrapper"] {
+        background: linear-gradient(140deg, rgba(89, 216, 184, .22), rgba(255,255,255,.92) 58%, rgba(164,145,255,.17)) !important;
+        border: 1px solid rgba(99, 191, 177, .34) !important;
+      }
+      .st-key-aurelora_feature_card_6, .st-key-aurelora_feature_card_6 [data-testid="stVerticalBlockBorderWrapper"] {
+        background: linear-gradient(140deg, rgba(89, 191, 237, .22), rgba(255,255,255,.92) 58%, rgba(118,145,255,.17)) !important;
+        border: 1px solid rgba(105, 174, 221, .34) !important;
+      }
+      .st-key-aurelora_feature_card_7, .st-key-aurelora_feature_card_7 [data-testid="stVerticalBlockBorderWrapper"] {
+        background: linear-gradient(140deg, rgba(120, 141, 255, .22), rgba(255,255,255,.92) 58%, rgba(97,218,224,.17)) !important;
+        border: 1px solid rgba(132, 145, 225, .34) !important;
+      }
+      .st-key-aurelora_feature_card_8, .st-key-aurelora_feature_card_8 [data-testid="stVerticalBlockBorderWrapper"] {
+        background: linear-gradient(140deg, rgba(79, 217, 204, .22), rgba(255,255,255,.92) 58%, rgba(169,153,255,.17)) !important;
+        border: 1px solid rgba(104, 194, 195, .34) !important;
+      }
+      [class*="st-key-aurelora_feature_card_"] {
+        border-radius: 23px !important;
+        box-shadow: 0 12px 30px rgba(22, 42, 82, .075);
+        backdrop-filter: blur(14px);
+        transition: transform .22s ease, box-shadow .22s ease;
+      }
+      [class*="st-key-aurelora_feature_card_"]:hover {
+        transform: translateY(-3px);
+        box-shadow: 0 18px 38px rgba(22, 42, 82, .13);
+      }
+      [class*="st-key-aurelora_feature_card_"] [data-testid="stMarkdownContainer"] h4 {
+        letter-spacing: -.02em;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        [class*="st-key-aurelora_feature_card_"] { transition: none; }
+        [class*="st-key-aurelora_feature_card_"]:hover { transform: none; }
+      }
+
       @media (max-width: 640px) {
         [data-testid="stChatInput"] { border-radius: 21px; }
         [data-testid="stChatInput"] [data-testid="stChatInputContainer"],
@@ -293,6 +349,128 @@ st.markdown(
     """,
     unsafe_allow_html=True,
 )
+
+
+
+def apply_aurelora_workspace_theme(theme_key):
+    """Paint a calm, feature-specific aurora backdrop behind each Aurelora workspace."""
+    themes = {
+        "Ask Aurelora anything": (
+            "rgba(66, 220, 202, .34)", "rgba(144, 126, 255, .28)", "rgba(126, 201, 246, .20)"
+        ),
+        "Cyberbullying Detector": (
+            "rgba(83, 208, 209, .30)", "rgba(231, 132, 170, .25)", "rgba(126, 137, 239, .20)"
+        ),
+        "Emotional Awareness AI": (
+            "rgba(171, 139, 255, .30)", "rgba(255, 174, 195, .25)", "rgba(111, 198, 224, .18)"
+        ),
+        "Check a message (Tone & Safety)": (
+            "rgba(99, 166, 255, .29)", "rgba(88, 217, 199, .25)", "rgba(170, 145, 255, .18)"
+        ),
+        "Rewrite it kindly": (
+            "rgba(77, 218, 177, .30)", "rgba(158, 143, 255, .25)", "rgba(119, 205, 239, .18)"
+        ),
+        "Help me reply safely": (
+            "rgba(80, 198, 236, .30)", "rgba(130, 145, 255, .25)", "rgba(85, 220, 199, .18)"
+        ),
+        "Interactive Story": (
+            "rgba(157, 125, 255, .31)", "rgba(246, 149, 208, .25)", "rgba(91, 191, 230, .18)"
+        ),
+        "Check a screenshot or meme (Image AI)": (
+            "rgba(104, 157, 255, .30)", "rgba(99, 219, 218, .25)", "rgba(184, 143, 255, .19)"
+        ),
+        "Video Creator": (
+            "rgba(70, 217, 193, .30)", "rgba(143, 126, 255, .27)", "rgba(106, 170, 240, .20)"
+        ),
+        "Digital Citizenship Quiz": (
+            "rgba(71, 207, 210, .30)", "rgba(255, 197, 126, .22)", "rgba(137, 149, 255, .20)"
+        ),
+        "SafeSpace Dashboard": (
+            "rgba(67, 190, 218, .30)", "rgba(100, 224, 183, .24)", "rgba(127, 141, 255, .21)"
+        ),
+        "About Us": (
+            "rgba(82, 213, 197, .27)", "rgba(144, 139, 255, .24)", "rgba(255, 190, 212, .18)"
+        ),
+    }
+    glow_one, glow_two, glow_three = themes.get(
+        str(theme_key or ""), themes["Ask Aurelora anything"]
+    )
+    st.markdown(
+        f"""
+        <style>
+          @keyframes aurelora-workspace-glow {{
+            0%, 100% {{ opacity: .72; transform: translate3d(-1%, 0, 0) scale(1); }}
+            50% {{ opacity: 1; transform: translate3d(1%, -1%, 0) scale(1.035); }}
+          }}
+          [data-testid="stAppViewContainer"] {{
+            background:
+              radial-gradient(ellipse at 8% 7%, {glow_one}, transparent 39%),
+              radial-gradient(ellipse at 92% 14%, {glow_two}, transparent 37%),
+              radial-gradient(ellipse at 58% 100%, {glow_three}, transparent 43%),
+              linear-gradient(145deg, #f7fbff 0%, #f3f6ff 52%, #f9faff 100%) !important;
+            background-attachment: fixed !important;
+          }}
+          [data-testid="stAppViewContainer"]::before {{
+            content: "";
+            position: fixed;
+            inset: 0;
+            z-index: 0;
+            pointer-events: none;
+            background:
+              radial-gradient(ellipse at 22% 40%, {glow_three}, transparent 34%),
+              radial-gradient(ellipse at 82% 76%, {glow_one}, transparent 32%);
+            filter: blur(34px);
+            animation: aurelora-workspace-glow 18s ease-in-out infinite;
+          }}
+          [data-testid="stMain"] {{
+            position: relative;
+            z-index: 1;
+            background: transparent !important;
+          }}
+          [data-testid="stMain"] .block-container {{
+            position: relative;
+            isolation: isolate;
+            border: 1px solid rgba(255, 255, 255, .78);
+            border-radius: 29px;
+            background: linear-gradient(138deg, rgba(255,255,255,.61), rgba(255,255,255,.36)) !important;
+            box-shadow: 0 24px 72px rgba(34, 55, 99, .085);
+            backdrop-filter: blur(18px);
+          }}
+          [data-testid="stSidebar"] {{
+            background: linear-gradient(180deg, rgba(255,255,255,.90), rgba(239,245,255,.78)) !important;
+            border-right: 1px solid rgba(128, 159, 207, .20);
+            backdrop-filter: blur(18px);
+          }}
+          [data-testid="stVerticalBlockBorderWrapper"] {{
+            background: linear-gradient(135deg, rgba(255,255,255,.86), rgba(247,250,255,.70)) !important;
+            border: 1px solid rgba(142, 169, 214, .22) !important;
+            border-radius: 22px !important;
+            box-shadow: 0 10px 28px rgba(29, 51, 91, .055);
+          }}
+          [data-testid="stExpander"] details {{
+            border: 1px solid rgba(142, 169, 214, .24) !important;
+            border-radius: 19px !important;
+            background: rgba(255,255,255,.66) !important;
+            box-shadow: 0 8px 24px rgba(29, 51, 91, .045);
+          }}
+          [data-testid="stFileUploaderDropzone"] {{
+            border: 1px dashed rgba(103, 151, 208, .50) !important;
+            border-radius: 18px !important;
+            background: linear-gradient(135deg, rgba(255,255,255,.80), rgba(235,245,255,.68)) !important;
+          }}
+          [data-testid="stSelectbox"] [data-baseweb="select"] > div {{
+            border: 1px solid rgba(117, 157, 205, .30) !important;
+            border-radius: 14px !important;
+            background: rgba(255,255,255,.80) !important;
+          }}
+          [data-testid="stHeader"] {{ background: transparent !important; }}
+          @media (prefers-reduced-motion: reduce) {{
+            [data-testid="stAppViewContainer"]::before {{ animation: none; }}
+          }}
+        </style>
+        """,
+        unsafe_allow_html=True,
+    )
 
 # ---------------------------------------------------------------------
 # Knowledge base and privacy helpers
@@ -1211,6 +1389,9 @@ pending_delete_id = st.session_state.get("ks_confirm_delete_id")
 if pending_delete_id:
     confirm_delete_dialog(pending_delete_id)
 
+# Give each non-home workspace its own atmospheric colour identity.
+if active_section not in {"Home", "Chat"}:
+    apply_aurelora_workspace_theme(active_section)
 
 if active_section == "Home":
     st.markdown(
@@ -1492,7 +1673,7 @@ if not conversation["messages"]:
     feature_columns = st.columns(2, gap="medium")
     for index, card in enumerate(feature_cards):
         with feature_columns[index % 2]:
-            with st.container(border=True):
+            with st.container(border=True, key=f"aurelora_feature_card_{index}"):
                 st.markdown(f"#### {card['title']}")
                 st.caption(card["description"])
                 action_label = "Open workspace" if "section" in card else "Use this tool"
@@ -1528,6 +1709,7 @@ selected_mode = st.selectbox(
     key="ks_mode",
     label_visibility="collapsed",
 )
+apply_aurelora_workspace_theme(selected_mode)
 
 if selected_mode == "Video Creator":
     render_video_maker(call_gemini, parse_json_response, generate_presentation_image, generate_narration_audio)
