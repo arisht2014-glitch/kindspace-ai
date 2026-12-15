@@ -83,6 +83,65 @@ st.markdown(
       [data-testid="stSidebar"] .block-container {padding-top: 1.3rem;}
       [data-testid="stSidebar"] button {padding-top: .35rem; padding-bottom: .35rem; min-height: 2.1rem;}
       [data-testid="stChatMessage"] {padding: .8rem 1rem; border-radius: 16px; width: 100%;}
+      /* High-contrast, theme-aware buttons across feature cards, options, forms and actions. */
+      [data-testid="stButton"] button:not([kind="primary"]),
+      [data-testid="stFormSubmitButton"] button:not([kind="primary"]),
+      [data-testid="stDownloadButton"] button:not([kind="primary"]),
+      [data-testid="stLinkButton"] a:not([kind="primary"]) {
+        color: var(--text-color, #26344a) !important;
+        -webkit-text-fill-color: var(--text-color, #26344a) !important;
+        background: var(--secondary-background-color, #eef3fb) !important;
+        border: 1px solid var(--border-color, rgba(112, 143, 185, .42)) !important;
+        box-shadow: 0 5px 16px rgba(28, 49, 84, .09);
+        opacity: 1 !important;
+      }
+      [data-testid="stButton"] button:not([kind="primary"]) *,
+      [data-testid="stFormSubmitButton"] button:not([kind="primary"]) *,
+      [data-testid="stDownloadButton"] button:not([kind="primary"]) *,
+      [data-testid="stLinkButton"] a:not([kind="primary"]) * {
+        color: inherit !important;
+        -webkit-text-fill-color: currentColor !important;
+        opacity: 1 !important;
+      }
+      [data-testid="stButton"] button:not([kind="primary"]):hover,
+      [data-testid="stFormSubmitButton"] button:not([kind="primary"]):hover,
+      [data-testid="stDownloadButton"] button:not([kind="primary"]):hover,
+      [data-testid="stLinkButton"] a:not([kind="primary"]):hover {
+        color: var(--text-color, #26344a) !important;
+        background: color-mix(in srgb, var(--secondary-background-color, #eef3fb) 84%, var(--primary-color, #65cdbd)) !important;
+        border-color: var(--primary-color, #65cdbd) !important;
+        filter: none !important;
+        transform: translateY(-1px);
+      }
+      [data-testid="stButton"] button:not([kind="primary"]):focus-visible,
+      [data-testid="stFormSubmitButton"] button:not([kind="primary"]):focus-visible,
+      [data-testid="stDownloadButton"] button:not([kind="primary"]):focus-visible,
+      [data-testid="stLinkButton"] a:not([kind="primary"]):focus-visible {
+        outline: 3px solid color-mix(in srgb, var(--primary-color, #65cdbd) 72%, transparent) !important;
+        outline-offset: 2px !important;
+      }
+      [data-testid="stButton"] button[kind="primary"],
+      [data-testid="stFormSubmitButton"] button[kind="primary"] {
+        color: #ffffff !important;
+        -webkit-text-fill-color: #ffffff !important;
+        background: #c9344a !important;
+        border: 1px solid #c9344a !important;
+        opacity: 1 !important;
+      }
+      [data-testid="stButton"] button[kind="primary"] *,
+      [data-testid="stFormSubmitButton"] button[kind="primary"] * {
+        color: #ffffff !important;
+        -webkit-text-fill-color: #ffffff !important;
+        opacity: 1 !important;
+      }
+      [data-testid="stButton"] button:disabled,
+      [data-testid="stFormSubmitButton"] button:disabled,
+      [data-testid="stDownloadButton"] button:disabled {
+        opacity: .58 !important;
+        filter: none !important;
+        transform: none !important;
+      }
+
       /* Selected feature actions use Aurelora red for a clear active state. */
       [data-testid="stButton"] button[kind="primary"] {
         background: #c9344a !important;
