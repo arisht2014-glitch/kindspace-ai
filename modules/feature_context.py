@@ -1,5 +1,7 @@
 """Checkbox-based, optional context preferences for Aurelora's AI tools."""
 
+import json
+
 import streamlit as st
 
 
@@ -148,6 +150,10 @@ FEATURE_CHECKBOX_OPTIONS = {
             "Avoid continuing the conversation",
         ]),
     ],
+}
+
+
+def render_feature_checkboxes(feature: str, key_prefix: str, expanded: bool = False) -> dict:
     """Render relevant multi-select checkboxes for one feature and return selections."""
     groups = FEATURE_CHECKBOX_OPTIONS.get(feature, [])
     if not groups:
@@ -189,8 +195,6 @@ def build_checkbox_context_block(selected: dict) -> str:
     }
     if not safe_selection:
         return ""
-
-    import json
 
     return (
         "OPTIONAL CHECKBOX CONTEXT SELECTED BY THE STUDENT (use only where relevant):\n"
