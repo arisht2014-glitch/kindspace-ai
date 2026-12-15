@@ -8,7 +8,6 @@ import streamlit as st
 from uuid import uuid4
 from modules.dashboard import record_activity
 from modules.ui import aurelora_loader
-from modules.feature_context import render_feature_checkboxes
 
 LESSONS = [
     {
@@ -355,11 +354,6 @@ def render_academy(generate_quiz_callback=None):
     st.divider()
     st.subheader("✨ Generate a fresh AI practice quiz")
     st.write("Create five new scenario-based questions for the selected lesson.")
-    selected_quiz_context = render_feature_checkboxes(
-        "Digital Citizenship Quiz",
-        key_prefix=f"ks_quiz_custom_{lesson['id']}",
-        expanded=False,
-    )
     if generate_quiz_callback is None:
         st.info("AI quiz generation is not available right now.")
     elif st.button("Generate a new practice quiz", type="secondary", use_container_width=True):
@@ -368,7 +362,7 @@ def render_academy(generate_quiz_callback=None):
                 "Aurelora is creating your practice quiz…",
                 "Writing five scenarios · Checking answers · Preparing explanations",
             ):
-                quiz = validate_generated_quiz(generate_quiz_callback(lesson, selected_quiz_context))
+                quiz = validate_generated_quiz(generate_quiz_callback(lesson))
             st.session_state["ks_generated_quiz"] = {
                 "id": uuid4().hex[:10],
                 "lesson_id": lesson["id"],
