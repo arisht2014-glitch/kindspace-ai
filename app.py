@@ -162,6 +162,130 @@ st.markdown(
         background: rgba(255, 255, 255, .08); color: #eafcff;
         font-size: .76rem; letter-spacing: .02em;
       }
+      /* Premium aurora composer: shared by every chat-based feature, including Video Creator. */
+      @keyframes aurelora-chat-aurora-flow {
+        0%, 100% { background-position: 0% 50%; }
+        50% { background-position: 100% 50%; }
+      }
+      [data-testid="stChatInput"] {
+        position: relative;
+        isolation: isolate;
+        padding: 2px;
+        border-radius: 25px;
+        background: linear-gradient(110deg, #65e8d0, #8e91ff 52%, #e4a1e6);
+        background-size: 220% 220%;
+        animation: aurelora-chat-aurora-flow 9s ease-in-out infinite;
+        box-shadow: 0 12px 34px rgba(5, 15, 39, .24),
+                    0 0 24px rgba(93, 224, 207, .10);
+        transition: box-shadow .22s ease, transform .22s ease;
+      }
+      [data-testid="stChatInput"] [data-testid="stChatInputContainer"],
+      [data-testid="stChatInput"] > div {
+        box-sizing: border-box;
+        min-height: 66px;
+        padding: .34rem .55rem;
+        border: 1px solid rgba(205, 231, 255, .14) !important;
+        border-radius: 23px !important;
+        background: linear-gradient(118deg, rgba(8, 20, 42, .985), rgba(17, 27, 58, .985)) !important;
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, .055),
+                    0 5px 18px rgba(0, 0, 0, .12);
+      }
+      [data-testid="stChatInput"]:focus-within {
+        box-shadow: 0 0 0 2px rgba(111, 238, 216, .22),
+                    0 0 0 6px rgba(139, 133, 255, .13),
+                    0 15px 40px rgba(5, 15, 39, .28);
+        transform: translateY(-1px);
+      }
+      [data-testid="stChatInput"] textarea {
+        color: #f4f8ff !important;
+        caret-color: #79f2d8 !important;
+        background: transparent !important;
+        border: 0 !important;
+        outline: none !important;
+        box-shadow: none !important;
+        font-size: .98rem !important;
+        line-height: 1.5 !important;
+        padding: .9rem .7rem !important;
+      }
+      [data-testid="stChatInput"] textarea::placeholder {
+        color: rgba(185, 205, 231, .76) !important;
+        opacity: 1;
+      }
+      [data-testid="stChatInput"] button {
+        min-width: 40px !important;
+        min-height: 40px !important;
+        border: 1px solid rgba(208, 236, 255, .18) !important;
+        border-radius: 14px !important;
+        color: #eafaff !important;
+        background: linear-gradient(145deg, rgba(80, 213, 194, .18), rgba(132, 120, 232, .20)) !important;
+        box-shadow: 0 4px 13px rgba(0, 0, 0, .14);
+        transition: transform .18s ease, filter .18s ease, box-shadow .18s ease;
+      }
+      [data-testid="stChatInput"] button:last-of-type,
+      [data-testid="stChatInput"] button[aria-label*="Send"],
+      [data-testid="stChatInput"] button[title*="Send"],
+      [data-testid="stChatInput"] [data-testid*="Submit"] {
+        color: #07172b !important;
+        border-color: rgba(231, 255, 250, .50) !important;
+        background: linear-gradient(135deg, #78efd4 0%, #a3d9f5 48%, #c3adff 100%) !important;
+        box-shadow: 0 5px 16px rgba(94, 224, 207, .20);
+      }
+      [data-testid="stChatInput"] button:hover {
+        filter: brightness(1.10);
+        transform: translateY(-1px);
+        box-shadow: 0 7px 19px rgba(91, 220, 205, .20);
+      }
+      [data-testid="stChatInput"] button:disabled {
+        opacity: .48;
+        filter: saturate(.55);
+        transform: none;
+      }
+      [data-testid="stChatInput"] svg {
+        color: inherit !important;
+      }
+
+      /* Aurora glass conversation cards make the chat history feel part of the same workspace. */
+      [data-testid="stChatMessage"] {
+        border: 1px solid rgba(147, 191, 225, .17) !important;
+        border-radius: 19px !important;
+        background: linear-gradient(128deg, rgba(12, 29, 54, .72), rgba(25, 31, 66, .55)) !important;
+        box-shadow: 0 8px 24px rgba(4, 13, 34, .10);
+        backdrop-filter: blur(12px);
+      }
+      [data-testid="stChatMessage"]:has([data-testid="chatAvatarIcon-user"]) {
+        border-color: rgba(166, 151, 255, .25) !important;
+        background: linear-gradient(120deg, rgba(50, 66, 111, .23), rgba(27, 49, 78, .50)) !important;
+      }
+      [data-testid="stChatMessage"]:has([data-testid="chatAvatarIcon-assistant"]) {
+        border-color: rgba(94, 226, 202, .22) !important;
+        background:
+          radial-gradient(ellipse at 0% 0%, rgba(66, 213, 188, .075), transparent 55%),
+          linear-gradient(120deg, rgba(12, 35, 56, .70), rgba(25, 31, 66, .54)) !important;
+      }
+      @media (max-width: 640px) {
+        [data-testid="stChatInput"] { border-radius: 21px; }
+        [data-testid="stChatInput"] [data-testid="stChatInputContainer"],
+        [data-testid="stChatInput"] > div {
+          min-height: 60px;
+          padding: .25rem .35rem;
+          border-radius: 19px !important;
+        }
+        [data-testid="stChatInput"] textarea {
+          font-size: .94rem !important;
+          padding: .72rem .5rem !important;
+        }
+        [data-testid="stChatInput"] button {
+          min-width: 37px !important;
+          min-height: 37px !important;
+          border-radius: 12px !important;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        [data-testid="stChatInput"] { animation: none; }
+        [data-testid="stChatInput"],
+        [data-testid="stChatInput"] button { transition: none; }
+      }
+
       @media (prefers-reduced-motion: reduce) {
         .aurelora-hero:before { animation: none; }
       }
