@@ -163,8 +163,8 @@ def render_feature_checkboxes(feature: str, key_prefix: str, expanded: bool = Fa
     st.markdown("#### Optional custom context")
     with st.expander("Tick all details that apply", expanded=expanded):
         st.caption(
-            "These choices help Aurelora understand what you need. Select as many as are relevant, "
-            "or leave everything unchecked to use the default settings."
+            "Optional — select any details that may help Aurelora. You can leave every box unchecked "
+            "and send your message or request normally; Aurelora will use its default settings."
         )
         for group_index, (group_label, options) in enumerate(groups):
             st.markdown(f"**{group_label}**")
