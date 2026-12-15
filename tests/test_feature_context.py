@@ -10,7 +10,7 @@ from modules.feature_context import (
 
 
 class FeatureCheckboxContextTests(unittest.TestCase):
-    def test_every_chat_ai_feature_has_context_options(self):
+    def test_only_requested_features_have_custom_checkbox_options(self):
         expected = {
             "Ask Aurelora anything",
             "Cyberbullying Detector",
@@ -18,13 +18,19 @@ class FeatureCheckboxContextTests(unittest.TestCase):
             "Check a message (Tone & Safety)",
             "Rewrite it kindly",
             "Help me reply safely",
+        }
+        self.assertEqual(set(FEATURE_CHECKBOX_OPTIONS), expected)
+
+    def test_requested_features_do_not_have_custom_checkbox_options(self):
+        excluded = {
+            "Video Creator",
             "Interactive Story",
             "Check a screenshot or meme (Image AI)",
-            "Video Creator",
             "Digital Citizenship Quiz",
         }
-        self.assertTrue(expected.issubset(FEATURE_CHECKBOX_OPTIONS))
-
+        for feature in excluded:
+            with self.subTest(feature=feature):
+                self.assertNotIn(feature, FEATURE_CHECKBOX_OPTIONS)
     def test_each_feature_has_non_empty_groups_and_options(self):
         for feature, groups in FEATURE_CHECKBOX_OPTIONS.items():
             with self.subTest(feature=feature):
