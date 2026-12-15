@@ -1,5 +1,6 @@
 import base64
 import json
+import logging
 import os
 import re
 import time
@@ -21,10 +22,8 @@ from modules.feature_context import (
 )
 from modules.rewrite import (
     REWRITE_WITH_KINDNESS_INSTRUCTIONS,
-    REWRITE_QUALITY_REVIEW_INSTRUCTIONS,
     REWRITE_MODEL_ID,
     REWRITE_BACKUP_MODEL_ID,
-    build_rewrite_review_input,
     validate_rewrite_payload,
 )
 from modules.safespace import render_safespace_dashboard
@@ -398,19 +397,52 @@ def parse_json_response(raw):
 
 
 
+def _friendly_rewrite_error(error):
+    """Translate common provider failures into a useful, non-sensitive message."""
+    message = str(error).lower()
+    if "429" in message or "resource_exhausted" in message or "quota" in message or "rate limit" in message:
+        return (
+            "The rewrite models have reached their current request or usage limit. "
+            "Please check the Gemini API quota in Google AI Studio, then try again."
+        )
+    if "403" in message or "permission_denied" in message or "access_denied" in message:
+        return (
+            "The Gemini API key or project does not currently have permission to use the rewrite model. "
+            "Please check the key, project access and billing status in Google AI Studio."
+        )
+    if "401" in message or "unauthenticated" in message or "api key not valid" in message:
+        return (
+            "The Gemini API key was not accepted. Please check the GEMINI_API_KEY value in Streamlit Secrets."
+        )
+    if "404" in message or "not_found" in message or "not found" in message:
+        return (
+            "Google could not find one of the configured rewrite models for this API project. "
+            "Please verify model access for the project's API key."
+        )
+    if any(code in message for code in ("500", "502", "503", "504", "unavailable", "overloaded", "deadline")):
+        return (
+            "Google's rewrite service is temporarily busy. Aurelora tried its backup model too; "
+            "please try again shortly."
+        )
+    return (
+        "The rewrite service returned an unexpected error. The technical details have been recorded "
+        "in the app logs; please try once more."
+    )
+
+
 def call_gemini_rewrite_model(prompt):
-    """Use Gemini 4 Hydrogen first and exactly one configured backup if needed."""
+    """Generate one concise rewrite, using Hydrogen first and one backup if needed."""
     hydrogen_config = types.GenerateContentConfig(
         response_mime_type="application/json",
-        max_output_tokens=2048,
+        max_output_tokens=512,
         thinking_config=types.ThinkingConfig(thinking_level="LOW"),
     )
     try:
-        response = _generate_content_with_retry(
-            REWRITE_MODEL_ID,
-            [prompt],
-            hydrogen_config,
-            attempts=2,
+        # Make one fast primary request; avoid repeated retries that make the student wait.
+        response = client.models.generate_content(
+            model=REWRITE_MODEL_ID,
+            contents=[prompt],
+            config=hydrogen_config,
         )
         raw = getattr(response, "text", None)
         if not raw:
@@ -418,16 +450,15 @@ def call_gemini_rewrite_model(prompt):
         return validate_rewrite_payload(parse_json_response(raw))
     except Exception as hydrogen_error:
         backup_config = types.GenerateContentConfig(
-            temperature=0.5,
             response_mime_type="application/json",
-            max_output_tokens=2048,
+            max_output_tokens=512,
         )
         try:
-            response = _generate_content_with_retry(
-                REWRITE_BACKUP_MODEL_ID,
-                [prompt],
-                backup_config,
-                attempts=2,
+            # Fail over immediately instead of waiting through multiple primary retries.
+            response = client.models.generate_content(
+                model=REWRITE_BACKUP_MODEL_ID,
+                contents=[prompt],
+                config=backup_config,
             )
             raw = getattr(response, "text", None)
             if not raw:
@@ -438,11 +469,16 @@ def call_gemini_rewrite_model(prompt):
             )
             return validate_rewrite_payload(parse_json_response(raw))
         except Exception as backup_error:
+            logging.error(
+                "Rewrite with Kindness failed. Hydrogen error: %s; backup error: %s",
+                str(hydrogen_error)[:500],
+                str(backup_error)[:500],
+                exc_info=True,
+            )
             raise RuntimeError(
-                "Aurelora could not complete the rewrite with Gemini 4 Hydrogen or "
-                "its configured backup model. Please try again."
+                "Both the primary and backup rewrite models failed. "
+                + _friendly_rewrite_error(backup_error)
             ) from backup_error
-
 
 def generate_narration_audio(text):
     """Create a narrated WAV with Gemini TTS, trying the low-cost voice model second."""
@@ -770,28 +806,14 @@ def build_ai_response(
         )
 
     if task == "Rewrite it kindly":
-        # Pass 1: create a thoughtful, meaning-preserving rewrite.
-        draft_prompt = make_prompt(
+        # One carefully instructed generation pass keeps the reply fast while
+        # preserving the original meaning, request or boundary.
+        rewrite_prompt = make_prompt(
             REWRITE_WITH_KINDNESS_INSTRUCTIONS,
             clean_text,
-            "Prioritise natural, kind, age-appropriate communication. Do not change the speaker's intent.",
+            "Prioritise natural, kind, age-appropriate communication. Preserve the speaker's exact intent.",
         )
-        draft_data = validate_rewrite_payload(
-            call_gemini_rewrite_model(draft_prompt)
-        )
-
-        # Pass 2: independently review and polish the draft against the original.
-        review_input = build_rewrite_review_input(
-            clean_text,
-            draft_data["kind_rewrite"],
-        )
-        review_prompt = make_prompt(
-            REWRITE_QUALITY_REVIEW_INSTRUCTIONS,
-            review_input,
-            "Apply the rewrite quality checklist. The original message is authoritative; the draft may be improved.",
-        )
-        final_data = call_gemini_rewrite_model(review_prompt)
-
+        final_data = call_gemini_rewrite_model(rewrite_prompt)
         return (
             f"### ✨ A kinder version\n\n{final_data['kind_rewrite']}\n\n"
             f"**💡 Why this works better:** {final_data['why_better']}",
@@ -1545,7 +1567,7 @@ if prompt_text:
             "Check a screenshot or meme (Image AI)": "Aurelora is analysing the image…",
         }.get(selected_mode, "Aurelora is working on your request…")
         loader_detail = (
-            "Drafting a kinder version · Reviewing tone and meaning · Polishing the final message"
+            "Understanding your message · Preserving its meaning · Creating kinder wording"
             if selected_mode == "Rewrite it kindly"
             else "Understanding the context · Applying Aurelora's guidance · Preparing your response"
         )
@@ -1572,12 +1594,19 @@ if prompt_text:
             redactions=redacted_items,
             duration=elapsed,
         )
-    except Exception:
-        # Avoid exposing API keys, provider traces, or raw exception data to students.
-        assistant_response = (
-            "I'm sorry — I couldn't complete that response just now. "
-            "Please try again in a moment, or choose another Aurelora mode."
-        )
+    except Exception as exc:
+        # Keep provider details in server logs; show a useful, safe explanation in Rewrite.
+        logging.exception("Aurelora request failed in feature: %s", selected_mode)
+        if selected_mode == "Rewrite it kindly":
+            assistant_response = (
+                "### ✨ Rewrite with Kindness could not finish\n\n"
+                + _friendly_rewrite_error(exc)
+            )
+        else:
+            assistant_response = (
+                "I'm sorry — I couldn't complete that response just now. "
+                "Please try again in a moment, or choose another Aurelora mode."
+            )
         add_message("assistant", assistant_response)
         st.session_state["ks_scroll_chat_bottom"] = True
 
