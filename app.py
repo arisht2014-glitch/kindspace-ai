@@ -402,12 +402,14 @@ def apply_aurelora_workspace_theme(theme_key):
             0%, 100% {{ opacity: .72; transform: translate3d(-1%, 0, 0) scale(1); }}
             50% {{ opacity: 1; transform: translate3d(1%, -1%, 0) scale(1.035); }}
           }}
+          /* Streamlit theme tokens keep every panel readable in Light and Dark modes. */
           [data-testid="stAppViewContainer"] {{
+            color: var(--text-color, #26344a) !important;
             background:
               radial-gradient(ellipse at 8% 7%, {glow_one}, transparent 39%),
               radial-gradient(ellipse at 92% 14%, {glow_two}, transparent 37%),
               radial-gradient(ellipse at 58% 100%, {glow_three}, transparent 43%),
-              linear-gradient(145deg, #f7fbff 0%, #f3f6ff 52%, #f9faff 100%) !important;
+              var(--background-color, #f7fbff) !important;
             background-attachment: fixed !important;
           }}
           [data-testid="stAppViewContainer"]::before {{
@@ -420,50 +422,131 @@ def apply_aurelora_workspace_theme(theme_key):
               radial-gradient(ellipse at 22% 40%, {glow_three}, transparent 34%),
               radial-gradient(ellipse at 82% 76%, {glow_one}, transparent 32%);
             filter: blur(34px);
+            opacity: .48;
             animation: aurelora-workspace-glow 18s ease-in-out infinite;
           }}
           [data-testid="stMain"] {{
             position: relative;
             z-index: 1;
+            color: var(--text-color, #26344a) !important;
             background: transparent !important;
           }}
           [data-testid="stMain"] .block-container {{
             position: relative;
             isolation: isolate;
-            border: 1px solid rgba(255, 255, 255, .78);
+            color: var(--text-color, #26344a) !important;
+            border: 1px solid var(--border-color, rgba(142, 169, 214, .24));
             border-radius: 29px;
-            background: linear-gradient(138deg, rgba(255,255,255,.61), rgba(255,255,255,.36)) !important;
+            background: color-mix(in srgb, var(--secondary-background-color, #ffffff) 76%, transparent) !important;
             box-shadow: 0 24px 72px rgba(34, 55, 99, .085);
             backdrop-filter: blur(18px);
           }}
           [data-testid="stSidebar"] {{
-            background: linear-gradient(180deg, rgba(255,255,255,.90), rgba(239,245,255,.78)) !important;
-            border-right: 1px solid rgba(128, 159, 207, .20);
+            color: var(--text-color, #26344a) !important;
+            background: color-mix(in srgb, var(--secondary-background-color, #f4f6fb) 88%, transparent) !important;
+            border-right: 1px solid var(--border-color, rgba(128, 159, 207, .20));
             backdrop-filter: blur(18px);
           }}
           [data-testid="stVerticalBlockBorderWrapper"] {{
-            background: linear-gradient(135deg, rgba(255,255,255,.86), rgba(247,250,255,.70)) !important;
-            border: 1px solid rgba(142, 169, 214, .22) !important;
+            color: var(--text-color, #26344a) !important;
+            background: color-mix(in srgb, var(--secondary-background-color, #ffffff) 82%, transparent) !important;
+            border: 1px solid var(--border-color, rgba(142, 169, 214, .22)) !important;
             border-radius: 22px !important;
             box-shadow: 0 10px 28px rgba(29, 51, 91, .055);
           }}
           [data-testid="stExpander"] details {{
-            border: 1px solid rgba(142, 169, 214, .24) !important;
+            color: var(--text-color, #26344a) !important;
+            border: 1px solid var(--border-color, rgba(142, 169, 214, .24)) !important;
             border-radius: 19px !important;
-            background: rgba(255,255,255,.66) !important;
+            background: color-mix(in srgb, var(--secondary-background-color, #ffffff) 82%, transparent) !important;
             box-shadow: 0 8px 24px rgba(29, 51, 91, .045);
           }}
           [data-testid="stFileUploaderDropzone"] {{
-            border: 1px dashed rgba(103, 151, 208, .50) !important;
+            color: var(--text-color, #26344a) !important;
+            border: 1px dashed var(--border-color, rgba(103, 151, 208, .50)) !important;
             border-radius: 18px !important;
-            background: linear-gradient(135deg, rgba(255,255,255,.80), rgba(235,245,255,.68)) !important;
+            background: color-mix(in srgb, var(--secondary-background-color, #ffffff) 86%, transparent) !important;
           }}
           [data-testid="stSelectbox"] [data-baseweb="select"] > div {{
-            border: 1px solid rgba(117, 157, 205, .30) !important;
+            color: var(--text-color, #26344a) !important;
+            border: 1px solid var(--border-color, rgba(117, 157, 205, .30)) !important;
             border-radius: 14px !important;
-            background: rgba(255,255,255,.80) !important;
+            background: var(--secondary-background-color, rgba(255,255,255,.80)) !important;
           }}
           [data-testid="stHeader"] {{ background: transparent !important; }}
+
+          /* Checkbox labels and question headings: preserve strong contrast. */
+          .st-key-aurelora_feature_context,
+          .st-key-aurelora_feature_context [data-testid="stMarkdownContainer"],
+          .st-key-aurelora_feature_context [data-testid="stCaptionContainer"],
+          .st-key-aurelora_feature_context [data-testid="stCheckbox"],
+          .st-key-aurelora_feature_context [data-testid="stCheckbox"] label,
+          .st-key-aurelora_feature_context [data-testid="stCheckbox"] label p,
+          .st-key-aurelora_feature_context [data-testid="stCheckbox"] label span,
+          .st-key-aurelora_feature_context [data-testid="stWidgetLabel"],
+          .st-key-aurelora_feature_context [data-testid="stWidgetLabel"] * {{
+            color: var(--text-color, #26344a) !important;
+            opacity: 1 !important;
+          }}
+          .st-key-aurelora_feature_context [data-testid="stCheckbox"] label {{
+            font-weight: 560 !important;
+            line-height: 1.45 !important;
+          }}
+          .st-key-aurelora_feature_context [data-testid="stCheckbox"] label p {{
+            margin-bottom: 0 !important;
+          }}
+          .st-key-aurelora_feature_context [data-testid="stCheckbox"] {{
+            padding: .22rem .1rem;
+          }}
+
+          /* Replies and chat history adapt their text and surfaces to the chosen theme. */
+          [data-testid="stChatMessage"] {{
+            color: var(--text-color, #26344a) !important;
+            background: color-mix(in srgb, var(--secondary-background-color, #ffffff) 88%, {glow_three}) !important;
+            border-color: var(--border-color, rgba(142, 169, 214, .28)) !important;
+          }}
+          [data-testid="stChatMessage"] [data-testid="stMarkdownContainer"],
+          [data-testid="stChatMessage"] [data-testid="stMarkdownContainer"] * {{
+            color: var(--text-color, #26344a);
+          }}
+          [data-testid="stChatMessage"]:has([data-testid="chatAvatarIcon-user"]) {{
+            background: color-mix(in srgb, var(--secondary-background-color, #ffffff) 84%, {glow_two}) !important;
+          }}
+          [data-testid="stChatMessage"]:has([data-testid="chatAvatarIcon-assistant"]) {{
+            background: color-mix(in srgb, var(--secondary-background-color, #ffffff) 84%, {glow_one}) !important;
+          }}
+          [data-testid="stChatInput"] [data-testid="stChatInputContainer"],
+          [data-testid="stChatInput"] > div {{
+            background: var(--secondary-background-color, #132039) !important;
+            border-color: var(--border-color, rgba(205, 231, 255, .20)) !important;
+          }}
+          [data-testid="stChatInput"] textarea {{
+            color: var(--text-color, #f4f8ff) !important;
+          }}
+          [data-testid="stChatInput"] textarea::placeholder {{
+            color: var(--text-color, #b9cde7) !important;
+            opacity: .68 !important;
+          }}
+
+          /* Dashboard metrics, tables, chart labels and quiz controls inherit the theme palette. */
+          [data-testid="stMetric"],
+          [data-testid="stDataFrame"],
+          [data-testid="stTable"],
+          [data-testid="stRadio"] label,
+          [data-testid="stRadio"] label p,
+          [data-testid="stWidgetLabel"],
+          [data-testid="stWidgetLabel"] * {{
+            color: var(--text-color, #26344a) !important;
+          }}
+          .st-key-aurelora_dashboard_workspace,
+          .st-key-aurelora_quiz_workspace {{
+            color: var(--text-color, #26344a) !important;
+          }}
+          .st-key-aurelora_dashboard_workspace [data-testid="stMetric"],
+          .st-key-aurelora_dashboard_workspace [data-testid="stDataFrame"],
+          .st-key-aurelora_quiz_workspace [data-testid="stRadio"] label {{
+            color: var(--text-color, #26344a) !important;
+          }}
           @media (prefers-reduced-motion: reduce) {{
             [data-testid="stAppViewContainer"]::before {{ animation: none; }}
           }}
@@ -1528,11 +1611,13 @@ if active_section == "Home":
     st.stop()
 
 if active_section == "Digital Citizenship Quiz":
-    render_academy(generate_academy_quiz)
+    with st.container(key="aurelora_quiz_workspace"):
+        render_academy(generate_academy_quiz)
     st.stop()
 
 if active_section == "SafeSpace Dashboard":
-    render_safespace_dashboard()
+    with st.container(key="aurelora_dashboard_workspace"):
+        render_safespace_dashboard()
     st.stop()
 
 if active_section == "About Us":
@@ -1779,10 +1864,11 @@ if selected_mode == "Cyberbullying Detector":
     chat_placeholder = "Paste the message or describe what happened…"
 
 feature_key = re.sub(r"[^a-z0-9]+", "_", selected_mode.lower()).strip("_")
-custom_context_selections = render_feature_checkboxes(
-    selected_mode,
-    key_prefix=f"ks_custom_{active_conversation_id}_{feature_key}",
-)
+with st.container(key="aurelora_feature_context"):
+    custom_context_selections = render_feature_checkboxes(
+        selected_mode,
+        key_prefix=f"ks_custom_{active_conversation_id}_{feature_key}",
+    )
 
 # Show the conversation after the optional questions so Aurelora's reply appears beneath them.
 for message in conversation["messages"]:
