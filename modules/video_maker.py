@@ -1144,7 +1144,7 @@ def render_video_maker(call_gemini, parse_json_response, generate_presentation_i
             selected_lines = []
             for context_group, context_values in custom_video_context.items():
                 selected_lines.append(f"**{context_group}:** " + ", ".join(context_values))
-            video_history_text += "\\n\\n**Video preferences selected:**\\n" + "\\n".join(selected_lines)
+            video_history_text += "\n\n**Video preferences selected:**\n" + "\n".join(selected_lines)
         add_message("user", video_history_text)
         scene_count = 4 + (int(duration) - 30) // 15
         narration_word_budget = _narration_word_budget(int(duration), scene_count)
@@ -1186,7 +1186,7 @@ def render_video_maker(call_gemini, parse_json_response, generate_presentation_i
             prompt += (
                 "\\n\\nVIDEO CUSTOMISATION SELECTED BY THE STUDENT:\\n"
                 + video_context_block
-                + "\\nFollow these preferences where compatible with the topic and fixed video duration."
+                + "\nFollow these preferences where compatible with the topic and fixed video duration."
             )
 
         # Automatically use curated GitHub teaching material in the background.
