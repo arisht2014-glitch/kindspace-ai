@@ -14,6 +14,7 @@ from PIL import Image, ImageDraw, ImageFont, ImageOps
 
 from modules.history import add_message, get_active_conversation
 from modules.ui import render_aurelora_loader
+from modules.feature_context import render_feature_checkboxes, build_checkbox_context_block
 from modules.slide_library import get_relevant_learning_sources
 from modules.canva_integration import (
     CanvaError, canva_is_connected, canva_vault_status, create_presentation,
@@ -1091,6 +1092,11 @@ def render_video_maker(call_gemini, parse_json_response, generate_presentation_i
         key=f"aur_video_duration_{conversation_id}",
     )
     video_state["duration"] = int(duration)
+    custom_video_context = render_feature_checkboxes(
+        "Video Creator",
+        key_prefix=f"ks_video_custom_{conversation_id}",
+        expanded=False,
+    )
     topic = st.chat_input(
         "Message Aurelora…",
         max_chars=180,
@@ -1133,7 +1139,13 @@ def render_video_maker(call_gemini, parse_json_response, generate_presentation_i
             "Aurelora is creating your video…",
             "Writing the script · Designing visuals · Adding voice narration · Rendering your MP4",
         )
-        add_message("user", topic.strip())
+        video_history_text = topic.strip()
+        if custom_video_context:
+            selected_lines = []
+            for context_group, context_values in custom_video_context.items():
+                selected_lines.append(f"**{context_group}:** " + ", ".join(context_values))
+            video_history_text += "\\n\\n**Video preferences selected:**\\n" + "\\n".join(selected_lines)
+        add_message("user", video_history_text)
         scene_count = 4 + (int(duration) - 30) // 15
         narration_word_budget = _narration_word_budget(int(duration), scene_count)
         narration_scene_budgets = _distribute_word_budget(
@@ -1169,6 +1181,13 @@ def render_video_maker(call_gemini, parse_json_response, generate_presentation_i
             "Do not include dangerous instructions, graphic content, shaming, diagnoses, unsupported claims, "
             "invented statistics, or personal data."
         )
+        video_context_block = build_checkbox_context_block(custom_video_context)
+        if video_context_block:
+            prompt += (
+                "\\n\\nVIDEO CUSTOMISATION SELECTED BY THE STUDENT:\\n"
+                + video_context_block
+                + "\\nFollow these preferences where compatible with the topic and fixed video duration."
+            )
 
         # Automatically use curated GitHub teaching material in the background.
         # There is deliberately no library panel or user-facing checkbox.
@@ -1275,6 +1294,7 @@ def render_video_maker(call_gemini, parse_json_response, generate_presentation_i
                 "last_error": None,
                 "canva_url": canva_url,
                 "duration": int(duration),
+                "custom_context": custom_video_context,
             })
             slide_titles = "; ".join(scene["heading"] for scene in plan["scenes"])
             add_message(
