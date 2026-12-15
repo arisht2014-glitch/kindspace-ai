@@ -15,6 +15,10 @@ from modules.dashboard import record_activity, record_session_start
 from modules.academy import render_academy, validate_generated_quiz
 from modules.video_maker import render_video_maker
 from modules.ui import aurelora_loader
+from modules.feature_context import (
+    render_feature_checkboxes,
+    build_checkbox_context_block,
+)
 from modules.rewrite import (
     REWRITE_WITH_KINDNESS_INSTRUCTIONS,
     REWRITE_QUALITY_REVIEW_INSTRUCTIONS,
@@ -67,16 +71,6 @@ TASKS = [
 DISTRESS_KEYWORDS = [
     "want to die", "kill myself", "hurt myself", "suicide",
     "self harm", "end my life", "nobody cares if i live",
-]
-
-# Guided context intake for the Cyberbullying Detector. The questions are shown
-# one at a time as chat bubbles so students can answer naturally in the chatbox.
-CYBERBULLYING_CONTEXT_QUESTIONS = [
-    ("Relationship", "Who sent the message, and what is your relationship with them? For example: friend, classmate, group member or someone you do not know. Please do not share names."),
-    ("Frequency", "Has this happened once or more than once? If it happened repeatedly, how often and over what period? You can answer “once” or “not sure”."),
-    ("Intention", "How did it seem to you: a friendly joke, an inside joke, sarcasm, meant to hurt, or not sure? What makes you think that?"),
-    ("Impact", "How did it affect the person who received it? For example: embarrassed, upset, scared, excluded, no effect or not sure."),
-    ("History", "Has this person done similar things before, or continued after being asked to stop? What happened?"),
 ]
 
 # ---------------------------------------------------------------------
@@ -530,8 +524,8 @@ def transcribe_voice_recording(audio_recording):
     return transcript.strip()
 
 
-def generate_academy_quiz(lesson):
-    """Generate a short, checked quiz using only the selected curated lesson as the topic."""
+def generate_academy_quiz(lesson, selected_context=None):
+    """Generate a checked practice quiz tailored by optional checkbox preferences."""
     prompt = (
         "You are creating a safe digital citizenship practice quiz for a general audience. "
         "Generate exactly five original multiple-choice scenario questions based on the lesson below. "
@@ -545,6 +539,9 @@ def generate_academy_quiz(lesson):
         "LESSON CONTENT:\n"
         + "\n".join(f"{heading}: {body}" for heading, body in lesson["sections"])
     )
+    preference_block = build_checkbox_context_block(selected_context or {})
+    if preference_block:
+        prompt += "\n\nCUSTOM PRACTICE-QUIZ PREFERENCES:\n" + preference_block + "\nApply checked preferences while keeping every question grounded in this lesson."
     data = parse_json_response(call_gemini(prompt, json_mode=True))
     return validate_generated_quiz(data)
 
@@ -638,10 +635,13 @@ def _normalise_story_paragraphs(text, target_paragraphs):
 
 def build_ai_response(
     task, clean_text, image_file, conversation, kb_context,
-    story_word_count=500, story_paragraph_count=6,
+    story_word_count=500, story_paragraph_count=6, custom_context=None,
 ):
     """Return (assistant_markdown, analytics_details)."""
     details = {"risk": None, "score": None}
+    checkbox_context = build_checkbox_context_block(custom_context or {})
+    if checkbox_context:
+        kb_context = f"{kb_context}\n\n{checkbox_context}"
 
     if task == "Ask Aurelora anything":
         prompt = make_prompt(
