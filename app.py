@@ -628,19 +628,20 @@ def apply_aurelora_workspace_theme(theme_key):
             color: #f2f8ff !important;
           }}
 
-          /* Matte option/action buttons: near-zero shine, no gradient, glow or shadow. */
+          /* Satin option/action buttons: muted night-blue with a restrained surface sheen. */
           [data-testid="stButton"] button,
           [data-testid="stFormSubmitButton"] button,
           [data-testid="stDownloadButton"] button,
           [data-testid="stLinkButton"] a {{
             color: #edf3fb !important;
-            background: #182438 !important;
-            border: 1px solid #2b3a52 !important;
+            background: linear-gradient(145deg, #1d2b40 0%, #202d44 52%, #1d293f 100%) !important;
+            border: 1px solid rgba(128, 174, 191, .25) !important;
             border-radius: 12px !important;
-            box-shadow: none !important;
+            box-shadow: 0 3px 8px rgba(0, 0, 0, .16),
+                        inset 0 1px 0 rgba(235, 247, 255, .045) !important;
             text-shadow: none !important;
             filter: none !important;
-            transition: background-color .12s ease, border-color .12s ease !important;
+            transition: background .14s ease, border-color .14s ease !important;
           }}
           [data-testid="stButton"] button *,
           [data-testid="stFormSubmitButton"] button *,
@@ -655,9 +656,10 @@ def apply_aurelora_workspace_theme(theme_key):
           [data-testid="stDownloadButton"] button:hover,
           [data-testid="stLinkButton"] a:hover {{
             color: #ffffff !important;
-            background: #22334b !important;
-            border-color: #40516a !important;
-            box-shadow: none !important;
+            background: linear-gradient(145deg, #24364d 0%, #283852 52%, #243249 100%) !important;
+            border-color: rgba(139, 197, 205, .38) !important;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, .19),
+                        inset 0 1px 0 rgba(235, 247, 255, .055) !important;
             filter: none !important;
             transform: none !important;
           }}
@@ -668,20 +670,20 @@ def apply_aurelora_workspace_theme(theme_key):
           [data-testid="stLinkButton"] a:focus-visible {{
             outline: 2px solid #70cbbd !important;
             outline-offset: 2px !important;
-            box-shadow: none !important;
           }}
           [data-testid="stButton"] button[kind="primary"],
           [data-testid="stFormSubmitButton"] button[kind="primary"] {{
             color: #ffffff !important;
-            background: #963c57 !important;
-            border-color: #a64d69 !important;
-            box-shadow: none !important;
+            background: linear-gradient(145deg, #963e5a, #873e60) !important;
+            border-color: rgba(220, 147, 174, .32) !important;
+            box-shadow: 0 3px 8px rgba(0, 0, 0, .16),
+                        inset 0 1px 0 rgba(255,255,255,.045) !important;
           }}
           [data-testid="stButton"] button[kind="primary"]:hover,
           [data-testid="stFormSubmitButton"] button[kind="primary"]:hover {{
-            background: #aa4864 !important;
-            border-color: #bd607b !important;
-            box-shadow: none !important;
+            background: linear-gradient(145deg, #a64a66, #95496a) !important;
+            border-color: rgba(225, 160, 186, .40) !important;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, .18) !important;
           }}
           [data-testid="stButton"] button:disabled,
           [data-testid="stFormSubmitButton"] button:disabled {{
