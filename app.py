@@ -1345,13 +1345,6 @@ if selected_mode == "Video Creator":
     render_video_maker(call_gemini, parse_json_response, generate_presentation_image, generate_narration_audio)
     st.stop()
 
-# Display the conversation, like a familiar AI chat workspace.
-for message in conversation["messages"]:
-    with st.chat_message(message["role"]):
-        st.markdown(message["content"])
-        if message.get("image_attached") and message["role"] == "user":
-            st.caption("🖼️ Image attached (the image itself is not retained in history).")
-
 uploaded_image = None
 if selected_mode == "Check a screenshot or meme (Image AI)":
     uploaded_image = st.file_uploader(
@@ -1411,8 +1404,6 @@ if voice_prefill:
 if st.session_state.pop("ks_voice_prefill_notice", False):
     st.caption("🎙️ Your transcript is in the message box. Review or edit it, then press Send.")
 
-st.markdown('<div id="aurelora-chat-workspace-end"></div>', unsafe_allow_html=True)
-
 chat_placeholder = "Message Aurelora…"
 if selected_mode == "Cyberbullying Detector":
     chat_placeholder = "Paste the message or describe what happened…"
@@ -1422,6 +1413,16 @@ custom_context_selections = render_feature_checkboxes(
     selected_mode,
     key_prefix=f"ks_custom_{active_conversation_id}_{feature_key}",
 )
+
+# Show the conversation after the optional questions so Aurelora's reply appears beneath them.
+for message in conversation["messages"]:
+    with st.chat_message(message["role"]):
+        st.markdown(message["content"])
+        if message.get("image_attached") and message["role"] == "user":
+            st.caption("🖼️ Image attached (the image itself is not retained in history).")
+
+# Keep the scroll target after the latest conversation message.
+st.markdown('<div id="aurelora-chat-workspace-end"></div>', unsafe_allow_html=True)
 
 chat_submission = st.chat_input(
     chat_placeholder,
