@@ -1259,6 +1259,25 @@ pending_section = st.session_state.pop("ks_pending_section", None)
 if pending_section in {"Home", "Chat", "Digital Citizenship Quiz", "SafeSpace Dashboard"}:
     st.session_state["ks_active_section"] = pending_section
 
+
+def _switch_feature_from_sidebar():
+    """Open the selected AI feature from the always-visible sidebar switcher."""
+    selected_feature = st.session_state.get("ks_quick_feature")
+    if selected_feature in TASKS:
+        st.session_state["ks_mode"] = selected_feature
+        st.session_state["ks_sidebar_last_mode"] = selected_feature
+        st.session_state["ks_active_section"] = "Chat"
+        st.session_state["ks_focus_chat_input"] = True
+        st.session_state["ks_scroll_to_workspace"] = True
+
+
+# Keep the sidebar switcher synchronised when a feature is selected elsewhere.
+current_mode = st.session_state.get("ks_mode", TASKS[0])
+previous_sidebar_mode = st.session_state.get("ks_sidebar_last_mode")
+if "ks_quick_feature" not in st.session_state or previous_sidebar_mode != current_mode:
+    st.session_state["ks_quick_feature"] = current_mode
+st.session_state["ks_sidebar_last_mode"] = current_mode
+
 with st.sidebar:
     st.markdown("## ✨ Aurelora")
     st.caption("A brighter, kinder digital world.")
@@ -1276,6 +1295,16 @@ with st.sidebar:
         ["Home", "Chat", "Digital Citizenship Quiz", "SafeSpace Dashboard", "About Us"],
         key="ks_active_section",
         label_visibility="collapsed",
+    )
+
+    st.markdown("**Quick switch feature**")
+    st.selectbox(
+        "Open an AI feature",
+        TASKS,
+        key="ks_quick_feature",
+        label_visibility="collapsed",
+        on_change=_switch_feature_from_sidebar,
+        help="Switch to another AI feature from anywhere in Aurelora without scrolling to the top.",
     )
 
     st.divider()
