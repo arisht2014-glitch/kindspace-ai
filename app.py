@@ -177,7 +177,10 @@ st.markdown(
         transform: none !important;
         filter: none !important;
       }
-      /* The Quick switch and other select menus use charcoal styling and a clear chevron. */
+      /* The Quick switch and other select menus use charcoal styling with a reliable CSS chevron. */
+      [data-testid="stSelectbox"] [data-baseweb="select"] {
+        position: relative !important;
+      }
       [data-testid="stSelectbox"] [data-baseweb="select"] > div,
       [data-testid="stSelectbox"] [role="combobox"] {
         color: #f3f3f3 !important;
@@ -185,32 +188,39 @@ st.markdown(
         border-color: rgba(170, 170, 170, .34) !important;
         box-shadow: none !important;
       }
-      /* Hide Streamlit's bundled indicator and draw a crisp CSS chevron instead. */
-      [data-testid="stSelectbox"] [data-baseweb="select"] svg {
+      /* Suppress the library icon itself, including its glyph/path fallback. */
+      [data-testid="stSelectbox"] [data-baseweb="select"] svg,
+      [data-testid="stSelectbox"] [data-baseweb="select"] [role="img"],
+      [data-testid="stSelectbox"] [data-baseweb="select"] [data-testid="stIconMaterial"] {
         display: none !important;
+        visibility: hidden !important;
       }
       [data-testid="stSelectbox"] [data-baseweb="select"] > div > div:last-child {
-        display: flex !important;
-        align-items: center !important;
-        justify-content: center !important;
-        min-width: 2.25rem !important;
-        align-self: stretch !important;
+        color: transparent !important;
+        font-size: 0 !important;
       }
-      [data-testid="stSelectbox"] [data-baseweb="select"] > div > div:last-child::after {
+      [data-testid="stSelectbox"] [data-baseweb="select"] > div > div:last-child * {
+        visibility: hidden !important;
+      }
+      /* Overlay the chevron on the right side of the actual select control. */
+      [data-testid="stSelectbox"] [data-baseweb="select"]::after {
         content: "";
-        display: block;
-        width: 7px;
-        height: 7px;
-        margin-top: -4px;
+        position: absolute;
+        top: 50%;
+        right: 1.15rem;
+        width: 8px;
+        height: 8px;
         border-right: 2px solid #eeeeee;
         border-bottom: 2px solid #eeeeee;
-        transform: rotate(45deg);
+        transform: translateY(-70%) rotate(45deg);
+        pointer-events: none;
+        z-index: 8;
       }
       [data-testid="stSelectbox"] [data-baseweb="select"]:focus-within > div {
         border-color: rgba(195, 195, 195, .56) !important;
         box-shadow: 0 0 0 1px rgba(195, 195, 195, .18) !important;
       }
-      /* Icon-only actions keep the same finish without becoming oversized. */
+/* Icon-only actions keep the same finish without becoming oversized. */
       [data-testid="stChatInput"] button {
         min-width: 40px !important;
         min-height: 40px !important;
