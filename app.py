@@ -83,113 +83,107 @@ st.markdown(
       [data-testid="stSidebar"] .block-container {padding-top: 1.3rem;}
       [data-testid="stSidebar"] button {padding-top: .35rem; padding-bottom: .35rem; min-height: 2.1rem;}
       [data-testid="stChatMessage"] {padding: .8rem 1rem; border-radius: 16px; width: 100%;}
-      /* One consistent Aurelora button style, using the original charcoal/black finish. */
-      [data-testid="stButton"] button,
-      [data-testid="stFormSubmitButton"] button,
-      [data-testid="stDownloadButton"] button,
-      [data-testid="stLinkButton"] a,
-      [data-testid="stSidebar"] button,
-      header button,
-      header a,
-      header [role="button"],
-      [data-testid="stToolbar"] button,
-      [data-testid="stToolbar"] a,
-      [data-testid="stStatusWidget"] button,
-      [data-testid="stAppDeployButton"],
-      [data-testid="stChatInput"] button {
-        box-sizing: border-box;
-        min-height: 2.7rem !important;
-        padding: .55rem 1rem !important;
-        border: 1px solid rgba(170, 170, 170, .34) !important;
-        border-radius: 13px !important;
-        color: #f3f3f3 !important;
-        -webkit-text-fill-color: #f3f3f3 !important;
-        background: #252525 !important;
-        box-shadow: 0 3px 9px rgba(0, 0, 0, .20),
-                    inset 0 1px 0 rgba(255, 255, 255, .055) !important;
-        text-shadow: none !important;
+      /* High-contrast, theme-aware buttons across feature cards, options, forms and actions. */
+      [data-testid="stButton"] button:not([kind="primary"]),
+      [data-testid="stFormSubmitButton"] button:not([kind="primary"]),
+      [data-testid="stDownloadButton"] button:not([kind="primary"]),
+      [data-testid="stLinkButton"] a:not([kind="primary"]) {
+        color: var(--text-color, #26344a) !important;
+        -webkit-text-fill-color: var(--text-color, #26344a) !important;
+        background: var(--secondary-background-color, #eef3fb) !important;
+        border: 1px solid var(--border-color, rgba(112, 143, 185, .42)) !important;
+        box-shadow: 0 5px 16px rgba(28, 49, 84, .09);
         opacity: 1 !important;
-        transition: background .18s ease, border-color .18s ease,
-                    box-shadow .18s ease, transform .18s ease;
       }
-      [data-testid="stButton"] button *,
-      [data-testid="stFormSubmitButton"] button *,
-      [data-testid="stDownloadButton"] button *,
-      [data-testid="stLinkButton"] a *,
-      [data-testid="stSidebar"] button *,
-      header button *,
-      header a *,
-      [data-testid="stToolbar"] button *,
-      [data-testid="stToolbar"] a *,
-      [data-testid="stStatusWidget"] button *,
-      [data-testid="stAppDeployButton"] *,
-      [data-testid="stChatInput"] button * {
+      [data-testid="stButton"] button:not([kind="primary"]) *,
+      [data-testid="stFormSubmitButton"] button:not([kind="primary"]) *,
+      [data-testid="stDownloadButton"] button:not([kind="primary"]) *,
+      [data-testid="stLinkButton"] a:not([kind="primary"]) * {
         color: inherit !important;
         -webkit-text-fill-color: currentColor !important;
-        fill: currentColor !important;
         opacity: 1 !important;
       }
-      [data-testid="stButton"] button:hover,
-      [data-testid="stFormSubmitButton"] button:hover,
-      [data-testid="stDownloadButton"] button:hover,
-      [data-testid="stLinkButton"] a:hover,
-      [data-testid="stSidebar"] button:hover,
-      header button:hover,
-      header a:hover,
-      [data-testid="stToolbar"] button:hover,
-      [data-testid="stToolbar"] a:hover,
-      [data-testid="stStatusWidget"] button:hover,
-      [data-testid="stChatInput"] button:hover {
-        color: #ffffff !important;
-        -webkit-text-fill-color: #ffffff !important;
-        background: #333333 !important;
-        border-color: rgba(195, 195, 195, .52) !important;
-        box-shadow: 0 5px 12px rgba(0, 0, 0, .24),
-                    inset 0 1px 0 rgba(255, 255, 255, .07) !important;
+      [data-testid="stButton"] button:not([kind="primary"]):hover,
+      [data-testid="stFormSubmitButton"] button:not([kind="primary"]):hover,
+      [data-testid="stDownloadButton"] button:not([kind="primary"]):hover,
+      [data-testid="stLinkButton"] a:not([kind="primary"]):hover {
+        color: var(--text-color, #26344a) !important;
+        background: color-mix(in srgb, var(--secondary-background-color, #eef3fb) 84%, var(--primary-color, #65cdbd)) !important;
+        border-color: var(--primary-color, #65cdbd) !important;
+        filter: none !important;
         transform: translateY(-1px);
       }
-      [data-testid="stButton"] button:focus-visible,
-      [data-testid="stFormSubmitButton"] button:focus-visible,
-      [data-testid="stDownloadButton"] button:focus-visible,
-      [data-testid="stLinkButton"] a:focus-visible,
-      [data-testid="stSidebar"] button:focus-visible,
-      header button:focus-visible,
-      [data-testid="stToolbar"] button:focus-visible,
-      [data-testid="stChatInput"] button:focus-visible {
-        outline: 2px solid rgba(190, 190, 190, .58) !important;
+      [data-testid="stButton"] button:not([kind="primary"]):focus-visible,
+      [data-testid="stFormSubmitButton"] button:not([kind="primary"]):focus-visible,
+      [data-testid="stDownloadButton"] button:not([kind="primary"]):focus-visible,
+      [data-testid="stLinkButton"] a:not([kind="primary"]):focus-visible {
+        outline: 3px solid color-mix(in srgb, var(--primary-color, #65cdbd) 72%, transparent) !important;
         outline-offset: 2px !important;
       }
-      [data-testid="stButton"] button:active,
-      [data-testid="stFormSubmitButton"] button:active,
-      [data-testid="stDownloadButton"] button:active,
-      [data-testid="stLinkButton"] a:active,
-      [data-testid="stSidebar"] button:active,
-      [data-testid="stChatInput"] button:active {
-        transform: translateY(0);
-        box-shadow: 0 2px 5px rgba(0, 0, 0, .22),
-                    inset 0 1px 0 rgba(255, 255, 255, .045) !important;
+      [data-testid="stButton"] button[kind="primary"],
+      [data-testid="stFormSubmitButton"] button[kind="primary"] {
+        color: #ffffff !important;
+        -webkit-text-fill-color: #ffffff !important;
+        background: #c9344a !important;
+        border: 1px solid #c9344a !important;
+        opacity: 1 !important;
+      }
+      [data-testid="stButton"] button[kind="primary"] *,
+      [data-testid="stFormSubmitButton"] button[kind="primary"] * {
+        color: #ffffff !important;
+        -webkit-text-fill-color: #ffffff !important;
+        opacity: 1 !important;
       }
       [data-testid="stButton"] button:disabled,
       [data-testid="stFormSubmitButton"] button:disabled,
-      [data-testid="stDownloadButton"] button:disabled,
-      [data-testid="stChatInput"] button:disabled {
+      [data-testid="stDownloadButton"] button:disabled {
         opacity: .58 !important;
-        transform: none !important;
         filter: none !important;
+        transform: none !important;
       }
-      /* Icon-only actions keep the same finish without becoming oversized. */
-      [data-testid="stChatInput"] button {
-        min-width: 40px !important;
-        min-height: 40px !important;
-        padding: .42rem !important;
-        border-radius: 12px !important;
+
+      /* Global accessible controls: keep labels and icons visible on dark aurora surfaces. */
+      [data-testid="stButton"] button:not([kind="primary"]),
+      [data-testid="stFormSubmitButton"] button:not([kind="primary"]),
+      [data-testid="stDownloadButton"] button:not([kind="primary"]),
+      [data-testid="stLinkButton"] a {
+        color: #f3f8ff !important;
+        background: linear-gradient(135deg, #172844 0%, #202b4c 58%, #26335c 100%) !important;
+        border: 1px solid rgba(128, 229, 221, .42) !important;
+        box-shadow: 0 7px 20px rgba(0, 0, 0, .24), inset 0 1px 0 rgba(255,255,255,.08);
+        text-shadow: 0 1px 2px rgba(0,0,0,.35);
       }
-      /* Streamlit's top bar keeps its dark translucent header; its controls match the buttons. */
+      [data-testid="stButton"] button:not([kind="primary"]):hover,
+      [data-testid="stFormSubmitButton"] button:not([kind="primary"]):hover,
+      [data-testid="stDownloadButton"] button:not([kind="primary"]):hover,
+      [data-testid="stLinkButton"] a:hover {
+        color: #ffffff !important;
+        background: linear-gradient(135deg, #24506a 0%, #34406f 58%, #493b79 100%) !important;
+        border-color: rgba(129, 247, 221, .82) !important;
+        box-shadow: 0 9px 26px rgba(41, 213, 195, .17);
+      }
+      [data-testid="stButton"] button:not([kind="primary"]) *,
+      [data-testid="stFormSubmitButton"] button *,
+      [data-testid="stDownloadButton"] button *,
+      [data-testid="stLinkButton"] a * {
+        color: inherit !important;
+        fill: currentColor !important;
+      }
+      /* Streamlit's top-right toolbar, app menu and GitHub/deploy controls. */
       header, [data-testid="stHeader"] {
-        color: #eeeeee !important;
-        background: rgba(12, 12, 12, .82) !important;
-        border-bottom: 1px solid rgba(160, 160, 160, .16) !important;
+        color: #eef7ff !important;
+        background: rgba(3, 10, 25, .70) !important;
+        border-bottom: 1px solid rgba(117, 206, 222, .18) !important;
         backdrop-filter: blur(14px);
+      }
+      header button, header a, header [role="button"],
+      [data-testid="stToolbar"] button,
+      [data-testid="stToolbar"] a,
+      [data-testid="stStatusWidget"] button,
+      [data-testid="stAppDeployButton"] {
+        color: #f2f8ff !important;
+        background-color: rgba(18, 34, 59, .82) !important;
+        border-color: rgba(140, 211, 225, .32) !important;
       }
       header svg, header svg *,
       [data-testid="stToolbar"] svg,
@@ -198,10 +192,28 @@ st.markdown(
       [data-testid="stStatusWidget"] svg *,
       [data-testid="stAppDeployButton"] svg,
       [data-testid="stAppDeployButton"] svg * {
-        color: #eeeeee !important;
+        color: #f4fbff !important;
         fill: currentColor !important;
         stroke: currentColor !important;
         opacity: 1 !important;
+      }
+      header button:hover, header a:hover,
+      [data-testid="stToolbar"] button:hover,
+      [data-testid="stToolbar"] a:hover,
+      [data-testid="stStatusWidget"] button:hover {
+        color: #9ff5e4 !important;
+        background-color: rgba(49, 85, 111, .92) !important;
+      }
+
+      /* Selected feature actions use Aurelora red for a clear active state. */
+      [data-testid="stButton"] button[kind="primary"] {
+        background: #c9344a !important;
+        border-color: #c9344a !important;
+        color: #ffffff !important;
+      }
+      [data-testid="stButton"] button[kind="primary"]:hover {
+        background: #a9253a !important;
+        border-color: #a9253a !important;
       }
       /* Familiar chat alignment: user messages on the right, Aurelora on the left. */
       [data-testid="stChatMessage"]:has([data-testid="chatAvatarIcon-user"]) {
