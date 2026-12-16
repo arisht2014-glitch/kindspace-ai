@@ -83,7 +83,7 @@ st.markdown(
       [data-testid="stSidebar"] .block-container {padding-top: 1.3rem;}
       [data-testid="stSidebar"] button {padding-top: .35rem; padding-bottom: .35rem; min-height: 2.1rem;}
       [data-testid="stChatMessage"] {padding: .8rem 1rem; border-radius: 16px; width: 100%;}
-      /* One consistent Aurelora button style, matching the New chat reference. */
+      /* One consistent Aurelora button style, using the original charcoal/black finish. */
       [data-testid="stButton"] button,
       [data-testid="stFormSubmitButton"] button,
       [data-testid="stDownloadButton"] button,
@@ -100,13 +100,13 @@ st.markdown(
         box-sizing: border-box;
         min-height: 2.7rem !important;
         padding: .55rem 1rem !important;
-        border: 1px solid rgba(132, 160, 203, .56) !important;
+        border: 1px solid rgba(170, 170, 170, .34) !important;
         border-radius: 13px !important;
-        color: #f3f7ff !important;
-        -webkit-text-fill-color: #f3f7ff !important;
-        background: linear-gradient(115deg, #1b2d4b 0%, #222f54 100%) !important;
-        box-shadow: 0 4px 11px rgba(2, 9, 25, .20),
-                    inset 0 1px 0 rgba(255, 255, 255, .12) !important;
+        color: #f3f3f3 !important;
+        -webkit-text-fill-color: #f3f3f3 !important;
+        background: #252525 !important;
+        box-shadow: 0 3px 9px rgba(0, 0, 0, .20),
+                    inset 0 1px 0 rgba(255, 255, 255, .055) !important;
         text-shadow: none !important;
         opacity: 1 !important;
         transition: background .18s ease, border-color .18s ease,
@@ -142,10 +142,10 @@ st.markdown(
       [data-testid="stChatInput"] button:hover {
         color: #ffffff !important;
         -webkit-text-fill-color: #ffffff !important;
-        background: linear-gradient(115deg, #233957 0%, #2b3961 100%) !important;
-        border-color: rgba(157, 190, 226, .78) !important;
-        box-shadow: 0 6px 14px rgba(2, 9, 25, .24),
-                    inset 0 1px 0 rgba(255, 255, 255, .15) !important;
+        background: #333333 !important;
+        border-color: rgba(195, 195, 195, .52) !important;
+        box-shadow: 0 5px 12px rgba(0, 0, 0, .24),
+                    inset 0 1px 0 rgba(255, 255, 255, .07) !important;
         transform: translateY(-1px);
       }
       [data-testid="stButton"] button:focus-visible,
@@ -156,7 +156,7 @@ st.markdown(
       header button:focus-visible,
       [data-testid="stToolbar"] button:focus-visible,
       [data-testid="stChatInput"] button:focus-visible {
-        outline: 2px solid rgba(125, 221, 221, .72) !important;
+        outline: 2px solid rgba(190, 190, 190, .58) !important;
         outline-offset: 2px !important;
       }
       [data-testid="stButton"] button:active,
@@ -166,8 +166,8 @@ st.markdown(
       [data-testid="stSidebar"] button:active,
       [data-testid="stChatInput"] button:active {
         transform: translateY(0);
-        box-shadow: 0 2px 6px rgba(2, 9, 25, .22),
-                    inset 0 1px 0 rgba(255, 255, 255, .10) !important;
+        box-shadow: 0 2px 5px rgba(0, 0, 0, .22),
+                    inset 0 1px 0 rgba(255, 255, 255, .045) !important;
       }
       [data-testid="stButton"] button:disabled,
       [data-testid="stFormSubmitButton"] button:disabled,
@@ -176,6 +176,22 @@ st.markdown(
         opacity: .58 !important;
         transform: none !important;
         filter: none !important;
+      }
+      /* The Quick switch and other select menus also use the same charcoal finish. */
+      [data-testid="stSelectbox"] [data-baseweb="select"] > div,
+      [data-testid="stSelectbox"] [role="combobox"] {
+        color: #f3f3f3 !important;
+        background: #252525 !important;
+        border-color: rgba(170, 170, 170, .34) !important;
+        box-shadow: none !important;
+      }
+      [data-testid="stSelectbox"] [data-baseweb="select"] svg {
+        color: #eeeeee !important;
+        fill: currentColor !important;
+      }
+      [data-testid="stSelectbox"] [data-baseweb="select"]:focus-within > div {
+        border-color: rgba(195, 195, 195, .56) !important;
+        box-shadow: 0 0 0 1px rgba(195, 195, 195, .18) !important;
       }
       /* Icon-only actions keep the same finish without becoming oversized. */
       [data-testid="stChatInput"] button {
@@ -186,9 +202,9 @@ st.markdown(
       }
       /* Streamlit's top bar keeps its dark translucent header; its controls match the buttons. */
       header, [data-testid="stHeader"] {
-        color: #eef7ff !important;
-        background: rgba(3, 10, 25, .70) !important;
-        border-bottom: 1px solid rgba(117, 206, 222, .18) !important;
+        color: #eeeeee !important;
+        background: rgba(12, 12, 12, .82) !important;
+        border-bottom: 1px solid rgba(160, 160, 160, .16) !important;
         backdrop-filter: blur(14px);
       }
       header svg, header svg *,
@@ -198,7 +214,7 @@ st.markdown(
       [data-testid="stStatusWidget"] svg *,
       [data-testid="stAppDeployButton"] svg,
       [data-testid="stAppDeployButton"] svg * {
-        color: #f4fbff !important;
+        color: #eeeeee !important;
         fill: currentColor !important;
         stroke: currentColor !important;
         opacity: 1 !important;
