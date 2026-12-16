@@ -177,7 +177,7 @@ st.markdown(
         transform: none !important;
         filter: none !important;
       }
-      /* The Quick switch and other select menus also use the same charcoal finish. */
+      /* The Quick switch and other select menus use charcoal styling and a clear chevron. */
       [data-testid="stSelectbox"] [data-baseweb="select"] > div,
       [data-testid="stSelectbox"] [role="combobox"] {
         color: #f3f3f3 !important;
@@ -185,9 +185,26 @@ st.markdown(
         border-color: rgba(170, 170, 170, .34) !important;
         box-shadow: none !important;
       }
+      /* Hide Streamlit's bundled indicator and draw a crisp CSS chevron instead. */
       [data-testid="stSelectbox"] [data-baseweb="select"] svg {
-        color: #eeeeee !important;
-        fill: currentColor !important;
+        display: none !important;
+      }
+      [data-testid="stSelectbox"] [data-baseweb="select"] > div > div:last-child {
+        display: flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        min-width: 2.25rem !important;
+        align-self: stretch !important;
+      }
+      [data-testid="stSelectbox"] [data-baseweb="select"] > div > div:last-child::after {
+        content: "";
+        display: block;
+        width: 7px;
+        height: 7px;
+        margin-top: -4px;
+        border-right: 2px solid #eeeeee;
+        border-bottom: 2px solid #eeeeee;
+        transform: rotate(45deg);
       }
       [data-testid="stSelectbox"] [data-baseweb="select"]:focus-within > div {
         border-color: rgba(195, 195, 195, .56) !important;
