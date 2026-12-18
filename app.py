@@ -1753,15 +1753,8 @@ chat_placeholder = "Message Aurelora…"
 if selected_mode == "Cyberbullying Detector":
     chat_placeholder = "Paste the message or describe what happened…"
 
-# Show the conversation first so the next optional context appears beneath Aurelora's latest answer.
-for message in conversation["messages"]:
-    with st.chat_message(message["role"]):
-        st.markdown(message["content"])
-        if message.get("image_attached") and message["role"] == "user":
-            st.caption("🖼️ Image attached (the image itself is not retained in history).")
-
-# Ask for optional context at the bottom of every completed turn, directly above the composer.
-# A new key set per assistant reply clears the previous turn's checkbox selections automatically.
+# Present optional context before the conversation results and above the chat composer.
+# It refreshes when the feature changes and after each completed assistant turn.
 feature_key = re.sub(r"[^a-z0-9]+", "_", selected_mode.lower()).strip("_")
 context_turn = sum(
     1 for message in conversation["messages"]
@@ -1773,7 +1766,14 @@ with st.container(key="aurelora_feature_context"):
         key_prefix=f"ks_custom_{active_conversation_id}_{feature_key}_{context_turn}",
     )
 
-# Keep the scroll target below the latest answer and its optional context questions.
+# Render the conversation results after the optional context panel.
+for message in conversation["messages"]:
+    with st.chat_message(message["role"]):
+        st.markdown(message["content"])
+        if message.get("image_attached") and message["role"] == "user":
+            st.caption("🖼️ Image attached (the image itself is not retained in history).")
+
+# Keep the scroll target and the message composer below the results and context panel.
 st.markdown('<div id="aurelora-chat-workspace-end"></div>', unsafe_allow_html=True)
 
 chat_submission = st.chat_input(
